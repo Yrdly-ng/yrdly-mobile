@@ -70,7 +70,7 @@ export default function CommunityTab() {
   ];
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.BACKGROUND }]}>
+    <View style={[styles.screen, { backgroundColor: theme.colors.DARK }]}>
       <View style={styles.header}>
         <Text style={[styles.eyebrow, { color: theme.colors.G }]}>YRDLY NETWORK</Text>
         <Text style={[styles.title, { color: theme.colors.TEXT_PRIMARY }]}>Community</Text>
