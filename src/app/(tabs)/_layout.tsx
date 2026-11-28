@@ -445,7 +445,7 @@ export default function TabLayout() {
             title: 'Community',
             tabBarIcon: ({ color, focused }) => (
               <TabIconWrapper focused={focused}>
-                <UsersThree size={26} color={focused ? theme.colors.G : color} weight={focused ? 'fill' : 'regular'} />
+                <UsersThree size={26} color={focused ? theme.colors.G : String(color)} weight={focused ? 'fill' : 'regular'} />
               </TabIconWrapper>
             ),
           }}
