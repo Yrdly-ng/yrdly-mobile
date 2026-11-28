@@ -36,21 +36,24 @@ export default function CommunityTab() {
     let active = true;
     setLoadingBusinesses(true);
     setBusinessError('');
-    void supabase
-      .from('businesses')
-      .select('id,name,category,description,cover_image,image_urls,logo_url,logo,state,lga')
-      .eq('is_active', true)
-      .eq('moderation_status', 'approved')
-      .order('created_at', { ascending: false })
-      .limit(40)
-      .then(({ data, error }) => {
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('businesses')
+          .select('id,name,category,description,cover_image,image_urls,logo_url,logo,state,lga')
+          .eq('is_active', true)
+          .eq('moderation_status', 'approved')
+          .order('created_at', { ascending: false })
+          .limit(40);
         if (!active) return;
         if (error) setBusinessError('We could not load businesses. Please try again.');
         else setBusinesses((data || []) as BusinessRow[]);
-      })
-      .finally(() => {
+      } catch {
+        if (active) setBusinessError('We could not load businesses. Please try again.');
+      } finally {
         if (active) setLoadingBusinesses(false);
-      });
+      }
+    })();
     return () => { active = false; };
   }, [section]);
 
