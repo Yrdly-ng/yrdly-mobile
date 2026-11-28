@@ -28,6 +28,7 @@ export default function CommunityTab() {
   const [section, setSection] = useState<Section>('people');
   const [businesses, setBusinesses] = useState<BusinessRow[]>([]);
   const [businessSearch, setBusinessSearch] = useState('');
+  const [peopleSearch, setPeopleSearch] = useState('');
   const [loadingBusinesses, setLoadingBusinesses] = useState(false);
   const [businessError, setBusinessError] = useState('');
 
@@ -100,7 +101,18 @@ export default function CommunityTab() {
       </View>
 
       <View style={{ flex: 1, display: section === 'people' ? 'flex' : 'none' }}>
-        <DiscoverPeopleSection initialMode="nearby" />
+        <View style={[styles.search, { backgroundColor: theme.colors.SURFACE, borderColor: theme.colors.GLASS_BORDER }]}>
+          <MagnifyingGlass size={18} color={theme.colors.TEXT_SECONDARY} />
+          <TextInput
+            value={peopleSearch}
+            onChangeText={setPeopleSearch}
+            placeholder="Search people by name"
+            placeholderTextColor={theme.colors.LABEL}
+            style={[styles.searchInput, { color: theme.colors.TEXT_PRIMARY }]}
+            accessibilityLabel="Search people"
+          />
+        </View>
+        <DiscoverPeopleSection search={peopleSearch} initialMode="nearby" />
       </View>
 
       {section === 'groups' && <View style={{ flex: 1 }}><CommunitiesContent /></View>}
