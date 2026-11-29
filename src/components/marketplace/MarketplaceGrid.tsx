@@ -186,16 +186,6 @@ export function MarketplaceGrid({ searchQuery = '', sortOption = 'newest' }: Mar
     );
   }
 
-  if (visibleItems.length === 0) {
-    return (
-      <View style={stylesheet.centerContainer}>
-        <Text style={[stylesheet.emptyText, { color: theme.colors.MUTED }]}>
-          {searchQuery || activeCategory !== 'All' || activeBudget !== 'all' ? 'No listings match these filters' : 'Marketplace is empty'}
-        </Text>
-      </View>
-    );
-  }
-
   return (
     <View style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 10 }}>
@@ -220,6 +210,13 @@ export function MarketplaceGrid({ searchQuery = '', sortOption = 'newest' }: Mar
       </View>
       <FlatList
       data={visibleItems}
+      ListEmptyComponent={() => (
+        <View style={stylesheet.centerContainer}>
+          <Text style={[stylesheet.emptyText, { color: theme.colors.MUTED }]}>
+            {searchQuery || activeCategory !== 'All' || activeBudget !== 'all' ? 'No listings match these filters' : 'Marketplace is empty'}
+          </Text>
+        </View>
+      )}
       keyExtractor={(item) => item.id}
       numColumns={2}
       refreshControl={
