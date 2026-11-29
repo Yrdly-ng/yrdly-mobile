@@ -5,7 +5,6 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   Platform,
   LogBox,
@@ -22,7 +21,6 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SceneBg, GlassCard, StepBar, PrimaryBtn, BackBtn } from '@/components/onboarding/primitives';
 import { ONBOARDING_THEME } from '@/constants/onboarding-theme';
-import { AuthService } from '@/lib/auth/auth-service';
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { GooglePlacesAutocomplete } from '@/components/location/PlacesAutocomplete';
 import {
@@ -40,7 +38,6 @@ export default function Profile2Screen() {
   const { width } = useWindowDimensions();
   const { user, profile, updateProfile } = useAuth();
 
-  const [location, setLocation] = useState('');
   const [postState, setPostState] = useState('');
   const [postLga, setPostLga] = useState('');
   const [postWard, setPostWard] = useState('');
@@ -68,7 +65,6 @@ export default function Profile2Screen() {
       setPostWard('');
       setPostLat(null);
       setPostLng(null);
-      setLocation('');
       setPickerSearch('');
       setPickerLevel('lga');
       setFormError('');
@@ -82,7 +78,6 @@ export default function Profile2Screen() {
       // rooftop/address coordinate. Keep exact coordinates null.
       setPostLat(null);
       setPostLng(null);
-      setLocation(`${value}, ${postState}`);
       setPickerSearch('');
       setPickerLevel(null);
       setFormError('');
@@ -169,7 +164,6 @@ export default function Profile2Screen() {
                   fetchDetails={true}
                   onPress={async (data, details = null) => {
                     setFormError('');
-                    setLocation(data.description);
                     if (details?.geometry?.location) {
                       const lat = details.geometry.location.lat;
                       const lng = details.geometry.location.lng;
