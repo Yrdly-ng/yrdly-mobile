@@ -21,6 +21,7 @@ import { ONBOARDING_THEME } from '@/constants/onboarding-theme';
 import { AuthService } from '@/lib/auth/auth-service';
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { GooglePlacesAutocomplete } from '@/components/location/PlacesAutocomplete';
+import { LocationPicker } from '@/components/location/LocationPicker';
 import { resolveCoords } from '@/lib/location/geocoding-service';
 import { trackOnboardingEvent } from '@/lib/telemetry';
 
@@ -45,31 +46,38 @@ export default function Profile2Screen() {
 
   const handleCompleteSetup = async () => {
     setFormError('');
-    if (!postState || !postLga || postLat === null || postLng === null) {
-      setFormError('Please select a valid neighbourhood from the dropdown.');
+    if (!postState || !postLga) {
+      setFormError('Please select your state and Local Government Area.');
+      return;
+    }
+    if (!user?.id) {
+      setFormError('Your account session could not be verified. Please sign in again.');
       return;
     }
 
-    if (user?.id) {
-      setIsSaving(true);
-      try {
-        await updateProfile({
-          location: { state: postState, lga: postLga, ward: postWard || undefined },
-          home_state: postState,
-          home_lga: postLga,
-          home_ward: postWard || null,
-          home_lat: postLat,
-          home_lng: postLng,
-          home_location_geom: `POINT(${postLng} ${postLat})`,
-          profile_completed: true,
-        });
-        trackOnboardingEvent('onboarding_profile_completed');
-        if (profile?.id === user.id && profile.profile_completed !== true) void googleMeasurement.conversion('sign_up',user.id);
-      } catch (e) {
-        console.error('Error saving profile step 2 location:', e);
-      } finally {
-        setIsSaving(false);
+    setIsSaving(true);
+    try {
+      await updateProfile({
+        location: { state: postState, lga: postLga, ward: postWard || undefined },
+        home_state: postState,
+        home_lga: postLga,
+        home_ward: postWard || null,
+        home_lat: postLat,
+        home_lng: postLng,
+        home_location_geom:
+          postLat !== null && postLng !== null ? `POINT(${postLng} ${postLat})` : null,
+        profile_completed: true,
+      });
+      trackOnboardingEvent('onboarding_profile_completed');
+      if (profile?.id === user.id && profile.profile_completed !== true) {
+        void googleMeasurement.conversion('sign_up', user.id);
       }
+    } catch (e) {
+      console.error('Error saving profile step 2 location:', e);
+      setFormError('We could not save your location. Please try again.');
+      return;
+    } finally {
+      setIsSaving(false);
     }
     router.replace('/(tabs)' as any);
   };
@@ -188,6 +196,29 @@ export default function Profile2Screen() {
                   }}
                   textInputProps={{
                     placeholderTextColor: colors.LABEL,
+                  }}
+                />
+              </View>
+
+              <View style={{ marginTop: 20, marginBottom: 8 }}>
+                <Text style={styles.cardSubtitle}>
+                  Or choose your area manually if address search is unavailable.
+                </Text>
+                <LocationPicker
+                  value={{
+                    state: postState,
+                    lga: postLga,
+                    lat: postLat ?? undefined,
+                    lng: postLng ?? undefined,
+                  }}
+                  onChange={(selected) => {
+                    setFormError('');
+                    setLocation(selected.displayAddress || '');
+                    setPostState(selected.state);
+                    setPostLga(selected.lga);
+                    setPostWard('');
+                    setPostLat(selected.lat ?? null);
+                    setPostLng(selected.lng ?? null);
                   }}
                 />
               </View>
