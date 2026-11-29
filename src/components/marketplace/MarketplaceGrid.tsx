@@ -1,5 +1,5 @@
 import { StyleSheet as UnistylesStyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   StyleSheet,
   View,
@@ -8,6 +8,7 @@ import {
   Text,
   Alert,
   RefreshControl,
+  TouchableOpacity,
 } from 'react-native';
 import { MarketplaceItemCard } from './MarketplaceItemCard';
 import { Skeleton } from '../Skeleton';
@@ -33,6 +34,21 @@ export function MarketplaceGrid({ searchQuery = '', sortOption = 'newest' }: Mar
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [messagingItem, setMessagingItem] = useState<string | null>(null);
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [activeBudget, setActiveBudget] = useState<'all' | 'free' | 'under-10000' | 'under-25000'>('all');
+  const categories = ['All', 'Fashion', 'Home & Living', 'Vehicles', 'Food', 'Phones', 'Accessories', 'Health & Beauty', 'Electronics'];
+  const budgets = [
+    { value: 'all', label: 'All prices' },
+    { value: 'under-10000', label: 'Under ₦10,000' },
+    { value: 'under-25000', label: 'Under ₦25,000' },
+    { value: 'free', label: 'Free' },
+  ] as const;
+  const visibleItems = useMemo(() => items.filter((item) => {
+    const categoryMatch = activeCategory === 'All' || (item.sub_category || '').toLowerCase().includes(activeCategory.toLowerCase());
+    const price = Number(item.price ?? 0);
+    const budgetMatch = activeBudget === 'all' || (activeBudget === 'free' ? price === 0 : activeBudget === 'under-10000' ? price > 0 && price < 10000 : price > 0 && price < 25000);
+    return categoryMatch && budgetMatch;
+  }), [items, activeCategory, activeBudget]);
 
   const handleMessageSeller = useCallback(
     async (item: Post) => {
@@ -170,19 +186,37 @@ export function MarketplaceGrid({ searchQuery = '', sortOption = 'newest' }: Mar
     );
   }
 
-  if (items.length === 0) {
-    return (
-      <View style={stylesheet.centerContainer}>
-        <Text style={[stylesheet.emptyText, { color: theme.colors.MUTED }]}>
-          {searchQuery ? `No results for "${searchQuery}"` : 'Marketplace is empty'}
-        </Text>
-      </View>
-    );
-  }
-
   return (
-    <FlatList
-      data={items}
+    <View style={{ flex: 1 }}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {categories.map((category) => (
+            <TouchableOpacity key={category} onPress={() => setActiveCategory(category)}
+              accessibilityRole="button" accessibilityState={{ selected: activeCategory === category }}
+              style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, backgroundColor: activeCategory === category ? theme.colors.G : theme.colors.SURFACE, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER }}>
+              <Text style={{ color: activeCategory === category ? '#0B0D0B' : theme.colors.TEXT_PRIMARY, fontSize: 12, fontWeight: '700' }}>{category}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {budgets.map((budget) => (
+            <TouchableOpacity key={budget.value} onPress={() => setActiveBudget(budget.value)}
+              accessibilityRole="button" accessibilityState={{ selected: activeBudget === budget.value }}
+              style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, backgroundColor: activeBudget === budget.value ? theme.colors.G : theme.colors.SURFACE, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER }}>
+              <Text style={{ color: activeBudget === budget.value ? '#0B0D0B' : theme.colors.TEXT_PRIMARY, fontSize: 12, fontWeight: '700' }}>{budget.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+      <FlatList
+      data={visibleItems}
+      ListEmptyComponent={() => (
+        <View style={stylesheet.centerContainer}>
+          <Text style={[stylesheet.emptyText, { color: theme.colors.MUTED }]}>
+            {searchQuery || activeCategory !== 'All' || activeBudget !== 'all' ? 'No listings match these filters' : 'Marketplace is empty'}
+          </Text>
+        </View>
+      )}
       keyExtractor={(item) => item.id}
       numColumns={2}
       refreshControl={
@@ -204,7 +238,8 @@ export function MarketplaceGrid({ searchQuery = '', sortOption = 'newest' }: Mar
       contentContainerStyle={stylesheet.listContent}
       columnWrapperStyle={stylesheet.columnWrapper}
       showsVerticalScrollIndicator={false}
-    />
+      />
+    </View>
   );
 }
 
