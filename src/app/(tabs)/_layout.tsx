@@ -1,7 +1,7 @@
 import { StyleSheet, useUnistyles, UnistylesRuntime } from 'react-native-unistyles';
 import { Tabs, useRouter } from 'expo-router';
 import { View, Platform, Text, TouchableOpacity, Alert, AppState } from 'react-native';
-import { Plus } from 'phosphor-react-native';
+import { Plus, UsersThree } from 'phosphor-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../context/ThemeContext';
 import { HomeIcon, ExploreIcon, MessagesIcon, ProfileIcon } from '../../components/SvgIcons';
@@ -437,6 +437,17 @@ export default function TabLayout() {
                 </TabIconWrapper>
               );
             },
+          }}
+        />
+        <Tabs.Screen
+          name="community"
+          options={{
+            title: 'Community',
+            tabBarIcon: ({ color, focused }) => (
+              <TabIconWrapper focused={focused}>
+                <UsersThree size={26} color={focused ? theme.colors.G : String(color)} weight={focused ? 'fill' : 'regular'} />
+              </TabIconWrapper>
+            ),
           }}
         />
         <Tabs.Screen
