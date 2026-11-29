@@ -40,7 +40,7 @@ async function verifyFirebaseInstallations(config, fetcher = fetch) {
   if (typeof key !== 'string' || !/^AIza[\w-]{35}$/.test(key)) throw new Error('Firebase client API key is missing or malformed.');
   const bytes = randomBytes(17); bytes[0] = (bytes[0] & 15) | 112;
   const fid = bytes.toString('base64url').slice(0, 22);
-  const base = \`https://firebaseinstallations.googleapis.com/v1/projects/\${config.project_info.project_id}/installations\`;
+  const base = `https://firebaseinstallations.googleapis.com/v1/projects/${config.project_info.project_id}/installations`;
   const headers = { 'Content-Type': 'application/json', 'x-goog-api-key': key };
   async function request(url, method, body, authorization) {
     // Match the SDK's one bounded retry for transient provider failures.
@@ -66,7 +66,7 @@ async function verifyFirebaseInstallations(config, fetcher = fetch) {
     fid, appId: client.client_info.mobilesdk_app_id, authVersion: 'FIS_v2', sdkVersion: 'a:0.0.0'
   });
   if (created.status !== 200) {
-    throw new Error(\`Firebase Installations rejected creation (HTTP \${created.status}). Google diagnostic: \${safeGoogleDiagnostic(created.data)}.\`);
+    throw new Error(`Firebase Installations rejected creation (HTTP ${created.status}). Google diagnostic: ${safeGoogleDiagnostic(created.data)}.`);
   }
   const refresh = created.data.refreshToken;
   const actualFid = created.data.fid;
@@ -75,18 +75,18 @@ async function verifyFirebaseInstallations(config, fetcher = fetch) {
   }
   try {
     const token = await request(
-      \`\${base}/\${fid}/authTokens:generate\`,
+      `${base}/${fid}/authTokens:generate`,
       'POST',
       { installation: { sdkVersion: 'a:0.0.0', appId: client.client_info.mobilesdk_app_id } },
-      \`FIS_v2 \${refresh}\`
+      `FIS_v2 ${refresh}`
     );
     if (token.status !== 200 || typeof token.data.token !== 'string') {
-      throw new Error(\`Firebase installation authentication failed (HTTP \${token.status}). Google diagnostic: \${safeGoogleDiagnostic(token.data)}. Do not distribute this build.\`);
+      throw new Error(`Firebase installation authentication failed (HTTP ${token.status}). Google diagnostic: ${safeGoogleDiagnostic(token.data)}. Do not distribute this build.`);
     }
   } finally {
-    const deleted = await request(\`\${base}/\${fid}\`, 'DELETE', undefined, \`FIS_v2 \${refresh}\`);
+    const deleted = await request(`${base}/${fid}`, 'DELETE', undefined, `FIS_v2 ${refresh}`);
     if (![200, 204, 404].includes(deleted.status)) {
-      throw new Error(\`Synthetic Firebase installation cleanup failed (HTTP \${deleted.status}).\`);
+      throw new Error(`Synthetic Firebase installation cleanup failed (HTTP ${deleted.status}).`);
     }
   }
 }
