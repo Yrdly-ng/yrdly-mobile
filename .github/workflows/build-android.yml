@@ -1,4 +1,5 @@
 name: Build Android APK
+run-name: Community QA APK • ${{ github.ref_name }} • run ${{ github.run_number }}
 
 on:
   # One-time QA build when this workflow is updated on main. Ordinary
