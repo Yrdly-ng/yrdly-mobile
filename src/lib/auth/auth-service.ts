@@ -7,7 +7,7 @@ import { makeRedirectUri } from 'expo-auth-session';
 import { Platform } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
-import { trackAccountCreated } from '../telemetry';
+import { captureAppError, recordAuthDiagnostic, trackAccountCreated } from '../telemetry';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -177,6 +177,14 @@ export class AuthService {
   }
 
   private static async signInWithProvider(provider: 'google' | 'apple') {
+    let stage:
+      | 'oauth_request'
+      | 'browser_session'
+      | 'callback_validation'
+      | 'session_exchange'
+      | 'session_validation' = 'oauth_request';
+    const diagnosticProvider = provider;
+    recordAuthDiagnostic(provider, 'started');
     try {
       const redirectTo = this.getRedirectUrl();
       const { data, error } = await supabase.auth.signInWithOAuth({
@@ -185,18 +193,24 @@ export class AuthService {
       });
       if (error) throw error;
       if (!data?.url) throw new Error('Unable to start sign-in. Please try again.');
+      recordAuthDiagnostic(provider, 'oauth_request');
 
+      stage = 'browser_session';
       const result = await WebBrowser.openAuthSessionAsync(
         data.url,
         redirectTo,
         provider === 'google' ? { browserPackage: 'com.android.chrome' } : {}
       );
+      recordAuthDiagnostic(provider, 'browser_session');
       if (result.type === 'cancel' || result.type === 'dismiss') {
+        recordAuthDiagnostic(provider, 'cancelled');
         return { data: null, error: null };
       }
       if (result.type !== 'success' || !result.url) {
         throw new Error('Sign-in did not finish. Please try again.');
       }
+
+      stage = 'callback_validation';
       if (result.url.split(/[?#]/)[0] !== redirectTo.split(/[?#]/)[0]) {
         throw new Error('Unexpected sign-in callback. Please try again.');
       }
@@ -209,18 +223,34 @@ export class AuthService {
       const code = query.get('code');
       const access_token = hash.get('access_token');
       const refresh_token = hash.get('refresh_token');
+      if (!code && !(access_token && refresh_token)) {
+        throw new Error('Sign-in callback was incomplete. Please try again.');
+      }
+      recordAuthDiagnostic(provider, 'callback_validation');
+
+      stage = 'session_exchange';
       const sessionResult = code
         ? await supabase.auth.exchangeCodeForSession(code)
-        : access_token && refresh_token
-          ? await supabase.auth.setSession({ access_token, refresh_token })
-          : null;
-      if (!sessionResult) throw new Error('Sign-in callback was incomplete. Please try again.');
+        : await supabase.auth.setSession({ access_token: access_token!, refresh_token: refresh_token! });
       if (sessionResult.error) throw sessionResult.error;
+      recordAuthDiagnostic(provider, 'session_exchange');
+
+      stage = 'session_validation';
       if (!sessionResult.data.session) throw new Error('Unable to create a sign-in session.');
       this.trackRecentProviderSignup(sessionResult.data.session.user, provider);
+      recordAuthDiagnostic(provider, 'session_validation');
+      recordAuthDiagnostic(provider, 'completed');
       return { data: sessionResult.data, error: null };
     } catch (error) {
-      // Do not log callback URLs or provider tokens.
+      const failedStage = stage;
+      recordAuthDiagnostic(diagnosticProvider, `${failedStage}_failed` as
+        | 'oauth_request_failed'
+        | 'browser_session_failed'
+        | 'callback_validation_failed'
+        | 'session_exchange_failed'
+        | 'session_validation_failed');
+      captureAppError(error, `auth.${diagnosticProvider}.oauth`);
+      // Never log callback URLs, authorization codes, tokens, email addresses, or raw provider payloads.
       return { data: null, error };
     }
   }
