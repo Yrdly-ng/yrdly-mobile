@@ -249,6 +249,17 @@ export function trackAccountCreated(userId: string, signupMethod: 'email' | 'goo
   }));
 }
 
+/** Record a fixed, privacy-safe OAuth breadcrumb. Never pass provider payloads or callback URLs. */
+export function recordAuthDiagnostic(
+  provider: 'google' | 'apple',
+  stage: 'started' | 'oauth_request' | 'browser_session' | 'callback_validation' |
+    'session_exchange' | 'session_validation' | 'completed' | 'cancelled' |
+    'oauth_request_failed' | 'browser_session_failed' | 'callback_validation_failed' |
+    'session_exchange_failed' | 'session_validation_failed',
+): void {
+  recordDiagnostic('app.auth', `${provider}.${stage}`);
+}
+
 export function captureAppError(error: unknown, context?: string): void {
   const safeOperation = context && errorContexts.has(context) ? context : undefined;
   const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
