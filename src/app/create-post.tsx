@@ -40,11 +40,13 @@ export default function CreatePostScreen() {
   const stylesheet = _stylesheet;
 
   const router = useRouter();
-  const params = useLocalSearchParams<{ dailyPrompt?: string }>();
+  const params = useLocalSearchParams<{ dailyPrompt?: string; dailyChallenge?: string }>();
   // A prompt answer must never overwrite an unrelated ordinary post draft.
-  const draftCacheKey = params.dailyPrompt ? `post_daily_prompt_${params.dailyPrompt}` : 'post';
+  const draftCacheKey = params.dailyPrompt ? `post_daily_prompt_${params.dailyPrompt}` : params.dailyChallenge ? `post_daily_challenge_${params.dailyChallenge}` : 'post';
   const [activePrompt,setActivePrompt] = useState<{id:string;question:string}|null>(null);
   const [promptLoaded,setPromptLoaded] = useState(false);
+  const [activeChallenge,setActiveChallenge] = useState<{id:string;title:string;prompt:string}|null>(null);
+  const [challengeLoaded,setChallengeLoaded] = useState(false);
   useEffect(()=>{
     const id = params.dailyPrompt;
     if (!id) {setActivePrompt(null);setPromptLoaded(true);return;}
@@ -58,6 +60,16 @@ export default function CreatePostScreen() {
       .finally(()=>{if(active)setPromptLoaded(true)});
     return ()=>{active=false};
   },[params.dailyPrompt]);
+  useEffect(()=>{
+    const id=params.dailyChallenge;
+    if(!id){setActiveChallenge(null);setChallengeLoaded(true);return;}
+    let active=true;setActiveChallenge(null);setChallengeLoaded(false);
+    void api.get<{challenge:{id:string;title:string;prompt:string;status:string}|null}>('/api/daily-challenges?id='+encodeURIComponent(id))
+      .then(data=>{if(active)setActiveChallenge(data.challenge?.id===id&&data.challenge.status==='active'?{id,title:data.challenge.title,prompt:data.challenge.prompt}:null)})
+      .catch(()=>{if(active)setActiveChallenge(null)})
+      .finally(()=>{if(active)setChallengeLoaded(true)});
+    return()=>{active=false};
+  },[params.dailyChallenge]);
   const insets = useSafeAreaInsets();
   const { user, profile } = useAuth();
   const { createPost } = usePosts(undefined, false);
@@ -270,8 +282,12 @@ export default function CreatePostScreen() {
       Alert.alert('Question unavailable', 'This question has expired. Return Home to see the current question.');
       return;
     }
-    if (activePrompt && visibility !== 'public') {
-      Alert.alert('Public answer required', 'Daily neighbourhood question answers must be public posts.');
+    if (params.dailyChallenge && (!challengeLoaded || !activeChallenge)) {
+      Alert.alert('Challenge unavailable', 'This challenge is not accepting entries. Return to the challenge page.');
+      return;
+    }
+    if ((activePrompt || activeChallenge) && visibility !== 'public') {
+      Alert.alert('Public response required', 'Challenge and daily question entries must be public posts.');
       return;
     }
     if (!text.trim() && attachedFiles.length === 0) return;
@@ -314,6 +330,7 @@ export default function CreatePostScreen() {
           category: category as any,
           visibility: visibility,
           ...(activePrompt ? { daily_prompt_id:activePrompt.id } : {}),
+          ...(activeChallenge ? { daily_challenge_id:activeChallenge.id } : {}),
           image_width: firstImageDims?.w ?? undefined,
           image_height: firstImageDims?.h ?? undefined,
         },
@@ -509,6 +526,19 @@ export default function CreatePostScreen() {
           <Text style={{color:'#eab308',paddingVertical:10,fontSize:12}}>
             {promptLoaded ? 'This question is no longer active. Return Home for today’s question.' : 'Checking today’s question…'}
           </Text>
+        )}
+        {params.dailyChallenge && !activeChallenge && (
+          <Text style={{color:'#eab308',paddingVertical:10,fontSize:12}}>
+            {challengeLoaded ? 'This challenge is not accepting entries.' : 'Checking challenge…'}
+          </Text>
+        )}
+        {activeChallenge && (
+          <View style={{borderRadius:16,borderWidth:1,borderColor:'rgba(130,219,126,0.35)',backgroundColor:'rgba(130,219,126,0.06)',padding:14,marginBottom:12}}>
+            <Text style={{fontFamily:'Inter-SemiBold',fontSize:11,color:theme.colors.G}}>YRDLY CHALLENGE ENTRY</Text>
+            <Text style={{fontFamily:'Outfit-Bold',fontSize:15,color:theme.colors.TEXT_PRIMARY,marginTop:5}}>{activeChallenge.title}</Text>
+            <Text style={{fontSize:12,color:theme.colors.MUTED,marginTop:5}}>{activeChallenge.prompt}</Text>
+            <Text style={{fontSize:12,color:theme.colors.MUTED,marginTop:5}}>Your entry will be public.</Text>
+          </View>
         )}
         {activePrompt && (
           <View style={{borderRadius:16,borderWidth:1,borderColor:'rgba(130,219,126,0.35)',
