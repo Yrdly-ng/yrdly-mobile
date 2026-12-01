@@ -311,7 +311,7 @@ export default function CreatePostScreen() {
     try {
       // Save the post ID and full composition before the first network request.
       // The same ID reconciles a response lost after the server committed.
-      await localCache.write(user.id, 'drafts', 'post', {
+      await localCache.write(user.id, 'drafts', draftCacheKey, {
         text,
         category,
         visibility,
