@@ -227,7 +227,18 @@ export function DiscoverPeopleSection({
               onEndReachedThreshold={0.4}
               contentContainerStyle={sStylesheet.listPadding}
               ListFooterComponent={
-                isFetchingMore ? (
+                discoverError ? (
+                  <View style={sStylesheet.emptyContainer}>
+                    <Text style={sStylesheet.emptySub}>{discoverError}</Text>
+                    <TouchableOpacity
+                      onPress={() => void fetchDiscover(0, true)}
+                      style={sStylesheet.enableNearbyButton}
+                      accessibilityRole="button"
+                    >
+                      <Text style={sStylesheet.enableNearbyButtonText}>Refresh people</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : isFetchingMore ? (
                   <ActivityIndicator color={theme.colors.G} style={{ marginVertical: 16 }} />
                 ) : null
               }
