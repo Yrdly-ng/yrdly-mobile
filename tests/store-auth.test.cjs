@@ -61,7 +61,7 @@ test('Apple starts native OAuth browser and completes PKCE session', async () =>
   const { service, calls } = loadAuth();
   const result = await service.signInWithApple();
   assert.equal(result.error, null);
-  assert.equal(calls[0][1].options.skipBrowserRedirect, true);
+  assert.equal(calls.find(([name]) => name === 'oauth')[1].options.skipBrowserRedirect, true);
   assert.ok(calls.some(([name]) => name === 'browser'));
   assert.ok(calls.some(([name, code]) => name === 'exchange' && code === 'valid-code'));
 });
@@ -150,7 +150,7 @@ test('Google retains browser flow and propagates failed token persistence', asyn
     },
   });
   assert.match((await service.signInWithGoogle()).error.message, /Cannot save session/);
-  assert.equal(calls[0][1].provider, 'google');
+  assert.equal(calls.find(([name]) => name === 'oauth')[1].provider, 'google');
 });
 
 test('native iOS Apple sign-in binds the hashed challenge to the raw Supabase nonce', async()=>{
