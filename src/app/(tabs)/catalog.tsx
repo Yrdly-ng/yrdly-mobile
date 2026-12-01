@@ -1,5 +1,5 @@
 import { captureAppError } from '@/lib/telemetry';
-import { CampaignBanner } from '../../components/campaigns/CampaignBanner';
+import { ParticipatingBusinessesShowcase } from '../../components/campaigns/ParticipatingBusinessesShowcase';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import {
@@ -1703,7 +1703,7 @@ export default function CatalogTab() {
       {activeTab === 'Events' && <EventsSection currentLoc={currentLoc} search={debouncedSearch} />}
       {activeTab === 'Businesses' && (
         <>
-          <CampaignBanner />
+          <ParticipatingBusinessesShowcase />
           <PlacesSection currentLoc={currentLoc} search={debouncedSearch} />
         </>
       )}
