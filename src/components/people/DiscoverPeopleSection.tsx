@@ -57,6 +57,8 @@ export function DiscoverPeopleSection({
     isFetchingMore,
     hasMoreDiscover,
     loadMoreDiscover,
+    fetchDiscover,
+    discoverError,
     handleRequestAction,
     handleFriendOptions,
     handleInvite,
@@ -182,13 +184,27 @@ export function DiscoverPeopleSection({
               <Ionicons name="search-outline" size={40} color={theme.colors.MUTED} />
               <Text style={sStylesheet.emptyTitle}>No people found</Text>
               <Text style={sStylesheet.emptySub}>
-                {!hasNearbyLocation
-                  ? locationError || 'Share your current location while using Nearby to find opted-in people around you.'
-                  : search.trim()
-                    ? `No matches for "${search}"`
-                    : 'No opted-in people within this radius yet.'}
+                {discoverError
+                  ? discoverError
+                  : search.trim().length > 0
+                    ? search.trim().length < 2
+                      ? 'Enter at least 2 characters to search all discoverable YRDLY people.'
+                      : `No matches for "${search}"`
+                    : locationError
+                      ? locationError
+                      : !hasNearbyLocation
+                        ? 'Share your current location while using Nearby to find opted-in people around you.'
+                        : 'No opted-in people within this radius yet.'}
               </Text>
-              {!hasNearbyLocation && (
+              {discoverError ? (
+                <TouchableOpacity
+                  onPress={() => void fetchDiscover(0, true)}
+                  style={sStylesheet.enableNearbyButton}
+                  accessibilityRole="button"
+                >
+                  <Text style={sStylesheet.enableNearbyButtonText}>Try again</Text>
+                </TouchableOpacity>
+              ) : (!hasNearbyLocation || !!locationError) && !search.trim() ? (
                 <TouchableOpacity
                   onPress={() => void enableNearby()}
                   disabled={locationBusy}
@@ -196,10 +212,10 @@ export function DiscoverPeopleSection({
                   accessibilityRole="button"
                 >
                   <Text style={sStylesheet.enableNearbyButtonText}>
-                    {locationBusy ? 'Getting location…' : 'Enable Nearby'}
+                    {locationBusy ? 'Getting location…' : locationError ? 'Retry Nearby' : 'Enable Nearby'}
                   </Text>
                 </TouchableOpacity>
-              )}
+              ) : null}
             </View>
           )}
 
@@ -213,7 +229,18 @@ export function DiscoverPeopleSection({
               onEndReachedThreshold={0.4}
               contentContainerStyle={sStylesheet.listPadding}
               ListFooterComponent={
-                isFetchingMore ? (
+                discoverError ? (
+                  <View style={sStylesheet.emptyContainer}>
+                    <Text style={sStylesheet.emptySub}>{discoverError}</Text>
+                    <TouchableOpacity
+                      onPress={() => void fetchDiscover(0, true)}
+                      style={sStylesheet.enableNearbyButton}
+                      accessibilityRole="button"
+                    >
+                      <Text style={sStylesheet.enableNearbyButtonText}>Refresh people</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : isFetchingMore ? (
                   <ActivityIndicator color={theme.colors.G} style={{ marginVertical: 16 }} />
                 ) : null
               }

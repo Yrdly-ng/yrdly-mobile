@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useRouter } from 'expo-router';
-import { Storefront, UsersThree, Users, MagnifyingGlass } from 'phosphor-react-native';
+import { ArrowLeft, Storefront, UsersThree, Users, MagnifyingGlass } from 'phosphor-react-native';
 import { DiscoverPeopleSection } from '@/components/people/DiscoverPeopleSection';
 import { CommunitiesContent } from '@/components/communities/CommunitiesContent';
 import { BusinessImage } from '@/components/businesses/BusinessImage';
@@ -76,11 +76,24 @@ export default function CommunityTab() {
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.DARK }]}>
       <View style={styles.header}>
-        <Text style={[styles.eyebrow, { color: theme.colors.G }]}>YRDLY NETWORK</Text>
-        <Text style={[styles.title, { color: theme.colors.TEXT_PRIMARY }]}>Community</Text>
-        <Text style={[styles.subtitle, { color: theme.colors.TEXT_SECONDARY }]}>
-          Discover people, businesses and communities across YRDLY.
-        </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Back to Explore"
+          onPress={() => {
+            if (router.canGoBack()) router.back();
+            else router.replace('/(tabs)/catalog' as any);
+          }}
+          style={styles.backButton}
+        >
+          <ArrowLeft size={20} color={theme.colors.TEXT_PRIMARY} weight="bold" />
+        </TouchableOpacity>
+        <View style={{ flex: 1, gap: 5 }}>
+          <Text style={[styles.eyebrow, { color: theme.colors.G }]}>YRDLY NETWORK</Text>
+          <Text style={[styles.title, { color: theme.colors.TEXT_PRIMARY }]}>Community</Text>
+          <Text style={[styles.subtitle, { color: theme.colors.TEXT_SECONDARY }]}>
+            Discover people, businesses and communities across YRDLY.
+          </Text>
+        </View>
       </View>
       <View style={[styles.tabs, { backgroundColor: theme.colors.SURFACE, borderColor: theme.colors.GLASS_BORDER }]}>
         {sections.map(({ key, label, icon: Icon }) => {
@@ -106,7 +119,7 @@ export default function CommunityTab() {
           <TextInput
             value={peopleSearch}
             onChangeText={setPeopleSearch}
-            placeholder="Search people by name"
+            placeholder="Search names or usernames"
             placeholderTextColor={theme.colors.LABEL}
             style={[styles.searchInput, { color: theme.colors.TEXT_PRIMARY }]}
             accessibilityLabel="Search people"
@@ -170,7 +183,8 @@ export default function CommunityTab() {
 
 const styles = StyleSheet.create((theme) => ({
   screen: { flex: 1, paddingHorizontal: 16, paddingTop: 16 },
-  header: { gap: 5, paddingBottom: 16 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingBottom: 16 },
+  backButton: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.SURFACE, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER, marginTop: 2 },
   eyebrow: { fontSize: 10, fontFamily: 'Inter-Bold', letterSpacing: 1.6 },
   title: { fontSize: 28, fontFamily: 'Outfit-Bold' },
   subtitle: { fontSize: 13, lineHeight: 19, fontFamily: 'Inter-Regular' },

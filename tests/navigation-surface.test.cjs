@@ -78,3 +78,28 @@ test('late preference lookup cannot override a newer accessibility event', async
   assert.equal(root.toJSON().type, 'View');
   await act(async () => root.unmount());
 });
+
+
+test('the bottom navigation exposes five destinations and keeps Community as a hidden legacy route', () => {
+  const layout = fs.readFileSync('src/app/(tabs)/_layout.tsx', 'utf8');
+  const visibleTabs = [...layout.matchAll(/<Tabs\.Screen\s+name="([^"]+)"/g)]
+    .filter((match) => !layout.slice(match.index, layout.indexOf('/>', match.index)).includes('href: null'))
+    .map((match) => match[1]);
+  assert.deepEqual(visibleTabs, ['index', 'catalog', 'create', 'messages', 'profile']);
+  assert.match(layout, /name="community" options=\{\{ href: null \}\}/);
+});
+
+test('Explore Discover provides a route into the full Community directory', () => {
+  const catalog = fs.readFileSync('src/app/(tabs)/catalog.tsx', 'utf8');
+  assert.match(catalog, /Open Community directory/);
+  assert.match(catalog, /router\.push\('\/community'/);
+  assert.match(catalog, /People, businesses & groups/);
+});
+
+
+test('Community directory has a back path to Explore when opened from a deep link', () => {
+  const community = fs.readFileSync('src/app/(tabs)/community.tsx', 'utf8');
+  assert.match(community, /accessibilityLabel="Back to Explore"/);
+  assert.match(community, /router\.canGoBack\(\)/);
+  assert.match(community, /router\.replace\('\/\(tabs\)\/catalog'/);
+});
