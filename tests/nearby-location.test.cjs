@@ -4,6 +4,7 @@ const fs = require('node:fs');
 
 const hook = fs.readFileSync('src/hooks/people/use-community-connections.ts', 'utf8');
 const directory = fs.readFileSync('src/components/people/DiscoverPeopleSection.tsx', 'utf8');
+const communityScreen = fs.readFileSync('src/app/(tabs)/community.tsx', 'utf8');
 const privacy = fs.readFileSync('src/app/settings/privacy.tsx', 'utf8');
 
 test('Nearby obtains foreground coordinates only after opt-in and queries the radius RPC', () => {
@@ -32,7 +33,7 @@ test('People name and username search uses the discoverable directory independen
   assert.match(hook, /p_search: searchTrim/);
   assert.match(hook, /p_search: null/);
   assert.match(directory, /Enter at least 2 characters/);
-  assert.match(directory, /Search names or usernames/);
+  assert.match(communityScreen, /Search names or usernames/);
 });
 
 test('Nearby does not enable the account preference until foreground location permission is granted', () => {
