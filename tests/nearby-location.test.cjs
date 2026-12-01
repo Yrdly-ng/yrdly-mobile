@@ -24,3 +24,28 @@ test('turning off Nearby clears the short-lived presence', () => {
   assert.match(privacy, /clear_nearby_presence/);
   assert.match(privacy, /nearby_enabled/);
 });
+
+
+test('People name and username search uses the discoverable directory independently of GPS', () => {
+  assert.match(hook, /rpc\('search_discoverable_people'/);
+  assert.match(hook, /searchTrim\.length >= 2/);
+  assert.match(hook, /p_search: searchTrim/);
+  assert.match(hook, /p_search: null/);
+  assert.match(directory, /Enter at least 2 characters/);
+  assert.match(directory, /Search names or usernames/);
+});
+
+test('Nearby does not enable the account preference until foreground location permission is granted', () => {
+  const permissionCheck = hook.indexOf('requestForegroundPermissionsAsync');
+  const enablePreference = hook.indexOf('updateProfile({ nearby_enabled: true })');
+  assert.ok(permissionCheck >= 0 && enablePreference > permissionCheck);
+  assert.match(hook, /getForegroundPermissionsAsync/);
+  assert.match(hook, /AppState\.addEventListener/);
+});
+
+test('discovery errors are visible and provide a retry path', () => {
+  assert.match(hook, /setDiscoverError/);
+  assert.match(directory, /discoverError/);
+  assert.match(directory, /Try again/);
+  assert.match(directory, /fetchDiscover\(0, true\)/);
+});
