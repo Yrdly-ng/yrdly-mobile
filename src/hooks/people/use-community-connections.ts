@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Alert, Platform, Share } from 'react-native';
+import { Alert, AppState, Platform, Share } from 'react-native';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase/supabase';
@@ -43,6 +43,7 @@ export function useCommunityConnections(
 
   // Discover State
   const [discoverUsers, setDiscoverUsers] = useState<any[]>([]);
+  const [discoverError, setDiscoverError] = useState<string | null>(null);
   const [nearbyCoordinates, setNearbyCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationBusy, setLocationBusy] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
@@ -63,7 +64,6 @@ export function useCommunityConnections(
     setLocationBusy(true);
     setLocationError(null);
     try {
-      if (!profile?.nearby_enabled) await updateProfile({ nearby_enabled: true });
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== 'granted') {
         setLocationError('Allow location access to find people within your chosen radius.');
@@ -71,14 +71,19 @@ export function useCommunityConnections(
       }
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const next = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      if (!profile?.nearby_enabled) await updateProfile({ nearby_enabled: true });
       const { error } = await supabase.rpc('upsert_nearby_presence', {
         p_latitude: next.latitude,
         p_longitude: next.longitude,
       });
       if (error) throw error;
       setNearbyCoordinates(next);
-    } catch {
-      setLocationError('Could not get your location. Please try again.');
+      setLocationError(null);
+    } catch (error) {
+      console.error('Unable to enable Nearby presence:', error);
+      setLocationError(error instanceof Error && error.message
+        ? error.message
+        : 'Could not get your location. Please try again.');
     } finally {
       nearbyRequestInProgress.current = false;
       setLocationBusy(false);
@@ -90,19 +95,44 @@ export function useCommunityConnections(
   }, [isNearbyActive, profile?.nearby_enabled, nearbyCoordinates, enableNearby]);
 
   useEffect(() => {
-    if (!isNearbyActive || !nearbyCoordinates) return;
-    void supabase.rpc('upsert_nearby_presence', {
-      p_latitude: nearbyCoordinates.latitude,
-      p_longitude: nearbyCoordinates.longitude,
-    });
+    if (!isNearbyActive || !profile?.nearby_enabled) return;
+    let active = true;
+    const refreshPresence = async () => {
+      try {
+        const permission = await Location.getForegroundPermissionsAsync();
+        if (permission.status !== 'granted') {
+          if (active) setLocationError('Location access was removed. Allow location access to keep Nearby active.');
+          return;
+        }
+        const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const next = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+        const { error } = await supabase.rpc('upsert_nearby_presence', {
+          p_latitude: next.latitude,
+          p_longitude: next.longitude,
+        });
+        if (error) throw error;
+        if (active) {
+          setNearbyCoordinates(next);
+          setLocationError(null);
+        }
+      } catch (error) {
+        console.error('Unable to refresh Nearby presence:', error);
+        if (active) setLocationError('We could not refresh your Nearby location. Pull to retry.');
+      }
+    };
+    void refreshPresence();
     const timer = setInterval(() => {
-      void supabase.rpc('upsert_nearby_presence', {
-        p_latitude: nearbyCoordinates.latitude,
-        p_longitude: nearbyCoordinates.longitude,
-      });
+      if (AppState.currentState === 'active') void refreshPresence();
     }, 10 * 60 * 1000);
-    return () => clearInterval(timer);
-  }, [isNearbyActive, nearbyCoordinates]);
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshPresence();
+    });
+    return () => {
+      active = false;
+      clearInterval(timer);
+      appState.remove();
+    };
+  }, [isNearbyActive, profile?.nearby_enabled]);
 
   const fetchFriendsAndRequests = useCallback(async () => {
     if (!currentUser) return;
@@ -161,6 +191,7 @@ export function useCommunityConnections(
 
       if (refresh) {
         setLoading(true);
+        setDiscoverError(null);
         setHasMoreDiscover(true);
         setDiscoverPage(0);
       } else {
@@ -175,23 +206,34 @@ export function useCommunityConnections(
         const PAGE_SIZE = 20;
         const from = pageNum * PAGE_SIZE;
         let fetchedUsers: any[] = [];
-        if (!isNearbyActive || !profile?.nearby_enabled || !nearbyCoordinates) {
-          setDiscoverUsers((prev) => (refresh ? [] : prev));
-          setHasMoreDiscover(false);
-          setDiscoverPage(pageNum);
-          return;
+        if (searchTrim.length >= 2) {
+          const { data, error } = await supabase.rpc('search_discoverable_people', {
+            p_search: searchTrim,
+            p_filter: activeFilterTab,
+            p_limit: PAGE_SIZE,
+            p_offset: from,
+          });
+          if (error) throw error;
+          fetchedUsers = Array.isArray(data) ? data : [];
+        } else {
+          if (!isNearbyActive || !profile?.nearby_enabled || !nearbyCoordinates) {
+            setDiscoverUsers((prev) => (refresh ? [] : prev));
+            setHasMoreDiscover(false);
+            setDiscoverPage(pageNum);
+            return;
+          }
+          const { data, error } = await supabase.rpc('nearby_people', {
+            p_latitude: nearbyCoordinates.latitude,
+            p_longitude: nearbyCoordinates.longitude,
+            p_radius_meters: radiusMeters,
+            p_filter: activeFilterTab,
+            p_search: null,
+            p_limit: PAGE_SIZE,
+            p_offset: from,
+          });
+          if (error) throw error;
+          fetchedUsers = Array.isArray(data) ? data : [];
         }
-        const { data, error } = await supabase.rpc('nearby_people', {
-          p_latitude: nearbyCoordinates.latitude,
-          p_longitude: nearbyCoordinates.longitude,
-          p_radius_meters: radiusMeters,
-          p_filter: activeFilterTab,
-          p_search: searchTrim || null,
-          p_limit: PAGE_SIZE,
-          p_offset: from,
-        });
-        if (error) throw error;
-        fetchedUsers = (Array.isArray(data) ? data : [])
           .filter((u: any) => !blocked.includes(u.id))
           .filter((u: any) => activeFilterTab === 'mutuals' || !myFriends.includes(u.id));
 
@@ -203,6 +245,10 @@ export function useCommunityConnections(
         setDiscoverPage(pageNum);
       } catch (e) {
         console.error('Error fetching discover users:', e);
+        setDiscoverError(e instanceof Error && e.message
+          ? e.message
+          : 'We could not load people. Please try again.');
+        if (refresh) setDiscoverUsers([]);
       } finally {
         setLoading(false);
         setIsFetchingMore(false);
@@ -391,6 +437,7 @@ export function useCommunityConnections(
     friends,
     requests,
     discoverUsers,
+    discoverError,
     hasNearbyLocation: !!profile?.nearby_enabled && !!nearbyCoordinates,
     enableNearby,
     locationBusy,
