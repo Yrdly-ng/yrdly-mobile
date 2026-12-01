@@ -348,7 +348,7 @@ export default function CreatePostScreen() {
         }
       );
 
-      if(activeChallenge) void api.post('/api/daily-challenges/events',{challengeId:activeChallenge.id,eventType:'challenge_submission_created',postId:result?.id,source:'post_composer'}).catch(()=>{});
+      if(activeChallenge) void api.post('/api/daily-challenges/events',{challengeId:activeChallenge.id,eventType:'challenge_submission_created',postId:requestPostId,source:'post_composer'}).catch(()=>{});
       trackOnboardingMeaningfulAction('community_post');
       setPosting(false);
       setUploadProgress(0);
