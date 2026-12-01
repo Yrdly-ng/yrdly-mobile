@@ -1,0 +1,5 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');
+test('native feed surfaces challenge discovery alongside daily prompts',()=>{const feed=fs.readFileSync('src/app/(tabs)/index.tsx','utf8');assert.match(feed,/DailyChallengesCard/);});
+test('native challenge composer uses a separate draft and challenge context',()=>{const page=fs.readFileSync('src/app/create-post.tsx','utf8');assert.match(page,/dailyChallenge/);assert.match(page,/daily_challenge_id/);assert.match(page,/post_daily_challenge_/);});
+test('native posts display their challenge quote and type is declared',()=>{const post=fs.readFileSync('src/components/posts/PostCard.tsx','utf8');const types=fs.readFileSync('src/types/index.ts','utf8');assert.match(post,/DailyChallengeQuote/);assert.match(types,/daily_challenge_id\?: string \| null/);});
+test('native discovery and challenge detail screens exist',()=>{for(const p of ['src/app/daily-challenges.tsx','src/app/daily-challenge-detail.tsx','src/components/daily-challenges/DailyChallengesCard.tsx','src/components/daily-challenges/DailyChallengeQuote.tsx'])assert.ok(fs.existsSync(p),p);});
