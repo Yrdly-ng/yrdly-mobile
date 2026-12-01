@@ -232,6 +232,7 @@ export function useCommunityConnections(
           if (error) throw error;
           fetchedUsers = Array.isArray(data) ? data : [];
         }
+        fetchedUsers = fetchedUsers
           .filter((u: any) => !blocked.includes(u.id))
           .filter((u: any) => activeFilterTab === 'mutuals' || !myFriends.includes(u.id));
 
@@ -243,9 +244,7 @@ export function useCommunityConnections(
         setDiscoverPage(pageNum);
       } catch (e) {
         console.error('Error fetching discover users:', e);
-        setDiscoverError(e instanceof Error && e.message
-          ? e.message
-          : 'We could not load people. Please try again.');
+        setDiscoverError('We could not load people. Please try again.');
         if (refresh) setDiscoverUsers([]);
       } finally {
         setLoading(false);
