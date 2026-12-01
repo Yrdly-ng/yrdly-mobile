@@ -40,6 +40,9 @@ jobs:
       - name: Web app typecheck
         working-directory: web-app
         run: pnpm typecheck
+      - name: Web app lint
+        working-directory: web-app
+        run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test:release
