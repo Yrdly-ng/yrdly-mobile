@@ -106,7 +106,7 @@ export default function CommunityTab() {
           <TextInput
             value={peopleSearch}
             onChangeText={setPeopleSearch}
-            placeholder="Search people by name"
+            placeholder="Search names or usernames"
             placeholderTextColor={theme.colors.LABEL}
             style={[styles.searchInput, { color: theme.colors.TEXT_PRIMARY }]}
             accessibilityLabel="Search people"
