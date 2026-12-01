@@ -65,7 +65,7 @@ export default function CreatePostScreen() {
     if(!id){setActiveChallenge(null);setChallengeLoaded(true);return;}
     let active=true;setActiveChallenge(null);setChallengeLoaded(false);
     void api.get<{challenge:{id:string;title:string;prompt:string;status:string}|null}>('/api/daily-challenges?id='+encodeURIComponent(id))
-      .then(data=>{if(active){const eligible=data.challenge?.id===id&&data.challenge.status==='active';setActiveChallenge(eligible?{id,title:data.challenge.title,prompt:data.challenge.prompt}:null);if(eligible){setVisibility('public');setCategory('General')}}})
+      .then(data=>{if(active){const challenge=data.challenge;if(challenge?.id===id&&challenge.status==='active'){setActiveChallenge({id,title:challenge.title,prompt:challenge.prompt});setVisibility('public');setCategory('General')}else setActiveChallenge(null)}})
       .catch(()=>{if(active)setActiveChallenge(null)})
       .finally(()=>{if(active)setChallengeLoaded(true)});
     return()=>{active=false};
