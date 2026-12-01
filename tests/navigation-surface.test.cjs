@@ -95,3 +95,11 @@ test('Explore Discover provides a route into the full Community directory', () =
   assert.match(catalog, /router\.push\('\/community'/);
   assert.match(catalog, /People, businesses & groups/);
 });
+
+
+test('Community directory has a back path to Explore when opened from a deep link', () => {
+  const community = fs.readFileSync('src/app/(tabs)/community.tsx', 'utf8');
+  assert.match(community, /accessibilityLabel="Back to Explore"/);
+  assert.match(community, /router\.canGoBack\(\)/);
+  assert.match(community, /router\.replace\('\/\(tabs\)\/catalog'/);
+});
