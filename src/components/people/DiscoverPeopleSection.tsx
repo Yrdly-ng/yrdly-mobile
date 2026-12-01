@@ -190,9 +190,11 @@ export function DiscoverPeopleSection({
                     ? search.trim().length < 2
                       ? 'Enter at least 2 characters to search all discoverable YRDLY people.'
                       : `No matches for "${search}"`
-                    : !hasNearbyLocation
-                      ? locationError || 'Share your current location while using Nearby to find opted-in people around you.'
-                      : 'No opted-in people within this radius yet.'}
+                    : locationError
+                      ? locationError
+                      : !hasNearbyLocation
+                        ? 'Share your current location while using Nearby to find opted-in people around you.'
+                        : 'No opted-in people within this radius yet.'}
               </Text>
               {discoverError ? (
                 <TouchableOpacity
@@ -202,7 +204,7 @@ export function DiscoverPeopleSection({
                 >
                   <Text style={sStylesheet.enableNearbyButtonText}>Try again</Text>
                 </TouchableOpacity>
-              ) : !hasNearbyLocation && !search.trim() ? (
+              ) : (!hasNearbyLocation || !!locationError) && !search.trim() ? (
                 <TouchableOpacity
                   onPress={() => void enableNearby()}
                   disabled={locationBusy}
@@ -210,7 +212,7 @@ export function DiscoverPeopleSection({
                   accessibilityRole="button"
                 >
                   <Text style={sStylesheet.enableNearbyButtonText}>
-                    {locationBusy ? 'Getting location…' : 'Enable Nearby'}
+                    {locationBusy ? 'Getting location…' : locationError ? 'Retry Nearby' : 'Enable Nearby'}
                   </Text>
                 </TouchableOpacity>
               ) : null}
