@@ -25,6 +25,21 @@ jobs:
           node-version: '24'
       - run: npm install --global pnpm@11.2.2
       - run: pnpm install --frozen-lockfile
+      - name: Checkout web app for shared Daily Challenges validation
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: Yrdly-ng/yrdly-app
+          ref: feature/daily-challenges-v1
+          path: web-app
+      - name: Install web app dependencies
+        working-directory: web-app
+        run: pnpm install --frozen-lockfile
+      - name: Run web Daily Challenges and Postgres migration tests
+        working-directory: web-app
+        run: pnpm exec node --test tests/daily-challenges.test.cjs tests/daily-challenges-database.test.cjs
+      - name: Web app typecheck
+        working-directory: web-app
+        run: pnpm typecheck
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test:release
