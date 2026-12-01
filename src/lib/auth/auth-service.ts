@@ -196,11 +196,10 @@ export class AuthService {
       recordAuthDiagnostic(provider, 'oauth_request');
 
       stage = 'browser_session';
-      const result = await WebBrowser.openAuthSessionAsync(
-        data.url,
-        redirectTo,
-        provider === 'google' ? { browserPackage: 'com.android.chrome' } : {}
-      );
+      // Let Android resolve the user's available Custom Tabs browser. Hard-coding
+      // com.android.chrome makes OAuth fail immediately on devices without Chrome
+      // (or where Chrome is disabled), before the user ever sees Google's page.
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
       recordAuthDiagnostic(provider, 'browser_session');
       if (result.type === 'cancel' || result.type === 'dismiss') {
         recordAuthDiagnostic(provider, 'cancelled');
