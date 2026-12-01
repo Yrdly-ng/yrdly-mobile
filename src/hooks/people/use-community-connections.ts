@@ -81,9 +81,7 @@ export function useCommunityConnections(
       setLocationError(null);
     } catch (error) {
       console.error('Unable to enable Nearby presence:', error);
-      setLocationError(error instanceof Error && error.message
-        ? error.message
-        : 'Could not get your location. Please try again.');
+      setLocationError('We could not get your location. Check your location permission and try again.');
     } finally {
       nearbyRequestInProgress.current = false;
       setLocationBusy(false);
