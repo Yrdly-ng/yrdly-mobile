@@ -26,7 +26,7 @@ function loadAuth(overrides = {}) {
   new Function('require', 'module', 'exports', source)(
     (id) => {
       if (id.includes('session-policy')) return {};
-      if (id === '../telemetry') return { trackAccountCreated: (uid, method) => calls.push(['signup', uid, method]) };
+      if (id === '../telemetry') return { trackAccountCreated: (uid, method) => calls.push(['signup', uid, method]), recordAuthDiagnostic: (provider, stage) => calls.push(['auth-diagnostic', provider, stage]), captureAppError: (error, context) => calls.push(['auth-error', error?.message, context]) };
       if (id.includes('supabase/supabase')) return { supabase: { auth } };
       if (id === 'expo-auth-session')
         return { makeRedirectUri: () => 'yrdlymobile://auth/callback' };
@@ -107,6 +107,38 @@ test('OAuth accepts implicit tokens and rejects malformed or foreign callbacks',
     );
   }
 });
+test('Google OAuth records privacy-safe stage diagnostics on success', async () => {
+  const { service, calls } = loadAuth();
+  const result = await service.signInWithGoogle();
+  assert.equal(result.error, null);
+  assert.deepEqual(
+    calls.filter(([name]) => name === 'auth-diagnostic').map(([, provider, stage]) => [provider, stage]),
+    [
+      ['google', 'started'],
+      ['google', 'oauth_request'],
+      ['google', 'browser_session'],
+      ['google', 'callback_validation'],
+      ['google', 'session_exchange'],
+      ['google', 'session_validation'],
+      ['google', 'completed'],
+    ]
+  );
+  assert.equal(calls.some(([name]) => name === 'auth-error'), false);
+});
+
+test('Google OAuth records failure stage without logging callback secrets', async () => {
+  const secret = 'do-not-log-this-token';
+  const { service, calls } = loadAuth({
+    result: { type: 'success', url: `yrdlymobile://auth/callback?error=access_denied&error_description=${secret}` },
+  });
+  const result = await service.signInWithGoogle();
+  assert.ok(result.error);
+  assert.ok(calls.some(([name, provider, stage]) => name === 'auth-diagnostic' && provider === 'google' && stage === 'callback_validation_failed'));
+  const failure = calls.find(([name]) => name === 'auth-error');
+  assert.equal(failure[2], 'auth.google.oauth');
+  assert.equal(JSON.stringify(calls).includes(secret), false);
+});
+
 test('Google retains browser flow and propagates failed token persistence', async () => {
   const { service, calls } = loadAuth({
     result: { type: 'success', url: 'yrdlymobile://auth/callback#access_token=a&refresh_token=b' },
