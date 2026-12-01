@@ -1,9 +1,8 @@
 import React,{useCallback,useState} from 'react';
-import {View,Text,ScrollView,TouchableOpacity,ActivityIndicator} from 'react-native';
+import {Text,ScrollView,TouchableOpacity,ActivityIndicator} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useFocusEffect,useRouter} from 'expo-router';
 import {useUnistyles} from 'react-native-unistyles';
-import {Feather} from '@expo/vector-icons';
 import {api} from '../lib/network/api';
 type Challenge={id:string;title:string;prompt:string;category:string;format:string;ends_at:string;status:string};
 export default function DailyChallengesScreen(){const {theme}=useUnistyles();const router=useRouter();const [items,setItems]=useState<Challenge[]>([]);const [archive,setArchive]=useState<Challenge[]>([]);const [loading,setLoading]=useState(true);
