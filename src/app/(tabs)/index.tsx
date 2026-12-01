@@ -1,4 +1,4 @@
-import { CampaignBanner } from '../../components/campaigns/CampaignBanner';
+import { ParticipatingBusinessesShowcase } from '../../components/campaigns/ParticipatingBusinessesShowcase';
 import DailyPromptCard from '../../components/daily-prompts/DailyPromptCard';
 import { localCache } from '@/lib/offline/local-cache';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
@@ -617,7 +617,7 @@ export default function HomeTab() {
         }
         ListHeaderComponent={
           <View>
-            <CampaignBanner />
+            <ParticipatingBusinessesShowcase />
             <View style={{ paddingHorizontal: 20, paddingVertical: 8, minHeight: 44 }}>
               <Text
                 style={{ color: theme.colors.MUTED, fontSize: 12 }}
