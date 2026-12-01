@@ -57,6 +57,8 @@ export function DiscoverPeopleSection({
     isFetchingMore,
     hasMoreDiscover,
     loadMoreDiscover,
+    fetchDiscover,
+    discoverError,
     handleRequestAction,
     handleFriendOptions,
     handleInvite,
@@ -182,13 +184,25 @@ export function DiscoverPeopleSection({
               <Ionicons name="search-outline" size={40} color={theme.colors.MUTED} />
               <Text style={sStylesheet.emptyTitle}>No people found</Text>
               <Text style={sStylesheet.emptySub}>
-                {!hasNearbyLocation
-                  ? locationError || 'Share your current location while using Nearby to find opted-in people around you.'
-                  : search.trim()
-                    ? `No matches for "${search}"`
-                    : 'No opted-in people within this radius yet.'}
+                {discoverError
+                  ? discoverError
+                  : search.trim().length > 0
+                    ? search.trim().length < 2
+                      ? 'Enter at least 2 characters to search all discoverable YRDLY people.'
+                      : `No matches for "${search}"`
+                    : !hasNearbyLocation
+                      ? locationError || 'Share your current location while using Nearby to find opted-in people around you.'
+                      : 'No opted-in people within this radius yet.'}
               </Text>
-              {!hasNearbyLocation && (
+              {discoverError ? (
+                <TouchableOpacity
+                  onPress={() => void fetchDiscover(0, true)}
+                  style={sStylesheet.enableNearbyButton}
+                  accessibilityRole="button"
+                >
+                  <Text style={sStylesheet.enableNearbyButtonText}>Try again</Text>
+                </TouchableOpacity>
+              ) : !hasNearbyLocation && !search.trim() ? (
                 <TouchableOpacity
                   onPress={() => void enableNearby()}
                   disabled={locationBusy}
@@ -199,7 +213,7 @@ export function DiscoverPeopleSection({
                     {locationBusy ? 'Getting location…' : 'Enable Nearby'}
                   </Text>
                 </TouchableOpacity>
-              )}
+              ) : null}
             </View>
           )}
 
