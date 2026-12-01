@@ -26,7 +26,7 @@ function loadAuth(overrides = {}) {
   new Function('require', 'module', 'exports', source)(
     (id) => {
       if (id.includes('session-policy')) return {};
-      if (id === '../telemetry') return { trackAccountCreated: (uid, method) => calls.push(['signup', uid, method]) };
+      if (id === '../telemetry') return { trackAccountCreated: (uid, method) => calls.push(['signup', uid, method]), recordAuthDiagnostic: (provider, stage) => calls.push(['auth-diagnostic', provider, stage]), captureAppError: (error, context) => calls.push(['auth-error', error?.message, context]) };
       if (id.includes('supabase/supabase')) return { supabase: { auth } };
       if (id === 'expo-auth-session')
         return { makeRedirectUri: () => 'yrdlymobile://auth/callback' };
@@ -35,6 +35,7 @@ function loadAuth(overrides = {}) {
           maybeCompleteAuthSession() {},
           openAuthSessionAsync: async (...args) => {
             calls.push(['browser', ...args]);
+            if (overrides.browserError) throw overrides.browserError;
             return (
               overrides.result || {
                 type: 'success',
@@ -61,7 +62,7 @@ test('Apple starts native OAuth browser and completes PKCE session', async () =>
   const { service, calls } = loadAuth();
   const result = await service.signInWithApple();
   assert.equal(result.error, null);
-  assert.equal(calls[0][1].options.skipBrowserRedirect, true);
+  assert.equal(calls.find(([name]) => name === 'oauth')[1].options.skipBrowserRedirect, true);
   assert.ok(calls.some(([name]) => name === 'browser'));
   assert.ok(calls.some(([name, code]) => name === 'exchange' && code === 'valid-code'));
 });
@@ -107,6 +108,38 @@ test('OAuth accepts implicit tokens and rejects malformed or foreign callbacks',
     );
   }
 });
+test('Google OAuth records privacy-safe stage diagnostics on success', async () => {
+  const { service, calls } = loadAuth();
+  const result = await service.signInWithGoogle();
+  assert.equal(result.error, null);
+  assert.deepEqual(
+    calls.filter(([name]) => name === 'auth-diagnostic').map(([, provider, stage]) => [provider, stage]),
+    [
+      ['google', 'started'],
+      ['google', 'oauth_request'],
+      ['google', 'browser_session'],
+      ['google', 'callback_validation'],
+      ['google', 'session_exchange'],
+      ['google', 'session_validation'],
+      ['google', 'completed'],
+    ]
+  );
+  assert.equal(calls.some(([name]) => name === 'auth-error'), false);
+});
+
+test('Google OAuth records failure stage without logging callback secrets', async () => {
+  const secret = 'do-not-log-this-token';
+  const { service, calls } = loadAuth({
+    result: { type: 'success', url: `yrdlymobile://auth/callback?error=access_denied&error_description=${secret}` },
+  });
+  const result = await service.signInWithGoogle();
+  assert.ok(result.error);
+  assert.ok(calls.some(([name, provider, stage]) => name === 'auth-diagnostic' && provider === 'google' && stage === 'callback_validation_failed'));
+  const failure = calls.find(([name]) => name === 'auth-error');
+  assert.equal(failure[2], 'auth.google.oauth');
+  assert.equal(JSON.stringify(calls).includes(secret), false);
+});
+
 test('Google retains browser flow and propagates failed token persistence', async () => {
   const { service, calls } = loadAuth({
     result: { type: 'success', url: 'yrdlymobile://auth/callback#access_token=a&refresh_token=b' },
@@ -118,7 +151,7 @@ test('Google retains browser flow and propagates failed token persistence', asyn
     },
   });
   assert.match((await service.signInWithGoogle()).error.message, /Cannot save session/);
-  assert.equal(calls[0][1].provider, 'google');
+  assert.equal(calls.find(([name]) => name === 'oauth')[1].provider, 'google');
 });
 
 test('native iOS Apple sign-in binds the hashed challenge to the raw Supabase nonce', async()=>{
@@ -158,4 +191,20 @@ test('recent Google OAuth account creation emits signup telemetry, existing acco
   const existing = loadAuth({ auth: { exchangeCodeForSession: async () => ({ data: { session: { user: oldUser } }, error: null }) } });
   await existing.service.signInWithGoogle();
   assert.equal(existing.calls.some(([name]) => name === 'signup'), false);
+});
+
+
+test('Google OAuth lets Android select an available browser and diagnoses launch failures', async () => {
+  const successful = loadAuth();
+  assert.equal((await successful.service.signInWithGoogle()).error, null);
+  const browserCall = successful.calls.find(([name]) => name === 'browser');
+  assert.ok(browserCall);
+  assert.equal(browserCall.length, 3, 'do not force Chrome; use the device default browser');
+
+  const failed = loadAuth({ browserError: new Error('No compatible browser available') });
+  const result = await failed.service.signInWithGoogle();
+  assert.match(result.error?.message || '', /No compatible browser/);
+  assert.ok(failed.calls.some(([name, provider, stage]) =>
+    name === 'auth-diagnostic' && provider === 'google' && stage === 'browser_session_failed'));
+  assert.ok(failed.calls.some(([name]) => name === 'auth-error'));
 });

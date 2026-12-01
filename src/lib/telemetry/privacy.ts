@@ -53,6 +53,8 @@ export const errorContexts = new Set([
   'media.photo.export',
   'media.picker',
   'media.video.initialize',
+  'auth.google.oauth',
+  'auth.apple.oauth',
 ]);
 
 export function isUserId(value: unknown): value is string {

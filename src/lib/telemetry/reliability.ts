@@ -75,6 +75,8 @@ export function sanitizeDiagnosticBreadcrumb(value: unknown): DiagnosticBreadcru
             ? message === 'retry_requested'
             : b.category === 'app.memory'
               ? message === 'memory_warning'
+              : b.category === 'app.auth'
+              ? /^(google|apple)\.(started|oauth_request|browser_session|callback_validation|session_exchange|session_validation|completed|cancelled|oauth_request_failed|browser_session_failed|callback_validation_failed|session_exchange_failed|session_validation_failed)$/.test(message)
               : false;
   if (!valid) return null;
   return {

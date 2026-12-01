@@ -773,3 +773,13 @@ test('native hardware/build facts remain diagnostic while names, IDs, addresses 
   assert.equal(payload.properties.screen,'/map');assert.equal(payload.properties.handled,false);
   assert.ok(!JSON.stringify(payload).includes('private'));
 });
+
+test('OAuth diagnostics allow only fixed provider stages and exclude arbitrary payloads', () => {
+  const { api, breadcrumbs } = loadTelemetry();
+  api.initializeTelemetry();
+  api.recordAuthDiagnostic('google', 'callback_validation');
+  assert.deepEqual(
+    breadcrumbs.map(({ category, message }) => ({ category, message })),
+    [{ category: 'app.auth', message: 'google.callback_validation' }]
+  );
+});
