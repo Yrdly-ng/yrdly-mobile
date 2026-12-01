@@ -35,6 +35,7 @@ function loadAuth(overrides = {}) {
           maybeCompleteAuthSession() {},
           openAuthSessionAsync: async (...args) => {
             calls.push(['browser', ...args]);
+            if (overrides.browserError) throw overrides.browserError;
             return (
               overrides.result || {
                 type: 'success',
@@ -190,4 +191,20 @@ test('recent Google OAuth account creation emits signup telemetry, existing acco
   const existing = loadAuth({ auth: { exchangeCodeForSession: async () => ({ data: { session: { user: oldUser } }, error: null }) } });
   await existing.service.signInWithGoogle();
   assert.equal(existing.calls.some(([name]) => name === 'signup'), false);
+});
+
+
+test('Google OAuth lets Android select an available browser and diagnoses launch failures', async () => {
+  const successful = loadAuth();
+  assert.equal((await successful.service.signInWithGoogle()).error, null);
+  const browserCall = successful.calls.find(([name]) => name === 'browser');
+  assert.ok(browserCall);
+  assert.equal(browserCall.length, 3, 'do not force Chrome; use the device default browser');
+
+  const failed = loadAuth({ browserError: new Error('No compatible browser available') });
+  const result = await failed.service.signInWithGoogle();
+  assert.match(result.error?.message || '', /No compatible browser/);
+  assert.ok(failed.calls.some(([name, provider, stage]) =>
+    name === 'auth-diagnostic' && provider === 'google' && stage === 'browser_session_failed'));
+  assert.ok(failed.calls.some(([name]) => name === 'auth-error'));
 });
