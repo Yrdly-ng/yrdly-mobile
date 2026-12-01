@@ -42,7 +42,7 @@ jobs:
         run: pnpm typecheck
       - name: Web app lint
         working-directory: web-app
-        run: pnpm lint
+        run: pnpm exec eslint . --no-eslintrc --config .eslintrc.json --ext .js,.jsx,.ts,.tsx
       - name: Web app production build with non-production placeholders
         working-directory: web-app
         env:
