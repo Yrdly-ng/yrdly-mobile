@@ -1,5 +1,5 @@
 import React,{useCallback,useState} from 'react';
-import {Text,ScrollView,TouchableOpacity,ActivityIndicator} from 'react-native';
+import {View,Text,ScrollView,TouchableOpacity,ActivityIndicator} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useFocusEffect,useRouter} from 'expo-router';
 import {useUnistyles} from 'react-native-unistyles';
