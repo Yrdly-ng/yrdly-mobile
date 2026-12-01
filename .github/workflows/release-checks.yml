@@ -52,6 +52,8 @@ jobs:
           NEXT_PUBLIC_APP_URL: https://app.yrdly.ng
           NEXT_PUBLIC_SITE_URL: https://yrdly.ng
         run: pnpm build
+      - name: Remove web checkout from native TypeScript project tree
+        run: rm -rf web-app
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test:release
