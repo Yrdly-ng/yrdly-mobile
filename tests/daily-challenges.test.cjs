@@ -1,4 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');
+test('native TypeScript project excludes the nested web-app checkout',()=>{const config=JSON.parse(fs.readFileSync('tsconfig.json','utf8'));assert.ok(config.exclude.includes('web-app'));});
 test('native feed surfaces challenge discovery alongside daily prompts',()=>{const feed=fs.readFileSync('src/app/(tabs)/index.tsx','utf8');assert.match(feed,/DailyChallengesCard/);});
 test('native challenge composer uses a separate draft and challenge context',()=>{const page=fs.readFileSync('src/app/create-post.tsx','utf8');assert.match(page,/dailyChallenge/);assert.match(page,/daily_challenge_id/);assert.match(page,/post_daily_challenge_/);});
 test('native posts display their challenge quote and type is declared',()=>{const post=fs.readFileSync('src/components/posts/PostCard.tsx','utf8');const types=fs.readFileSync('src/types/index.ts','utf8');assert.match(post,/DailyChallengeQuote/);assert.match(types,/daily_challenge_id\?: string \| null/);});
