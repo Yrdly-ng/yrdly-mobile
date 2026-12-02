@@ -10,7 +10,7 @@ type PeopleFilter = 'all' | 'mutuals' | 'sellers';
 interface DiscoverablePerson {
   id: string;
   name: string;
-  avatar_url?: string | null;
+  avatar_url?: string;
   username?: string | null;
   phone_verified?: boolean;
   distance_band?: string;
@@ -44,7 +44,10 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
       });
       if (request !== requestId.current) return;
       if (searchError) throw searchError;
-      const rows = (data || []) as DiscoverablePerson[];
+      const rows = ((data || []) as Array<DiscoverablePerson & { avatar_url?: string | null }>).map((person) => ({
+        ...person,
+        avatar_url: person.avatar_url ?? undefined,
+      }));
       setPeople((current) => append ? [...current, ...rows] : rows);
       setPage(nextPage);
       setHasMore(rows.length === PAGE_SIZE);
