@@ -12,7 +12,7 @@ test('mobile Communities destination contains People, Businesses and Groups', ()
     "label: 'Groups'",
     '<PeopleDirectory searchQuery={searchQuery} />',
     '<BusinessHub searchQuery={searchQuery} />',
-    '<CommunitiesContent embedded visible={visible} communityType="interest" />',
+    '<CommunitiesContent embedded visible={visible} communityType="interest" searchQuery={searchQuery} hideSearch />',
   ]) {
     assert.ok(hub.includes(expected), `Community hub should include ${expected}`);
   }
