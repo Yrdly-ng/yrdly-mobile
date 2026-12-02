@@ -37,6 +37,7 @@ import {
 } from '../../lib/businesses/presentation';
 import { useServiceOfferings } from '../../hooks/bookings/use-bookings';
 import { captureAppError } from '../../lib/telemetry';
+import { api } from '../../lib/network/api';
 type Tab = 'catalog' | 'services' | 'reviews' | 'analytics';
 let businessDetailGeneration = 0;
 
@@ -402,6 +403,22 @@ export default function BusinessProfileScreen() {
   } = useServiceOfferings(business?.id);
   const isOwner = user?.id === business?.owner_id;
   const viewAsCustomer = !isOwner || isCustomerView;
+
+  const handleAddCatalogItemToCart = useCallback(async (item: CatalogItem) => {
+    if (!user) {
+      Alert.alert('Sign in required', 'Log in to add products to your cart.');
+      return;
+    }
+    try {
+      await api.post('/api/business-cart', { businessId: id, itemId: item.id, action: 'add', quantity: 1 });
+      Alert.alert('Added to cart', item.title, [
+        { text: 'Continue shopping', style: 'cancel' },
+        { text: 'View cart', onPress: () => router.push({ pathname: '/business-cart/[businessId]', params: { businessId: id } } as any) },
+      ]);
+    } catch (error: any) {
+      Alert.alert('Could not add item', error?.message || 'Please try again.');
+    }
+  }, [id, router, user?.id]);
 
   const fetchCatalog = useCallback(async () => {
     if (!id) return;
@@ -874,6 +891,24 @@ export default function BusinessProfileScreen() {
 
                 {viewAsCustomer ? (
                   <>
+                    <TouchableOpacity
+                      style={sStylesheet.sheetActionItem}
+                      onPress={() => void handleAddCatalogItemToCart(catalogSheet)}
+                    >
+                      <View style={[sStylesheet.sheetActionIconBox, { backgroundColor: 'rgba(130,219,126,0.1)' }]}>
+                        <Ionicons name="cart-outline" size={16} color={theme.colors.G} />
+                      </View>
+                      <Text style={[sStylesheet.sheetActionTxt, { color: theme.colors.G }]}>Add to Cart</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={sStylesheet.sheetActionItem}
+                      onPress={() => router.push({ pathname: '/business-cart/[businessId]', params: { businessId: id } } as any)}
+                    >
+                      <View style={[sStylesheet.sheetActionIconBox, { backgroundColor: theme.colors.SURFACE }]}>
+                        <Ionicons name="cart" size={16} color={theme.colors.TEXT_PRIMARY} />
+                      </View>
+                      <Text style={[sStylesheet.sheetActionTxt, { color: theme.colors.TEXT_PRIMARY }]}>View Business Cart</Text>
+                    </TouchableOpacity>
                     {isCatalogItemAvailable(catalogSheet) && (
                       <TouchableOpacity
                         style={sStylesheet.sheetActionItem}
