@@ -63,6 +63,7 @@ before(async () => {
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202002840_community_inactive_owner_recovery.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202002957_community_admin_active_successor_guard.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202003150_community_activity_tracking.sql'), 'utf8'));
+      await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202003912_community_activity_indexes.sql'), 'utf8'));
     } catch (error) {
       throw new Error(`${error.message} (position ${error.position}; ${error.where || ''})`);
     }
@@ -408,4 +409,17 @@ test('community activity follows approved posts and comments and recalculates wh
   await db.query('DELETE FROM community_posts WHERE id=$1', [post.id]);
   activity = await db.query('SELECT last_activity_at FROM communities WHERE id=$1', [id(102)]);
   assert.equal(activity.rows[0].last_activity_at, null);
+});
+
+
+test('community activity discovery indexes exist for recent content and ranked groups', async () => {
+  const result = await db.query(`
+    SELECT indexname FROM pg_indexes
+    WHERE schemaname='public'
+      AND indexname IN ('idx_community_comments_activity','idx_communities_discovery_activity')
+  `);
+  assert.deepEqual(result.rows.map((row) => row.indexname).sort(), [
+    'idx_communities_discovery_activity',
+    'idx_community_comments_activity',
+  ]);
 });
