@@ -71,7 +71,7 @@ test('native challenge detail supports YRDLY-funded cash prizes without assuming
  assert.match(detail,/cash prize/);
  assert.match(detail,/reward\.network\?/);
  assert.match(detail,/network\?:string\|null/);
- assert.doesNotMatch(detail,/bank_account_number|account_number|accountNumber/);
+ assert.doesNotMatch(detail,/bank_account_number|account_number|accountNumber|cash_recipient_bank_name|cash_recipient_account_last4/);
 });
 
 test('native notifications route reward approval and fulfilment to the challenge',()=>{
@@ -98,8 +98,12 @@ test('QA APK profile is isolated from production backend and telemetry',()=>{
 
 test('web reward operations lock approved reward terms and aggregate all monthly commitments',()=>{
  const webMigration=fs.readFileSync('../yrdly-app/supabase/migrations/20261202110000_daily_challenge_reward_approval_cash.sql','utf8');
+ const cashRecipientMigration=fs.readFileSync('../yrdly-app/supabase/migrations/20261202120000_daily_challenge_cash_recipient_confirmation.sql','utf8');
  const webAdminApi=fs.readFileSync('../yrdly-app/src/app/api/daily-challenges/admin/route.ts','utf8');
  assert.match(webMigration,/guard_approved_daily_challenge_reward_immutability/);
  assert.match(webMigration,/get_daily_challenge_monthly_reward_budgets/);
+ assert.match(cashRecipientMigration,/cash_recipient_details_confirmed/);
+ assert.doesNotMatch(cashRecipientMigration,/cash_recipient_bank_name|cash_recipient_account_last4/);
  assert.match(webAdminApi,/An approved or committed reward cannot be edited/);
+ assert.match(webAdminApi,/body.confirmed !== true/);
 });
