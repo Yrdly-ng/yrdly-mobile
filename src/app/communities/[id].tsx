@@ -640,7 +640,9 @@ export default function CommunityFeedScreen() {
                 <Text style={s.emptyBody}>
                   {error
                     ? 'Pull down to try again.'
-                    : 'Ask a question or share something your community would love to know.'}
+                    : community?.type === 'interest'
+                      ? 'Introduce yourself, share an idea or ask a question to get your group talking.'
+                      : 'Share a useful local update, ask a question or recommend something nearby.'}
                 </Text>
               </View>
             ) : null
