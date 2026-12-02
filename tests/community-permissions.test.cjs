@@ -232,6 +232,22 @@ test('authenticated users cannot bypass community ownership actions with direct 
   assert.equal(community.rows[0].name, 'Still editable through action');
 });
 
+test('staff community review keeps its narrow column update permission', async () => {
+  await db.exec(`
+    INSERT INTO communities(id,name,slug,type,privacy,created_by,approval_status)
+    VALUES ('${id(105)}','Pending review group','pending-review','interest','open','${id(1)}','pending');
+    UPDATE users SET role='admin' WHERE id='${id(5)}';
+  `);
+  await actor(5);
+  await db.query(
+    "UPDATE communities SET approval_status='approved', reviewed_by=$1, reviewed_at=now(), rejection_reason=NULL WHERE id=$2",
+    [id(5), id(105)]
+  );
+  const reviewed = await db.query('SELECT approval_status,reviewed_by FROM communities WHERE id=$1', [id(105)]);
+  assert.equal(reviewed.rows[0].approval_status, 'approved');
+  assert.equal(reviewed.rows[0].reviewed_by, id(5));
+});
+
 test('ownership changes only after acceptance and only the owner can appoint admins', async () => {
   await actor(2);
   await assert.rejects(action('role', { userId: id(3), role: 'admin' }), /Moderators/);
