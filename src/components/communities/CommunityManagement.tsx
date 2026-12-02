@@ -73,6 +73,7 @@ export function CommunityManagement({
     try {
       let data: any[] = [];
       if (tab === 'members') data = await CommunityService.members(community.id, query);
+      if (tab === 'banned') data = await CommunityService.members(community.id, query, 0, 'banned');
       if (tab === 'requests') data = await CommunityService.listJoinRequests(community.id);
       if (tab === 'review') {
         data = await CommunityService.reviews(community.id);
@@ -93,7 +94,7 @@ export function CommunityManagement({
       if (revision === request.current) {
         setRows(data);
         setLoadedSection(sectionKey);
-        setHasMore(tab === 'members' && data.length === 50);
+        setHasMore(['members', 'banned'].includes(tab) && data.length === 50);
       }
     } catch (e: any) {
       if (revision === request.current) setError(e.message || 'Could not load this section.');
@@ -270,6 +271,11 @@ export function CommunityManagement({
         : 'Get to know the people in your community.',
       empty: query.trim() ? 'No members match your search.' : 'No members to show yet.',
     },
+    banned: {
+      label: 'Banned members',
+      description: 'Review people who are currently blocked from this community and lift bans when appropriate.',
+      empty: 'No banned members.',
+    },
     requests: {
       label: 'Join requests',
       description: 'Review who wants to become part of your community.',
@@ -318,6 +324,7 @@ export function CommunityManagement({
             {(leader
               ? [
                   'members',
+                  'banned',
                   'requests',
                   'invites',
                   'review',
@@ -353,13 +360,13 @@ export function CommunityManagement({
                 {button('Try again', () => void load())}
               </View>
             )}
-            {['members', 'invites'].includes(tab) && (
+            {['members', 'banned', 'invites'].includes(tab) && (
               <TextInput
                 accessibilityLabel={
-                  tab === 'members' ? 'Find community members' : 'Find mutual friends'
+                  tab === 'invites' ? 'Find mutual friends' : tab === 'banned' ? 'Find banned members' : 'Find community members'
                 }
                 style={inputStyle}
-                placeholder={tab === 'members' ? 'Search members by name' : 'Search mutual friends'}
+                placeholder={tab === 'invites' ? 'Search mutual friends' : tab === 'banned' ? 'Search banned members' : 'Search members by name'}
                 placeholderTextColor={theme.colors.LABEL}
                 autoCorrect={false}
                 returnKeyType="search"
@@ -434,7 +441,7 @@ export function CommunityManagement({
                 )}
                 {visibleRows.map((row) => (
                   <View key={row.id} style={s.managementRow}>
-                    {tab === 'members' && (
+                    {['members', 'banned'].includes(tab) && (
                       <TouchableOpacity
                         accessibilityRole="button"
                         accessibilityLabel={`${row.user?.name || 'Member'}, ${row.user_id === community.owner_id ? 'owner' : row.role}, ${row.status}`}
@@ -597,13 +604,13 @@ export function CommunityManagement({
                     )}
                   </View>
                 ))}
-                {tab === 'members' &&
+                {['members', 'banned'].includes(tab) &&
                   loadedSection === sectionKey &&
                   hasMore &&
                   button('Load more members', () => {
                     if (loading) return;
                     setLoading(true);
-                    void CommunityService.members(community.id, query, page + 1)
+                    void CommunityService.members(community.id, query, page + 1, tab === 'banned' ? 'banned' : 'active')
                       .then((more) => {
                         setRows((current) => [...current, ...more]);
                         setPage(page + 1);
