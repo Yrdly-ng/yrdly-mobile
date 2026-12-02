@@ -134,10 +134,14 @@ export function CommunitiesContent({
   embedded = false,
   visible = true,
   communityType,
+  searchQuery,
+  hideSearch = false,
 }: {
   embedded?: boolean;
   visible?: boolean;
   communityType?: CommunityType;
+  searchQuery?: string;
+  hideSearch?: boolean;
 }) {
   const { theme } = useUnistyles();
   const s = stylesheet;
@@ -158,6 +162,10 @@ export function CommunitiesContent({
     const timer = setTimeout(() => setDebouncedQuery(query), 250);
     return () => clearTimeout(timer);
   }, [query]);
+
+  useEffect(() => {
+    if (searchQuery !== undefined) setQuery(searchQuery);
+  }, [searchQuery]);
   const [myComms, setMyComms] = useState<Community[]>([]);
   const [privateOwner, setPrivateOwner] = useState<string | null>(null);
   const currentOwner = useRef(user?.id);
@@ -606,36 +614,38 @@ export function CommunitiesContent({
           Saved public communities · reconnect to refresh
         </Text>
       )}
-      {/* Search */}
-      <View
-        style={[
-          s.searchRow,
-          { backgroundColor: theme.colors.SURFACE, borderColor: theme.colors.GLASS_BORDER },
-        ]}
-      >
-        <MagnifyingGlass size={18} color={theme.colors.LABEL} />
-        <TextInput
-          accessibilityLabel={communityType === 'interest' ? 'Search groups' : 'Search communities'}
-          style={[s.searchInput, { color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-Regular' }]}
-          value={query}
-          onChangeText={onSearch}
-          returnKeyType="search"
-          placeholder={tab === 'mine' ? (communityType === 'interest' ? 'Search your groups' : 'Search your communities') : (communityType === 'interest' ? 'Search groups' : 'Search communities nationwide')}
-          placeholderTextColor={theme.colors.LABEL}
-          autoCorrect={false}
-          autoCapitalize="none"
-        />
-        {!!query && (
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            onPress={() => setQuery('')}
-            style={s.clearSearch}
-          >
-            <X size={18} color={theme.colors.TEXT_SECONDARY} />
-          </TouchableOpacity>
-        )}
-      </View>
+      {!hideSearch && (
+        {/* Search */}
+        <View
+          style={[
+            s.searchRow,
+            { backgroundColor: theme.colors.SURFACE, borderColor: theme.colors.GLASS_BORDER },
+          ]}
+        >
+          <MagnifyingGlass size={18} color={theme.colors.LABEL} />
+          <TextInput
+            accessibilityLabel={communityType === 'interest' ? 'Search groups' : 'Search communities'}
+            style={[s.searchInput, { color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-Regular' }]}
+            value={query}
+            onChangeText={onSearch}
+            returnKeyType="search"
+            placeholder={tab === 'mine' ? (communityType === 'interest' ? 'Search your groups' : 'Search your communities') : (communityType === 'interest' ? 'Search groups' : 'Search communities nationwide')}
+            placeholderTextColor={theme.colors.LABEL}
+            autoCorrect={false}
+            autoCapitalize="none"
+          />
+          {!!query && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              onPress={() => setQuery('')}
+              style={s.clearSearch}
+            >
+              <X size={18} color={theme.colors.TEXT_SECONDARY} />
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       {/* Tabs */}
       <View style={s.tabs}>
