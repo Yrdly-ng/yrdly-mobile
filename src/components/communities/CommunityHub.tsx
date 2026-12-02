@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { useUnistyles } from 'react-native-unistyles';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { PeopleDirectory } from '../people/PeopleDirectory';
 import { BusinessHub } from '../businesses/BusinessHub';
 import { CommunitiesContent } from './CommunitiesContent';
@@ -15,7 +16,21 @@ export function CommunityHub({
   visible?: boolean;
 }) {
   const { theme } = useUnistyles();
-  const [section, setSection] = useState<CommunitySection>('people');
+  const router = useRouter();
+  const params = useLocalSearchParams<{ section?: string }>();
+  const requestedSection = params.section;
+  const [section, setSection] = useState<CommunitySection>(
+    requestedSection === 'businesses' || requestedSection === 'groups' ? requestedSection : 'people',
+  );
+  useEffect(() => {
+    if (requestedSection === 'people' || requestedSection === 'businesses' || requestedSection === 'groups') {
+      setSection(requestedSection);
+    }
+  }, [requestedSection]);
+  const selectSection = (nextSection: CommunitySection) => {
+    setSection(nextSection);
+    router.setParams({ section: nextSection });
+  };
   const tabs: { key: CommunitySection; label: string }[] = [
     { key: 'people', label: 'People' },
     { key: 'businesses', label: 'Businesses' },
@@ -25,6 +40,7 @@ export function CommunityHub({
   return (
     <View style={{ flex: 1 }}>
       <View
+        accessibilityRole="tablist"
         accessibilityLabel="Community sections"
         style={{
           flexDirection: 'row',
@@ -41,7 +57,7 @@ export function CommunityHub({
               key={tab.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              onPress={() => setSection(tab.key)}
+              onPress={() => selectSection(tab.key)}
               style={{
                 minHeight: 42,
                 flex: 1,
