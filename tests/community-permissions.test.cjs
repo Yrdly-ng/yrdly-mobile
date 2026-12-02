@@ -64,6 +64,7 @@ before(async () => {
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202002957_community_admin_active_successor_guard.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202003150_community_activity_tracking.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202003912_community_activity_indexes.sql'), 'utf8'));
+      await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202004401_community_activity_respects_parent_post.sql'), 'utf8'));
     } catch (error) {
       throw new Error(`${error.message} (position ${error.position}; ${error.where || ''})`);
     }
@@ -411,6 +412,11 @@ test('community activity follows approved posts and comments and recalculates wh
   await db.query("UPDATE community_comments SET moderation_status='rejected' WHERE id=$1", [comment.id]);
   activity = await db.query('SELECT last_activity_at FROM communities WHERE id=$1', [id(102)]);
   assert.equal(new Date(activity.rows[0].last_activity_at).toISOString(), new Date(post.created_at).toISOString());
+
+  await db.query("UPDATE community_comments SET moderation_status='approved' WHERE id=$1", [comment.id]);
+  await db.query("UPDATE community_posts SET moderation_status='rejected' WHERE id=$1", [post.id]);
+  activity = await db.query('SELECT last_activity_at FROM communities WHERE id=$1', [id(102)]);
+  assert.equal(activity.rows[0].last_activity_at, null);
 
   await db.query('DELETE FROM community_posts WHERE id=$1', [post.id]);
   activity = await db.query('SELECT last_activity_at FROM communities WHERE id=$1', [id(102)]);
