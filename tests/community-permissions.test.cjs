@@ -102,6 +102,18 @@ async function action(name, data = {}) {
     throw new Error(error.message);
   }
 }
+
+async function assertDenied(query, params) {
+  await db.exec('SAVEPOINT denied_write');
+  let error;
+  try {
+    await db.query(query, params);
+  } catch (caught) {
+    error = caught;
+  }
+  await db.exec('ROLLBACK TO SAVEPOINT denied_write; RELEASE SAVEPOINT denied_write');
+  assert.match(error?.message || '', /permission/i);
+}
 test('a moderator cannot create an admin membership through direct API writes', async () => {
   await actor(2);
   await assert.rejects(
@@ -114,14 +126,8 @@ test('a moderator cannot create an admin membership through direct API writes', 
 });
 test('members cannot bypass guarded membership lifecycle with direct table writes', async () => {
   await actor(3);
-  await assert.rejects(
-    db.query("UPDATE community_memberships SET role='admin', status='active' WHERE community_id=$1 AND user_id=$2", [id(100), id(3)]),
-    /permission/i
-  );
-  await assert.rejects(
-    db.query("DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2", [id(100), id(3)]),
-    /permission/i
-  );
+  await assertDenied("UPDATE community_memberships SET role='admin', status='active' WHERE community_id=$1 AND user_id=$2", [id(100), id(3)]);
+  await assertDenied("DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2", [id(100), id(3)]);
 });
 
 test('joining, leaving and rejoining preserve contributions and never clear a ban', async () => {
@@ -301,19 +307,19 @@ test('stored attachment MIME and size determine photo and video eligibility', as
   });
 });
 
-test('installed clients can join, mute, leave and post through guarded legacy table writes',async()=>{
+test('clients join, mute and leave through guarded RPCs while post review remains enforced',async()=>{
  await actor(4);
- await db.query("INSERT INTO community_memberships(community_id,user_id,role,status,is_auto_joined) VALUES($1,$2,'member','active',false)",[id(100),id(4)]);
- await db.query('UPDATE community_memberships SET is_muted=true WHERE community_id=$1 AND user_id=$2',[id(100),id(4)]);
- const post=(await db.query("INSERT INTO community_posts(community_id,author_id,content,moderation_status) VALUES($1,$2,'Legacy client update','approved') RETURNING id,moderation_status",[id(100),id(4)])).rows[0];
- assert.equal(post.moderation_status,'pending');
- await db.query('DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2',[id(100),id(4)]);
- assert.equal((await db.query('SELECT status FROM community_memberships WHERE community_id=$1 AND user_id=$2',[id(100),id(4)])).rows[0].status,'left');
+ await action('join');
+ await action('mute',{muted:true});
+ const post=await action('submit_post',{content:'RPC client update',imageUrls:[],videoUrls:[]});
+ assert.ok(post.id);
+ await action('leave');
  await db.exec('RESET ROLE');
+ assert.equal((await db.query('SELECT status,is_muted FROM community_memberships WHERE community_id=$1 AND user_id=$2',[id(100),id(4)])).rows[0].status,'left');
  assert.equal((await db.query('SELECT count(*)::int AS count FROM community_content_reviews WHERE target_id=$1',[post.id])).rows[0].count,1);
 });
 
-test('legacy request approval is atomic and old clients cannot remove their own ban',async()=>{
+test('legacy request approval remains atomic and banned users cannot leave or rejoin',async()=>{
  await db.exec("UPDATE communities SET privacy='request'");
  await actor(4);
  await db.query("INSERT INTO community_join_requests(community_id,user_id,message) VALUES($1,$2,'Please join')",[id(100),id(4)]);
@@ -321,7 +327,9 @@ test('legacy request approval is atomic and old clients cannot remove their own 
  await db.query("UPDATE community_join_requests SET status='approved' WHERE community_id=$1 AND user_id=$2",[id(100),id(4)]);
  await action('ban',{userId:id(4)});
  await actor(4);
- await assert.rejects(db.query('DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2',[id(100),id(4)]),/banned/);
+ await assertDenied('DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2',[id(100),id(4)]);
+ await assert.rejects(action('leave'),/banned/);
+ await assert.rejects(action('join'),/banned/);
 });
 
 test('new commands enqueue one review while legacy inserts keep their own trusted review',async()=>{
