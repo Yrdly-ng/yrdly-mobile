@@ -71,6 +71,7 @@ test('native challenge detail supports YRDLY-funded cash prizes without assuming
  assert.match(detail,/cash prize/);
  assert.match(detail,/reward\.network\?/);
  assert.match(detail,/network\?:string\|null/);
+ assert.doesNotMatch(detail,/bank_account_number|account_number|accountNumber/);
 });
 
 test('native notifications route reward approval and fulfilment to the challenge',()=>{
