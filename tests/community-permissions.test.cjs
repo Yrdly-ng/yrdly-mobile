@@ -62,6 +62,7 @@ before(async () => {
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', safetyMigration), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202002840_community_inactive_owner_recovery.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202002957_community_admin_active_successor_guard.sql'), 'utf8'));
+      await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202003150_community_activity_tracking.sql'), 'utf8'));
     } catch (error) {
       throw new Error(`${error.message} (position ${error.position}; ${error.where || ''})`);
     }
@@ -369,4 +370,35 @@ test('staff can recover an interest community when its owner account is suspende
   );
   assert.equal(membership.rows[0].role, 'admin');
   assert.equal(membership.rows[0].status, 'active');
+});
+
+
+test('community activity follows approved posts and comments and recalculates when content is removed', async () => {
+  await db.exec(`
+    INSERT INTO communities(id,name,slug,type,privacy,created_by,approval_status)
+    VALUES ('${id(102)}','Activity test','activity-test','interest','open','${id(1)}','approved');
+    INSERT INTO community_memberships(community_id,user_id,role,status)
+    VALUES ('${id(102)}','${id(3)}','member','active');
+  `);
+  const post = (await db.query(`
+    INSERT INTO community_posts(community_id,author_id,content,moderation_status,created_at)
+    VALUES ($1,$2,'Activity post','approved',now()-interval '1 day') RETURNING id,created_at
+  `, [id(102), id(3)])).rows[0];
+  let activity = await db.query('SELECT last_activity_at FROM communities WHERE id=$1', [id(102)]);
+  assert.equal(new Date(activity.rows[0].last_activity_at).toISOString(), new Date(post.created_at).toISOString());
+
+  const comment = (await db.query(`
+    INSERT INTO community_comments(post_id,community_id,author_id,content,moderation_status,created_at)
+    VALUES ($1,$2,$3,'Activity reply','approved',now()) RETURNING id,created_at
+  `, [post.id, id(102), id(3)])).rows[0];
+  activity = await db.query('SELECT last_activity_at FROM communities WHERE id=$1', [id(102)]);
+  assert.equal(new Date(activity.rows[0].last_activity_at).toISOString(), new Date(comment.created_at).toISOString());
+
+  await db.query("UPDATE community_comments SET moderation_status='rejected' WHERE id=$1", [comment.id]);
+  activity = await db.query('SELECT last_activity_at FROM communities WHERE id=$1', [id(102)]);
+  assert.equal(new Date(activity.rows[0].last_activity_at).toISOString(), new Date(post.created_at).toISOString());
+
+  await db.query('DELETE FROM community_posts WHERE id=$1', [post.id]);
+  activity = await db.query('SELECT last_activity_at FROM communities WHERE id=$1', [id(102)]);
+  assert.equal(activity.rows[0].last_activity_at, null);
 });
