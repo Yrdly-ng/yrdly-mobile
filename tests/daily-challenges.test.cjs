@@ -53,4 +53,6 @@ test('native challenge detail exposes its geographic scope',()=>{
  const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
  assert.match(detail,/challenge\.scope/);
  assert.match(detail,/challenge\.state/);
+ assert.match(detail,/challenge\.lga/);
+ assert.match(detail,/challenge\.ward/);
 });
