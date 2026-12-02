@@ -349,6 +349,24 @@ test('the last available active admin cannot be banned until a successor is appo
     [id(103), id(3)]
   );
   await db.query("UPDATE users SET is_suspended=true WHERE id=$1", [id(3)]);
+  const suspended = await db.query("SELECT is_suspended FROM users WHERE id=$1", [id(3)]);
+  assert.equal(suspended.rows[0].is_suspended, true);
+  const availableSuccessor = await db.query(`
+    SELECT EXISTS (
+      SELECT 1 FROM community_memberships m
+      JOIN communities c ON c.id=m.community_id
+      JOIN users u ON u.id=m.user_id
+      WHERE m.community_id=$1 AND m.user_id<>$2 AND m.status='active'
+        AND coalesce(u.status,'active')='active'
+        AND NOT coalesce(u.is_suspended,false)
+        AND NOT coalesce(u.is_banned,false)
+        AND NOT coalesce(u.delete_requested,false)
+        AND (m.role='admin' OR c.owner_id=m.user_id)
+    ) AS available
+  `, [id(103), id(2)]);
+  assert.equal(availableSuccessor.rows[0].available, false);
+  const guard = await db.query("SELECT pg_get_functiondef('private.guard_community_admin_successor()'::regprocedure) AS definition");
+  assert.match(guard.rows[0].definition, /is_suspended/);
   await assertBlockedByLastAdminGuard();
 
   await db.query("UPDATE users SET is_suspended=false WHERE id=$1", [id(3)]);
