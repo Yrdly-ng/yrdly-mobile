@@ -204,10 +204,12 @@ export function CommunityManagement({
     if (
       role === 'staff' &&
       community.type === 'interest' &&
-      !community.owner_id &&
       member.status === 'active'
     )
-      options.push({ label: 'Assign owner', run: () => void run('staff_recover', data) });
+      options.push({
+        label: community.owner_id ? 'Recover ownership' : 'Assign owner',
+        run: () => void run('staff_recover', data),
+      });
     if (options.length) setActions({ role, title: member.user?.name || 'Member', options });
   };
   const pickBrand = async (kind: 'avatar' | 'banner') => {
