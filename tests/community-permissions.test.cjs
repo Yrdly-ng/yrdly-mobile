@@ -5,6 +5,7 @@ const path = require('node:path');
 const { PGlite } = require(process.env.COMMUNITY_PGLITE_MODULE || '@electric-sql/pglite');
 const root = path.resolve(__dirname, '..');
 const migration = '20261018143334_complete_community_lifecycle.sql';
+const safetyMigration = '20261202002712_community_membership_safety_guards.sql';
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 let db;
 before(async () => {
@@ -58,6 +59,7 @@ before(async () => {
     try {
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', migration), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261018172756_fix_community_legacy_insert_policy_recursion.sql'), 'utf8'));
+      await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', safetyMigration), 'utf8'));
     } catch (error) {
       throw new Error(`${error.message} (position ${error.position}; ${error.where || ''})`);
     }
@@ -308,4 +310,29 @@ test('new commands enqueue one review while legacy inserts keep their own truste
  const created=await action('submit_post',{content:'One review please',imageUrls:[],videoUrls:[]});
  await db.exec('RESET ROLE');
  assert.equal((await db.query('SELECT count(*)::int AS count FROM community_content_reviews WHERE target_id=$1',[created.id])).rows[0].count,1);
+});
+
+
+test('the last active admin cannot be removed or demoted until another admin is appointed', async () => {
+  await actor(1);
+  await assert.rejects(
+    db.query("UPDATE community_memberships SET role='member' WHERE community_id=$1 AND user_id=$2", [id(100), id(1)]),
+    /Assign another active admin/
+  );
+  await action('role', { userId: id(2), role: 'admin' });
+  await db.query("UPDATE community_memberships SET role='member' WHERE community_id=$1 AND user_id=$2", [id(100), id(1)]);
+  const admins = await db.query("SELECT count(*)::int AS count FROM community_memberships WHERE community_id=$1 AND role='admin' AND status='active'", [id(100)]);
+  assert.equal(admins.rows[0].count, 1);
+});
+
+test('community moderator helper is invoker-secured and not executable by anon', async () => {
+  const result = await db.query(`
+    SELECT p.prosecdef AS security_definer,
+      has_function_privilege('anon','public.is_community_mod_or_admin(uuid,uuid)','execute') AS anon_can_execute,
+      has_function_privilege('authenticated','public.is_community_mod_or_admin(uuid,uuid)','execute') AS authenticated_can_execute
+    FROM pg_proc p WHERE p.oid='public.is_community_mod_or_admin(uuid,uuid)'::regprocedure
+  `);
+  assert.equal(result.rows[0].security_definer, false);
+  assert.equal(result.rows[0].anon_can_execute, false);
+  assert.equal(result.rows[0].authenticated_can_execute, true);
 });
