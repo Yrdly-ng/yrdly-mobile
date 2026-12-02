@@ -174,7 +174,7 @@ export default function BusinessCartScreen() {
         <PaylukCheckout
           paymentToken={checkout.token}
           publicKey={PAYLUK_PUBLIC_KEY}
-          reference={checkout.transactionId}
+          reference={`yrdly-${checkout.transactionId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}
           customerId={checkout.buyerPaylukId}
           redirectUrl={`${WEB_APP_URL}/payment/verify?tx_ref=${checkout.transactionId}`}
           onSuccess={() => void verifyPayment()}
