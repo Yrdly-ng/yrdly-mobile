@@ -214,6 +214,24 @@ test('a submitted edit leaves the published version intact until trusted approva
   const updated = await db.query('SELECT content FROM community_posts WHERE id=$1', [submitted.id]);
   assert.equal(updated.rows[0].content, 'Edited neighbourhood update');
 });
+test('authenticated users cannot bypass community ownership actions with direct owner_id updates', async () => {
+  await actor(1);
+  await db.exec('SAVEPOINT direct_owner_update');
+  await assert.rejects(
+    db.query('UPDATE communities SET owner_id=$1 WHERE id=$2', [id(3), id(100)]),
+    /permission denied/i
+  );
+  await db.exec('ROLLBACK TO SAVEPOINT direct_owner_update; RELEASE SAVEPOINT direct_owner_update');
+  await action('settings', {
+    name: 'Still editable through action',
+    description: '',
+    privacy: 'open',
+    rules: [],
+  });
+  const community = await db.query('SELECT name FROM communities WHERE id=$1', [id(100)]);
+  assert.equal(community.rows[0].name, 'Still editable through action');
+});
+
 test('ownership changes only after acceptance and only the owner can appoint admins', async () => {
   await actor(2);
   await assert.rejects(action('role', { userId: id(3), role: 'admin' }), /Moderators/);
