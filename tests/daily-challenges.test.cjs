@@ -21,3 +21,10 @@ test('native challenge screens offer explicit retry after load failures',()=>{
  assert.match(list,/setRetry/);assert.match(list,/Try again/);
  assert.match(detail,/setRetry/);assert.match(detail,/Try again/);
 });
+
+test('native challenge winner records never expose recipient phone fields',()=>{
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ const winnerType=detail.match(/type Winner=\{[^}]+\}/)?.[0]||'';
+ assert.match(winnerType,/name:string/);
+ assert.doesNotMatch(winnerType,/phone|msisdn/i);
+});
