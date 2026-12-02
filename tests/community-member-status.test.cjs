@@ -16,6 +16,8 @@ test('community member queries default to active memberships and support a banne
   assert.match(service, /sort\?: 'popular' \| 'active' \| 'newest'/);
   assert.match(service, /last_activity_at/);
   assert.match(management, /value === 'active'/);
+  assert.match(management, /activityLabel/);
+  assert.match(management, /'QUIET'/);
   assert.match(management, /discoverSort/);
   assert.match(management, /'Popular'/);
 });
