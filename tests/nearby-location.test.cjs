@@ -33,7 +33,8 @@ test('People name and username search uses the discoverable directory independen
   assert.match(hook, /p_search: searchTrim/);
   assert.match(hook, /p_search: null/);
   assert.match(directory, /Enter at least 2 characters/);
-  assert.match(communityScreen, /Search names or usernames/);
+  assert.match(communityScreen, /Search people, businesses or groups/);
+  assert.match(communityScreen, /<CommunityHub searchQuery=\{searchQuery\} \/>/);
 });
 
 test('Nearby does not enable the account preference until foreground location permission is granted', () => {
