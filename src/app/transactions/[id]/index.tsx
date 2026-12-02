@@ -43,7 +43,7 @@ interface TxDetail {
   seller_id: string;
   refund_amount?: number | null;
   disputes?: { id: string; status: string; created_at?: string }[];
-  item: { id: string; title: string; images: string[] | null; price: number } | null;
+  item: { id: string; title: string; images: string[] | null; price: number; order_items?: Array<{ id: string; product_title: string; quantity: number; unit_price: number; line_total: number }> } | null;
   buyer: { id: string; name: string; avatar_url: string | null } | null;
   seller: { id: string; name: string; avatar_url: string | null } | null;
 }
@@ -350,6 +350,28 @@ export default function TransactionDetailScreen() {
         }
       }
 
+      if (data.item_type === 'business_order') {
+        const { data: orderLines, error: orderLinesError } = await (supabase as any)
+          .from('business_order_items')
+          .select('id,product_title,product_image,quantity,unit_price,line_total')
+          .eq('order_id', data.item_id)
+          .order('created_at', { ascending: true });
+        if (orderLinesError) throw orderLinesError;
+        const { data: order } = await (supabase as any)
+          .from('business_orders').select('business_id').eq('id', data.item_id).maybeSingle();
+        const { data: business } = order
+          ? await supabase.from('businesses').select('name').eq('id', order.business_id).maybeSingle()
+          : { data: null };
+        const lines = orderLines || [];
+        itemObj = {
+          id: data.item_id,
+          title: business?.name ? `Order from ${business.name}` : 'Business order',
+          images: lines.map((line: any) => line.product_image).filter(Boolean),
+          price: data.amount,
+          order_items: lines,
+        };
+      }
+
       const disputesList = Array.isArray(data.disputes)
         ? data.disputes
         : data.disputes
@@ -643,6 +665,21 @@ export default function TransactionDetailScreen() {
               </Text>
             </View>
           </View>
+
+          {tx.item?.order_items && tx.item.order_items.length > 0 && (
+            <View style={{ marginTop: 14, marginBottom: 4, padding: 12, borderRadius: 12, backgroundColor: theme.colors.DARK, gap: 8 }}>
+              <Text style={{ color: theme.colors.LABEL, fontFamily: 'Inter-SemiBold', fontSize: 11 }}>PRODUCTS IN THIS ORDER</Text>
+              {tx.item.order_items.map((line) => (
+                <View key={line.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 13 }}>{line.product_title}</Text>
+                    <Text style={{ color: theme.colors.MUTED, fontSize: 11 }}>{line.quantity} × {formatPrice(Number(line.unit_price))}</Text>
+                  </View>
+                  <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold', fontSize: 13 }}>{formatPrice(Number(line.line_total))}</Text>
+                </View>
+              ))}
+            </View>
+          )}
 
           <View style={[stylesheet.divider, { backgroundColor: theme.colors.GLASS_BORDER }]} />
 
