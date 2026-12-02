@@ -14,3 +14,10 @@ test('challenge discovery and entry feeds expose pagination controls',()=>{
  assert.match(list,/Load more/);
  assert.match(detail,/Load more entries/);
 });
+
+test('native challenge screens offer explicit retry after load failures',()=>{
+ const list=fs.readFileSync('src/app/daily-challenges.tsx','utf8');
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ assert.match(list,/setRetry/);assert.match(list,/Try again/);
+ assert.match(detail,/setRetry/);assert.match(detail,/Try again/);
+});
