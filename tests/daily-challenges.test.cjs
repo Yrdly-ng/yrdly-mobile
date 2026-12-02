@@ -64,3 +64,11 @@ test('native challenge discovery keeps upcoming and archive sections paginated',
  assert.match(list,/more\.upcoming/);
  assert.match(list,/more\.archive/);
 });
+
+test('native challenge detail supports YRDLY-funded cash prizes without assuming a telecom network',()=>{
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ assert.match(detail,/reward_type==='cash'/);
+ assert.match(detail,/cash prize/);
+ assert.match(detail,/reward\.network\?/);
+ assert.match(detail,/network\?:string\|null/);
+});
