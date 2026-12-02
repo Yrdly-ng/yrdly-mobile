@@ -39,6 +39,12 @@ test('People directory uses the privacy-safe discoverable-people RPC', () => {
   }
 });
 
+test('mobile Groups search remains constrained to interest communities and invitation data carries its type', () => {
+  const service = read('src/lib/communities/community-service.ts');
+  assert.match(service, /if \(opts\.type\) \{\s*q = q\.eq\('type', opts\.type\);/s);
+  assert.match(service, /community:communities\(id,name,description,avatar_url,type\)/);
+});
+
 test('Groups directory filters joined groups, search results, invitations and submissions to interest communities', () => {
   const groups = read('src/components/communities/CommunitiesContent.tsx');
   assert.match(groups, /communityType\?: CommunityType/);
