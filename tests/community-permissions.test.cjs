@@ -10,7 +10,7 @@ const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 let db;
 before(async () => {
   db = new PGlite();
-  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
+  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE authenticator; GRANT authenticated TO authenticator; CREATE ROLE service_role BYPASSRLS;
     CREATE SCHEMA auth; CREATE SCHEMA private; CREATE SCHEMA storage;
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.role',true),'') $$;
@@ -131,6 +131,10 @@ test('legacy membership writes cannot escalate roles and DELETE safely maps to l
     [id(100), id(3)],
     /Cannot change your own or the owner membership/
   );
+  // Supabase/PostgREST can retain the authenticator database role while the
+  // verified JWT role is authenticated. The trigger must still route this
+  // legacy DELETE through the guarded leave command.
+  await db.exec('RESET ROLE; SET ROLE authenticator');
   await db.query(
     'DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2',
     [id(100), id(3)]
