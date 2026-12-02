@@ -54,7 +54,7 @@ function CommunityDirectoryCard({
         ? 'Request to join'
         : 'Open to join';
   const activityAge = Date.now() - new Date(community.last_activity_at || community.created_at).getTime();
-  const activityLabel = activityAge < 7 * 24 * 60 * 60 * 1000
+  const activityLabel = community.last_activity_at && activityAge < 7 * 24 * 60 * 60 * 1000
     ? 'ACTIVE'
     : activityAge >= 30 * 24 * 60 * 60 * 1000
       ? 'QUIET'
