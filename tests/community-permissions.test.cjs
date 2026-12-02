@@ -149,7 +149,7 @@ test('legacy membership writes route through the guarded RPC without interceptin
 
   // A normal authenticated RPC must be able to perform its own internal INSERT
   // without the legacy trigger recursively calling community_action.
-  await db.exec(`UPDATE community_memberships SET status='left' WHERE community_id=$1 AND user_id=$2`, [id(100),id(4)]);
+  await db.query("UPDATE community_memberships SET status='left' WHERE community_id=$1 AND user_id=$2", [id(100), id(4)]);
   await actor(4);
   await action('join');
   await db.exec('RESET ROLE');
@@ -615,6 +615,6 @@ test('legacy membership adapter stays invoker-secured and scopes routing to Post
     WHERE p.oid='private.community_legacy_membership()'::regprocedure
   `);
   assert.equal(result.rows[0].security_definer, false);
-  assert.match(result.rows[0].definition, /current_user NOT IN \\( 'authenticated', 'authenticator' \\)/i);
-  assert.match(result.rows[0].definition, /auth.role\\(\\) IS DISTINCT FROM 'authenticated'/i);
+  assert.match(result.rows[0].definition, /current_user NOT IN \('authenticated', 'authenticator'\)/i);
+  assert.match(result.rows[0].definition, /auth\.role\(\) IS DISTINCT FROM 'authenticated'/i);
 });
