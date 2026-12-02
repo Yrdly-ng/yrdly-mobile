@@ -467,6 +467,22 @@ test('staff cannot recover ownership to a suspended, banned or deletion-requeste
   await db.exec('ROLLBACK TO SAVEPOINT invalid_owner_recovery; RELEASE SAVEPOINT invalid_owner_recovery');
   const unchanged = await db.query('SELECT owner_id FROM communities WHERE id=$1', [id(103)]);
   assert.equal(unchanged.rows[0].owner_id, id(1));
+
+  await db.exec(`
+    INSERT INTO communities(id,name,slug,type,privacy,created_by,approval_status,owner_id)
+    VALUES ('${id(104)}','Owner retention group','owner-retention','interest','open','${id(2)}','approved','${id(2)}');
+    INSERT INTO community_memberships(community_id,user_id,role,status)
+    VALUES ('${id(104)}','${id(2)}','admin','active');
+    RESET ROLE;
+    SAVEPOINT clear_owner;
+  `);
+  await assert.rejects(
+    db.query('UPDATE communities SET owner_id=NULL WHERE id=$1', [id(104)]),
+    /must retain an active owner/i
+  );
+  await db.exec('ROLLBACK TO SAVEPOINT clear_owner; RELEASE SAVEPOINT clear_owner');
+  const retained = await db.query('SELECT owner_id FROM communities WHERE id=$1', [id(104)]);
+  assert.equal(retained.rows[0].owner_id, id(2));
 });
 
 test('community activity follows approved posts and comments and recalculates when content is removed', async () => {
