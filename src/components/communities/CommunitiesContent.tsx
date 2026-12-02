@@ -27,7 +27,7 @@ import {
   X,
   Compass,
 } from 'phosphor-react-native';
-import { CommunityService, Community, CommunityPrivacy } from '@/lib/communities/community-service';
+import { CommunityService, Community, CommunityPrivacy, CommunityType } from '@/lib/communities/community-service';
 import type { MobileFile } from '@/lib/media/storage-service';
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { supabase } from '@/lib/supabase/supabase';
@@ -126,9 +126,11 @@ function CommunityDirectoryCard({
 export function CommunitiesContent({
   embedded = false,
   visible = true,
+  communityType,
 }: {
   embedded?: boolean;
   visible?: boolean;
+  communityType?: CommunityType;
 }) {
   const { theme } = useUnistyles();
   const s = stylesheet;
@@ -158,7 +160,7 @@ export function CommunitiesContent({
   }, [user?.id]);
   const [discovered, setDiscovered, communitiesCached] = useCachedRecords<Community>(
     'communities',
-    JSON.stringify([profile?.home_state, debouncedQuery])
+    JSON.stringify([profile?.home_state, debouncedQuery, communityType])
   );
   const [submissions, setSubmissions] = useState<Community[]>([]);
   const discoveredRef = useRef(discovered);
@@ -195,8 +197,8 @@ export function CommunitiesContent({
       return;
     }
     if (currentOwner.current !== owner || mineRequest.current !== request) return;
-    setMyComms(data);
-    setInvitations(invites);
+    setMyComms(data.filter((community) => !communityType || community.type === communityType));
+    setInvitations(invites.filter((invite) => !communityType || invite.community?.type === communityType));
     setPrivateOwner(owner);
   }, [user?.id]);
 
@@ -209,7 +211,7 @@ export function CommunitiesContent({
       CommunityService.pendingSubmissionNames(user.id).catch(() => []),
     ]);
     if (currentOwner.current !== owner || submissionRequest.current !== request) return;
-    setSubmissions(data);
+    setSubmissions(data.filter((community) => !communityType || community.type === communityType));
     setPendingNames(names);
   }, [user?.id]);
 
@@ -228,6 +230,7 @@ export function CommunitiesContent({
       try {
         const nextPage = append ? discoverPage.current + 1 : 0;
         const data = await CommunityService.discoverCommunities({
+          type: communityType,
           state: profile?.home_state ?? undefined,
           query: q ?? debouncedQuery,
           page: nextPage,
@@ -247,7 +250,7 @@ export function CommunitiesContent({
         /* Keep public cached metadata visible offline. */
       }
     },
-    [profile?.home_state, debouncedQuery, setDiscovered]
+    [profile?.home_state, debouncedQuery, setDiscovered, communityType]
   );
 
   useEffect(() => {
@@ -384,6 +387,7 @@ export function CommunitiesContent({
   const sections = useMemo(() => {
     if (tab === 'mine') {
       const matching = myComms.filter((community) =>
+        (!communityType || community.type === communityType) &&
         community.name.toLowerCase().includes(query.trim().toLowerCase())
       );
       return privateOwner === user?.id && matching.length > 0
@@ -394,8 +398,8 @@ export function CommunitiesContent({
       return discovered.length > 0 ? [{ title: 'Search Results', data: discovered }] : [];
     }
 
-    const local = discovered.filter((c) => c.type === 'lga' || c.type === 'ward');
-    const interests = discovered.filter((c) => c.type === 'interest');
+    const local = communityType === 'interest' ? [] : discovered.filter((c) => c.type === 'lga' || c.type === 'ward');
+    const interests = communityType === 'interest' ? discovered : discovered.filter((c) => c.type === 'interest');
 
     const res = [];
     if (interests.length > 0) {
@@ -408,16 +412,17 @@ export function CommunitiesContent({
       });
     }
     return res;
-  }, [tab, query, myComms, discovered, profile, privateOwner, user?.id]);
+  }, [tab, query, myComms, discovered, profile, privateOwner, user?.id, communityType]);
 
-  const visibleSubmissions = privateOwner === user?.id ? submissions : [];
+  const visibleSubmissions = privateOwner === user?.id ? submissions.filter((item) => !communityType || item.type === communityType) : [];
+  const visibleInvitations = invitations.filter((invite) => !communityType || invite.community?.type === communityType);
   const directoryHeader = (
     <View style={{ marginHorizontal: -20 }}>
       {/* Header */}
       <View style={s.header}>
         <View style={{ flex: 1 }}>
-          <Text style={s.eyebrow}>YOUR PEOPLE, YOUR PLACE</Text>
-          <Text style={s.title}>Communities</Text>
+          <Text style={s.eyebrow}>{communityType === 'interest' ? 'SHARED INTERESTS' : 'YOUR PEOPLE, YOUR PLACE'}</Text>
+          <Text style={s.title}>{communityType === 'interest' ? 'Groups' : 'Communities'}</Text>
         </View>
         <TouchableOpacity
           style={[
@@ -454,7 +459,7 @@ export function CommunitiesContent({
         </TouchableOpacity>
       </View>
 
-      <Text style={s.introduction}>Find your circle. Keep up with your neighbourhood.</Text>
+      <Text style={s.introduction}>{communityType === 'interest' ? 'Find people who share what you are into.' : 'Find your circle. Keep up with your neighbourhood.'}</Text>
 
       {(profile?.role === 'admin' ||
         profile?.role === 'moderator' ||
@@ -543,7 +548,7 @@ export function CommunitiesContent({
         </Text>
       )}
       {privateOwner === user?.id &&
-        invitations.map((invitation) => (
+        visibleInvitations.map((invitation) => (
           <View
             key={invitation.id}
             style={{
