@@ -246,6 +246,7 @@ test('staff community review keeps its narrow column update permission', async (
   const reviewed = await db.query('SELECT approval_status,reviewed_by FROM communities WHERE id=$1', [id(105)]);
   assert.equal(reviewed.rows[0].approval_status, 'approved');
   assert.equal(reviewed.rows[0].reviewed_by, id(5));
+  await db.exec('RESET ROLE');
 });
 
 test('ownership changes only after acceptance and only the owner can appoint admins', async () => {
@@ -503,6 +504,7 @@ test('staff cannot recover ownership to a suspended, banned or deletion-requeste
   assert.equal(unchanged.rows[0].owner_id, id(1));
 
   await db.exec(`
+    RESET ROLE;
     INSERT INTO communities(id,name,slug,type,privacy,created_by,approval_status,owner_id)
     VALUES ('${id(104)}','Owner retention group','owner-retention','interest','open','${id(2)}','approved','${id(2)}');
     INSERT INTO community_memberships(community_id,user_id,role,status)
