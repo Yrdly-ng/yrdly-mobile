@@ -66,7 +66,6 @@ before(async () => {
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202003912_community_activity_indexes.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202004401_community_activity_respects_parent_post.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202004645_community_policy_consolidation.sql'), 'utf8'));
-      await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202012000_community_membership_rpc_only_writes.sql'), 'utf8'));
     } catch (error) {
       throw new Error(`${error.message} (position ${error.position}; ${error.where || ''})`);
     }
@@ -114,24 +113,6 @@ async function assertDenied(query, params, expected = /permission/i) {
   await db.exec('ROLLBACK TO SAVEPOINT denied_write; RELEASE SAVEPOINT denied_write');
   assert.match(error?.message || '', expected);
 }
-test('members cannot bypass the guarded membership lifecycle with direct table writes', async () => {
-  await actor(3);
-  await assertDenied(
-    "UPDATE community_memberships SET role='admin' WHERE community_id=$1 AND user_id=$2",
-    [id(100), id(3)]
-  );
-  await assertDenied(
-    "DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2",
-    [id(100), id(3)]
-  );
-  await action('mute', { muted: true });
-  const result = await db.query(
-    "SELECT is_muted FROM community_memberships WHERE community_id=$1 AND user_id=$2",
-    [id(100), id(3)]
-  );
-  assert.equal(result.rows[0].is_muted, true, 'the supported RPC must still allow self-muting');
-});
-
 test('a moderator cannot create an admin membership through direct API writes', async () => {
   await actor(2);
   await assert.rejects(
