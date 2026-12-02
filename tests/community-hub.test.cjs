@@ -1,0 +1,49 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const read = (file) => fs.readFileSync(file, 'utf8');
+
+test('mobile Communities destination contains People, Businesses and Groups', () => {
+  const hub = read('src/components/communities/CommunityHub.tsx');
+  for (const expected of [
+    "label: 'People'",
+    "label: 'Businesses'",
+    "label: 'Groups'",
+    '<PeopleDirectory searchQuery={searchQuery} />',
+    '<BusinessHub searchQuery={searchQuery} />',
+    '<CommunitiesContent embedded visible={visible} communityType="interest" />',
+  ]) {
+    assert.ok(hub.includes(expected), `Community hub should include ${expected}`);
+  }
+});
+
+test('Explore Communities mode opens the unified hub, not the old directory alone', () => {
+  const discover = read('src/components/people/DiscoverPeopleSection.tsx');
+  assert.match(discover, /import \{ CommunityHub \}/);
+  assert.match(discover, /<CommunityHub searchQuery=\{search\} visible=\{mode === 'communities'\} \/>/);
+});
+
+test('People directory uses the privacy-safe discoverable-people RPC', () => {
+  const people = read('src/components/people/PeopleDirectory.tsx');
+  for (const expected of [
+    "supabase.rpc('search_discoverable_people'",
+    'p_search: query',
+    'p_filter: filter',
+    'p_limit: PAGE_SIZE',
+    'p_offset: nextPage * PAGE_SIZE',
+    "type PeopleFilter = 'all' | 'mutuals' | 'sellers'",
+    'query.length < 2',
+  ]) {
+    assert.ok(people.includes(expected), `People directory should include ${expected}`);
+  }
+});
+
+test('Groups directory filters joined groups, search results, invitations and submissions to interest communities', () => {
+  const groups = read('src/components/communities/CommunitiesContent.tsx');
+  assert.match(groups, /communityType\?: CommunityType/);
+  assert.match(groups, /type: communityType/);
+  assert.match(groups, /community\.type === communityType/);
+  assert.match(groups, /invite\.community\?\.type === communityType/);
+  assert.match(groups, /item\.type === communityType/);
+});
