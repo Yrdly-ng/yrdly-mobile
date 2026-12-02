@@ -23,6 +23,7 @@ export default function DailyPromptResponsesScreen() {
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [showTodayLink, setShowTodayLink] = useState(false);
   const [answers, setAnswers] = useState<Response[]>([]);
+  const [locationRequired, setLocationRequired] = useState(false);
   const [nextPage, setNextPage] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);
@@ -37,6 +38,7 @@ export default function DailyPromptResponsesScreen() {
       setPrompt(null);
       setShowTodayLink(false);
       setAnswers([]);
+      setLocationRequired(false);
       setNextPage(null);
       const endpoint = requestedId
         ? `/api/daily-prompts?promptId=${encodeURIComponent(requestedId)}`
@@ -64,11 +66,12 @@ export default function DailyPromptResponsesScreen() {
               })
               .catch(() => {}); // The historical question and answers remain available.
           }
-          const result = await api.get<{ responses: Response[]; nextPage: number | null }>(
+          const result = await api.get<{ responses: Response[]; nextPage: number | null; locationRequired?: boolean }>(
             `/api/daily-prompts/responses?promptId=${encodeURIComponent(data.prompt.id)}&page=0`
           );
           if (active) {
             setAnswers(result.responses);
+            setLocationRequired(result.locationRequired === true);
             setNextPage(result.nextPage);
           }
         })
@@ -195,6 +198,16 @@ export default function DailyPromptResponsesScreen() {
                   >
                     Neighbourhood responses
                   </Text>
+                  {locationRequired && (
+                    <View style={{ gap: 8, padding: 16, borderRadius: 16, backgroundColor: theme.colors.SURFACE, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER }}>
+                      <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold' }}>
+                        Add your neighbourhood to see responses
+                      </Text>
+                      <Text style={{ color: theme.colors.MUTED, lineHeight: 20 }}>
+                        Set your home state and LGA in your profile. YRDLY shows answers from your neighbourhood, so we need this to find the right community responses.
+                      </Text>
+                    </View>
+                  )}
                 </>
               ) : !error && (
                 <View style={{ gap: 10, padding: 18, borderRadius: 18, backgroundColor: theme.colors.SURFACE }}>
@@ -247,7 +260,7 @@ export default function DailyPromptResponsesScreen() {
             </TouchableOpacity>
           )}
           ListEmptyComponent={
-            prompt ? (
+            prompt && !locationRequired ? (
               <Text style={{ textAlign: 'center', color: theme.colors.MUTED, padding: 28 }}>
                 {isToday ? 'No answers nearby yet. Be the first!' : 'No neighbourhood answers to show.'}
               </Text>
