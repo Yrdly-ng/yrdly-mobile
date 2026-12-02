@@ -17,6 +17,7 @@ import {
   CommunityFilterTab,
 } from '../../hooks/people/use-community-connections';
 import { DiscoverUserCard } from './DiscoverUserCard';
+import { CommunityHub } from '../communities/CommunityHub';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
 
 export interface DiscoverPeopleSectionProps {
@@ -32,7 +33,8 @@ export function DiscoverPeopleSection({
   const sStylesheet = _stylesheet;
   const router = useRouter();
 
-  const [mode, setMode] = useState<'nearby' | 'circle'>(initialMode);
+  const [visitedCommunities, setVisitedCommunities] = useState(false);
+  const [mode, setMode] = useState<'nearby' | 'communities' | 'circle'>(initialMode);
 
   useEffect(() => {
     setMode(initialMode);
@@ -95,13 +97,21 @@ export function DiscoverPeopleSection({
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={sStylesheet.toggleButton}
-          accessibilityRole="button"
-          accessibilityLabel="Open Communities directory"
-          onPress={() => router.push('/community' as any)}
+          style={[
+            sStylesheet.toggleButton,
+            mode === 'communities' && sStylesheet.toggleButtonActive,
+          ]}
+          onPress={() => {
+            setVisitedCommunities(true);
+            setMode('communities');
+          }}
           activeOpacity={0.8}
         >
-          <Text style={sStylesheet.toggleText}>Communities</Text>
+          <Text
+            style={[sStylesheet.toggleText, mode === 'communities' && sStylesheet.toggleTextActive]}
+          >
+            Communities
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -120,6 +130,9 @@ export function DiscoverPeopleSection({
         </TouchableOpacity>
       </View>
 
+      <View style={{ flex: 1, display: mode === 'communities' ? 'flex' : 'none' }}>
+        {visitedCommunities && <CommunityHub searchQuery={search} visible={mode === 'communities'} />}
+      </View>
       {/* ── MODE 1: NEARBY ── */}
       {mode === 'nearby' && (
         <View style={sStylesheet.modeContent}>
