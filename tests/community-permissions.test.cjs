@@ -66,6 +66,7 @@ before(async () => {
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202003912_community_activity_indexes.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202004401_community_activity_respects_parent_post.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202004645_community_policy_consolidation.sql'), 'utf8'));
+      await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202014000_community_owner_successor_account_guard.sql'), 'utf8'));
     } catch (error) {
       throw new Error(`${error.message} (position ${error.position}; ${error.where || ''})`);
     }
@@ -442,6 +443,31 @@ test('staff can recover an interest community when its owner account is suspende
   assert.equal(membership.rows[0].status, 'active');
 });
 
+
+test('staff cannot recover ownership to a suspended, banned or deletion-requested member', async () => {
+  await db.exec(`
+    INSERT INTO communities(id,name,slug,type,privacy,created_by,approval_status,owner_id)
+    VALUES ('${id(103)}','Inactive successor group','inactive-successor','interest','open','${id(1)}','approved','${id(1)}');
+    INSERT INTO community_memberships(community_id,user_id,role,status)
+    VALUES ('${id(103)}','${id(1)}','admin','active'),('${id(103)}','${id(4)}','member','active');
+    UPDATE users SET is_suspended=true WHERE id='${id(1)}';
+    UPDATE users SET is_suspended=true WHERE id='${id(4)}';
+    UPDATE users SET role='admin' WHERE id='${id(5)}';
+  `);
+  await actor(5);
+  await db.exec('SAVEPOINT invalid_owner_recovery');
+  await assert.rejects(
+    db.query('SELECT public.community_action($1,$2,$3::jsonb)', [
+      id(103),
+      'staff_recover',
+      JSON.stringify({ userId: id(4) }),
+    ]),
+    /active member with an active account/i
+  );
+  await db.exec('ROLLBACK TO SAVEPOINT invalid_owner_recovery; RELEASE SAVEPOINT invalid_owner_recovery');
+  const unchanged = await db.query('SELECT owner_id FROM communities WHERE id=$1', [id(103)]);
+  assert.equal(unchanged.rows[0].owner_id, id(1));
+});
 
 test('community activity follows approved posts and comments and recalculates when content is removed', async () => {
   await db.exec(`
