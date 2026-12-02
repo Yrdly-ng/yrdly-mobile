@@ -17,7 +17,7 @@ test('community member queries default to active memberships and support a banne
   assert.match(management, /\['members', 'banned'\]\.includes\(tab\)/);
   assert.match(service, /sort\?: 'popular' \| 'active' \| 'newest'/);
   assert.match(service, /last_activity_at/);
-  assert.match(management, /value === 'active'/);
+  assert.match(directory, /value === 'active'/);
   assert.match(directory, /activityLabel/);
   assert.match(directory, /'QUIET'/);
   assert.match(directory, /discoverSort/);
