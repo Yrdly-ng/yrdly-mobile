@@ -17,7 +17,7 @@ import {
   CommunityFilterTab,
 } from '../../hooks/people/use-community-connections';
 import { DiscoverUserCard } from './DiscoverUserCard';
-import { CommunitiesContent } from '../communities/CommunitiesContent';
+import { CommunityHub } from '../communities/CommunityHub';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
 
 export interface DiscoverPeopleSectionProps {
@@ -101,6 +101,9 @@ export function DiscoverPeopleSection({
             sStylesheet.toggleButton,
             mode === 'communities' && sStylesheet.toggleButtonActive,
           ]}
+          accessibilityRole="button"
+          accessibilityLabel="Open Communities directory"
+          accessibilityState={{ selected: mode === 'communities' }}
           onPress={() => {
             setVisitedCommunities(true);
             setMode('communities');
@@ -131,7 +134,7 @@ export function DiscoverPeopleSection({
       </View>
 
       <View style={{ flex: 1, display: mode === 'communities' ? 'flex' : 'none' }}>
-        {visitedCommunities && <CommunitiesContent embedded visible={mode === 'communities'} />}
+        {visitedCommunities && <CommunityHub searchQuery={search} visible={mode === 'communities'} />}
       </View>
       {/* ── MODE 1: NEARBY ── */}
       {mode === 'nearby' && (
