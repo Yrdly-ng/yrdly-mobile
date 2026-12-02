@@ -615,6 +615,6 @@ test('legacy membership adapter stays invoker-secured and scopes routing to Post
     WHERE p.oid='private.community_legacy_membership()'::regprocedure
   `);
   assert.equal(result.rows[0].security_definer, false);
-  assert.match(result.rows[0].definition, /current_user NOT IN \('authenticated', 'authenticator'\)/i);
-  assert.match(result.rows[0].definition, /auth\.role\(\) IS DISTINCT FROM 'authenticated'/i);
+  assert.ok(result.rows[0].definition.includes("current_user NOT IN ('authenticated', 'authenticator')"));
+  assert.ok(result.rows[0].definition.includes("auth.role() IS DISTINCT FROM 'authenticated'"));
 });
