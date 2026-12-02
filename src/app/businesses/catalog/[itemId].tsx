@@ -64,7 +64,7 @@ export default function CatalogItemScreen() {
       try {
         const { data: itemData, error: itemError } = await supabase
           .from('catalog_items')
-          .select('*')
+          .select('id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at')
           .eq('id', itemId)
           .maybeSingle();
 
