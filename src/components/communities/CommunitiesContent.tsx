@@ -53,6 +53,12 @@ function CommunityDirectoryCard({
       : community.privacy === 'request'
         ? 'Request to join'
         : 'Open to join';
+  const activityAge = Date.now() - new Date(community.last_activity_at || community.created_at).getTime();
+  const activityLabel = activityAge < 7 * 24 * 60 * 60 * 1000
+    ? 'ACTIVE'
+    : activityAge >= 30 * 24 * 60 * 60 * 1000
+      ? 'QUIET'
+      : null;
   const initials = community.name
     .trim()
     .split(/\s+/)
@@ -88,6 +94,7 @@ function CommunityDirectoryCard({
               : community.type === 'lga'
                 ? 'LOCAL COMMUNITY'
                 : 'SHARED INTEREST'}
+            {activityLabel ? ` · ${activityLabel}` : ''}
           </Text>
           <Text style={s.commName} numberOfLines={2}>
             {community.name}
