@@ -35,6 +35,20 @@ if (inlineGoogleServices?.trim().startsWith("{")) {
 const requiresAndroidFirebase =
   process.env.EAS_BUILD_PLATFORM === "android" ||
   process.env.EAS_BUILD_PROFILE === "apk";
+const isQaAndroidBuild = process.env.EAS_BUILD_PROFILE === "qa-android";
+if (isQaAndroidBuild) {
+  let qaSupabaseHost = "";
+  let qaWebHost = "";
+  try {
+    qaSupabaseHost = new URL(process.env.EXPO_PUBLIC_SUPABASE_URL || "").hostname;
+    qaWebHost = new URL(process.env.EXPO_PUBLIC_WEB_APP_URL || "").hostname;
+  } catch {
+    throw new Error("QA Android builds require explicit QA Supabase and Vercel preview URLs.");
+  }
+  if (qaSupabaseHost !== "dcqsgtxmfuojnasytlcq.supabase.co" || !qaWebHost.endsWith(".vercel.app")) {
+    throw new Error("QA Android builds must use the isolated QA Supabase branch and a Vercel preview URL, never production.");
+  }
+}
 const androidMapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim() || process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
 if (requiresAndroidFirebase) {
   const configPath = path.resolve(__dirname, googleServicesFile);
