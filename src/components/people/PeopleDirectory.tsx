@@ -71,7 +71,10 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
       return;
     }
     const timer = setTimeout(() => void fetchPage(0, false), 250);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      requestId.current += 1;
+    };
   }, [query, filter, fetchPage]);
 
   const loadMore = useCallback(() => {
