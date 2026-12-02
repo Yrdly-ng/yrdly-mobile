@@ -45,8 +45,8 @@ if (isQaAndroidBuild) {
   } catch {
     throw new Error("QA Android builds require explicit QA Supabase and Vercel preview URLs.");
   }
-  if (qaSupabaseHost !== "dcqsgtxmfuojnasytlcq.supabase.co" || !qaWebHost.endsWith(".vercel.app")) {
-    throw new Error("QA Android builds must use the isolated QA Supabase branch and a Vercel preview URL, never production.");
+  if (qaSupabaseHost !== "dcqsgtxmfuojnasytlcq.supabase.co" || qaWebHost !== "qa-app.yrdly.ng") {
+    throw new Error("QA Android builds must use the isolated QA Supabase branch and https://qa-app.yrdly.ng, never production.");
   }
 }
 const androidMapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim() || process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
