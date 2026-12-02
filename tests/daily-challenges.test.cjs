@@ -48,3 +48,9 @@ test('native challenge submissions reuse the existing public post composer',()=>
  assert.match(composer,/daily_challenge_id/);
  assert.match(composer,/dailyChallenge/);
 });
+
+test('native challenge detail exposes its geographic scope',()=>{
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ assert.match(detail,/challenge\.scope/);
+ assert.match(detail,/challenge\.state/);
+});
