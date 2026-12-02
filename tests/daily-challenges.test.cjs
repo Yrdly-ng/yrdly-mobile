@@ -80,3 +80,17 @@ test('native notifications route reward approval and fulfilment to the challenge
  assert.match(routing,/daily-challenge-detail\?id=/);
  assert.match(routing,/table: 'daily_challenges'/);
 });
+
+test('QA APK profile is isolated from production backend and telemetry',()=>{
+ const eas=JSON.parse(fs.readFileSync('eas.json','utf8'));
+ const profile=eas.build['qa-android'];
+ const config=fs.readFileSync('app.config.js','utf8');
+ assert.equal(profile.distribution,'internal');
+ assert.equal(profile.android.buildType,'apk');
+ assert.equal(profile.env.EXPO_PUBLIC_APP_ENV,'qa');
+ assert.equal(profile.env.EXPO_PUBLIC_SUPABASE_URL,'https://dcqsgtxmfuojnasytlcq.supabase.co');
+ assert.equal(profile.env.EXPO_PUBLIC_TELEMETRY_DISABLED,'true');
+ assert.match(config,/EAS_BUILD_PROFILE === "qa-android"/);
+ assert.match(config,/endsWith\("\.vercel\.app"\)/);
+ assert.match(config,/never production/);
+});
