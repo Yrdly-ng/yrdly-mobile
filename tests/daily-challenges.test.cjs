@@ -56,3 +56,11 @@ test('native challenge detail exposes its geographic scope',()=>{
  assert.match(detail,/challenge\.lga/);
  assert.match(detail,/challenge\.ward/);
 });
+
+test('native challenge discovery keeps upcoming and archive sections paginated',()=>{
+ const list=fs.readFileSync('src/app/daily-challenges.tsx','utf8');
+ assert.match(list,/Coming up/);
+ assert.match(list,/Past challenges/);
+ assert.match(list,/more\.upcoming/);
+ assert.match(list,/more\.archive/);
+});
