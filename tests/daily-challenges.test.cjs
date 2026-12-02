@@ -42,3 +42,9 @@ test('native challenge dates use the Nigeria editorial timezone',()=>{
  assert.match(list,/Africa\/Lagos/);
  assert.match(detail,/Africa\/Lagos/);
 });
+
+test('native challenge submissions reuse the existing public post composer',()=>{
+ const composer=fs.readFileSync('src/app/create-post.tsx','utf8');
+ assert.match(composer,/daily_challenge_id/);
+ assert.match(composer,/dailyChallenge/);
+});
