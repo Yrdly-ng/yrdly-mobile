@@ -24,6 +24,7 @@ export default function DailyPromptResponsesScreen() {
   const [showTodayLink, setShowTodayLink] = useState(false);
   const [answers, setAnswers] = useState<Response[]>([]);
   const [locationRequired, setLocationRequired] = useState(false);
+  const [hasAnswered, setHasAnswered] = useState(false);
   const [nextPage, setNextPage] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);
@@ -39,18 +40,20 @@ export default function DailyPromptResponsesScreen() {
       setShowTodayLink(false);
       setAnswers([]);
       setLocationRequired(false);
+      setHasAnswered(false);
       setNextPage(null);
       const endpoint = requestedId
         ? `/api/daily-prompts?promptId=${encodeURIComponent(requestedId)}`
         : '/api/daily-prompts';
       void api
-        .get<{ prompt: Prompt | null; date: string }>(endpoint)
+        .get<{ prompt: Prompt | null; date: string; hasAnswered?: boolean }>(endpoint)
         .then(async (data) => {
           if (!active) return;
           if (requestedId && data.prompt?.id !== requestedId)
             throw new Error('This question is unavailable.');
           setCurrentDate(data.date);
           setPrompt(data.prompt);
+          setHasAnswered(data.hasAnswered === true);
           if (!data.prompt) {
             setAnswers([]);
             setNextPage(null);
@@ -158,7 +161,7 @@ export default function DailyPromptResponsesScreen() {
                   >
                     {prompt.question}
                   </Text>
-                  {isToday ? (
+                  {isToday && !hasAnswered ? (
                     <TouchableOpacity
                       accessibilityRole="button"
                       onPress={() =>
@@ -178,6 +181,10 @@ export default function DailyPromptResponsesScreen() {
                         Share your answer
                       </Text>
                     </TouchableOpacity>
+                  ) : isToday && hasAnswered ? (
+                    <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>
+                      You’ve already shared your answer. See what your neighbours think below.
+                    </Text>
                   ) : showTodayLink && (
                     <TouchableOpacity
                       accessibilityRole="link"
