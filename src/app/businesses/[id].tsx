@@ -891,6 +891,7 @@ export default function BusinessProfileScreen() {
 
                 {viewAsCustomer ? (
                   <>
+                    {isCatalogItemAvailable(catalogSheet) && (
                     <TouchableOpacity
                       style={sStylesheet.sheetActionItem}
                       onPress={() => void handleAddCatalogItemToCart(catalogSheet)}
@@ -900,6 +901,7 @@ export default function BusinessProfileScreen() {
                       </View>
                       <Text style={[sStylesheet.sheetActionTxt, { color: theme.colors.G }]}>Add to Cart</Text>
                     </TouchableOpacity>
+                    )}
                     <TouchableOpacity
                       style={sStylesheet.sheetActionItem}
                       onPress={() => router.push({ pathname: '/business-cart/[businessId]', params: { businessId: id } } as any)}
