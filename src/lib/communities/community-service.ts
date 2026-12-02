@@ -139,7 +139,7 @@ export class CommunityService {
 
   /** Discover open/request communities directory — defaults to nearby state + interest groups */
   static async discoverCommunities(
-    opts: { type?: CommunityType; state?: string; lga?: string; query?: string; page?: number } = {}
+    opts: { type?: CommunityType; state?: string; lga?: string; query?: string; page?: number; sort?: 'popular' | 'newest' } = {}
   ): Promise<Community[]> {
     const PAGE = 30;
     let q = supabase
@@ -163,8 +163,10 @@ export class CommunityService {
       }
     }
 
-    const { data, error } = await q
-      .order('member_count', { ascending: false })
+    const ordered = opts.sort === 'newest'
+      ? q.order('created_at', { ascending: false }).order('member_count', { ascending: false })
+      : q.order('member_count', { ascending: false }).order('created_at', { ascending: false });
+    const { data, error } = await ordered
       .range((opts.page ?? 0) * PAGE, (opts.page ?? 0) * PAGE + PAGE - 1);
 
     if (error) throw error;
