@@ -8,4 +8,9 @@ test('native discovery and challenge detail screens exist',()=>{for(const p of [
 test('native challenge detail exposes leaderboard and personal streak milestones',()=>{const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');assert.match(detail,/Challenge leaderboard/);assert.match(detail,/YOUR CHALLENGE STREAK/);});
 test('native challenge discovery exposes trending and newest views',()=>{const list=fs.readFileSync('src/app/daily-challenges.tsx','utf8');assert.match(list,/Trending/);assert.match(list,/Newest/);});
 
-test('challenge discovery and entry feeds expose pagination controls',()=>{\n const list=fs.readFileSync('src/app/daily-challenges.tsx','utf8');\n const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');\n assert.match(list,/Load more/);\n assert.match(detail,/Load more entries/);\n});\n
+test('challenge discovery and entry feeds expose pagination controls',()=>{
+ const list=fs.readFileSync('src/app/daily-challenges.tsx','utf8');
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ assert.match(list,/Load more/);
+ assert.match(detail,/Load more entries/);
+});
