@@ -101,6 +101,9 @@ export function DiscoverPeopleSection({
             sStylesheet.toggleButton,
             mode === 'communities' && sStylesheet.toggleButtonActive,
           ]}
+          accessibilityRole="button"
+          accessibilityLabel="Open Communities directory"
+          accessibilityState={{ selected: mode === 'communities' }}
           onPress={() => {
             setVisitedCommunities(true);
             setMode('communities');
