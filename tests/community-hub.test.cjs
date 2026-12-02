@@ -64,3 +64,12 @@ test('legacy Community route reuses the exact same unified hub as Explore', () =
   assert.doesNotMatch(route, /from '.*CommunitiesContent'/);
   assert.doesNotMatch(route, /from '.*BusinessImage'/);
 });
+
+
+test('mobile Community section selection is reflected in route params for web parity', () => {
+  const hub = read('src/components/communities/CommunityHub.tsx');
+  assert.match(hub, /useLocalSearchParams/);
+  assert.match(hub, /router\.setParams\(\{ section: nextSection \}\)/);
+  assert.match(hub, /accessibilityRole="tablist"/);
+  assert.match(hub, /accessibilityState=\{\{ selected: active \}\}/);
+});
