@@ -729,7 +729,7 @@ export function CommunitiesContent({
                   : query.trim()
                     ? 'No matches yet'
                     : tab === 'mine'
-                      ? 'Your circle starts here'
+                      ? (communityType === 'interest' ? 'Your first group is waiting' : 'Your circle starts here')
                       : 'More connections ahead'}
               </Text>
               <Text style={s.emptyText}>
@@ -738,8 +738,8 @@ export function CommunitiesContent({
                   : query.trim()
                     ? 'Try another name or clear your search.'
                     : tab === 'mine'
-                      ? 'Join a community to swap ideas, ask questions and meet people around you.'
-                      : 'Search nationwide or start a community of your own.'}
+                      ? (communityType === 'interest' ? 'Join a group to meet people who share your interests.' : 'Join a community to swap ideas, ask questions and meet people around you.')
+                      : (communityType === 'interest' ? 'Search groups or start one of your own.' : 'Search nationwide or start a community of your own.')}
               </Text>
               <TouchableOpacity
                 accessibilityRole="button"
@@ -767,8 +767,8 @@ export function CommunitiesContent({
                     : query.trim()
                       ? 'Clear search'
                       : tab === 'mine'
-                        ? 'Explore communities'
-                        : 'Start a community'}
+                        ? (communityType === 'interest' ? 'Explore groups' : 'Explore communities')
+                        : (communityType === 'interest' ? 'Start a group' : 'Start a community')}
                 </Text>
                 <ArrowRight size={18} color="#000" />
               </TouchableOpacity>
@@ -815,7 +815,7 @@ export function CommunitiesContent({
             <Text
               style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-Bold', fontSize: 19 }}
             >
-              Create a community
+              {communityType === 'interest' ? 'Create a group' : 'Create a community'}
             </Text>
             <Text
               style={{ color: theme.colors.LABEL, fontSize: 12, marginTop: 4, marginBottom: 12 }}
@@ -827,7 +827,7 @@ export function CommunitiesContent({
                 value={name}
                 onChangeText={setName}
                 maxLength={60}
-                placeholder="Community name"
+                placeholder={communityType === 'interest' ? 'Group name' : 'Community name'}
                 placeholderTextColor={theme.colors.LABEL}
                 style={[
                   s.formInput,
