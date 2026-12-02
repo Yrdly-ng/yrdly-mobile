@@ -65,6 +65,7 @@ before(async () => {
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202003150_community_activity_tracking.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202003912_community_activity_indexes.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202004401_community_activity_respects_parent_post.sql'), 'utf8'));
+      await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202004645_community_policy_consolidation.sql'), 'utf8'));
     } catch (error) {
       throw new Error(`${error.message} (position ${error.position}; ${error.where || ''})`);
     }
@@ -434,4 +435,23 @@ test('community activity discovery indexes exist for recent content and ranked g
     'idx_communities_discovery_activity',
     'idx_community_comments_activity',
   ]);
+});
+
+
+test('community RLS uses one permissive policy per write action and table', async () => {
+  const result = await db.query(`
+    SELECT polrelid::regclass::text AS table_name, polcmd, count(*)::int AS policy_count
+    FROM pg_policy
+    WHERE polpermissive
+      AND polrelid IN (
+        'public.communities'::regclass,
+        'public.community_comments'::regclass,
+        'public.community_memberships'::regclass,
+        'public.community_posts'::regclass
+      )
+      AND polcmd IN ('a','w','d')
+    GROUP BY polrelid, polcmd
+    HAVING count(*) > 1
+  `);
+  assert.deepEqual(result.rows, []);
 });
