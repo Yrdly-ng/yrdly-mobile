@@ -1,5 +1,4 @@
 import { captureAppError } from '@/lib/telemetry';
-import { ParticipatingBusinessesShowcase } from '../../components/campaigns/ParticipatingBusinessesShowcase';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import {
@@ -424,161 +423,125 @@ function MarketplaceSection({
 
   return (
     <View style={sStylesheet.sectionContainer}>
-      <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 }}>
-        <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 23, color: theme.colors.TEXT_PRIMARY }}>
-          Buy & sell nearby
-        </Text>
-        <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.TEXT_SECONDARY, marginTop: 4 }}>
-          Good finds, close to home.
-        </Text>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="List an item for sale"
-          onPress={() => router.push('/create-for-sale' as any)}
-          style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 12 }}
-        >
-          <Ionicons name="add-circle-outline" size={19} color={theme.colors.G} />
-          <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: theme.colors.G }}>
-            List an item
-          </Text>
-        </TouchableOpacity>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingBottom: 12 }}>
-        <View style={{ flex: 1 }}>
-          <DiscoveryCategoryChips values={CATS} selected={category} onSelect={setCategory} />
-        </View>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Filter marketplace listings"
-          style={[sStylesheet.filterBtn, { marginRight: 20, marginLeft: 8 }]}
-          onPress={() => setShowFilter(true)}
-        >
-          <Ionicons name="options-outline" size={18} color={theme.colors.TEXT_PRIMARY} />
-        </TouchableOpacity>
-      </View>
-
-      {loading ? (
-        <ActivityIndicator color={theme.colors.G} style={{ marginTop: 40 }} />
-      ) : (
-        <FlatList
-          key={columns}
-          data={items}
-          ListHeaderComponent={
-            isCached ? (
+      <FlatList
+        key={columns}
+        data={loading ? [] : items}
+        keyExtractor={(i) => i.id}
+        numColumns={columns}
+        showsVerticalScrollIndicator={false}
+        columnWrapperStyle={columns === 2 ? { justifyContent: 'space-between' } : undefined}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 110, gap: 16 }}
+        ListHeaderComponent={
+          <View style={{ gap: 12, paddingTop: 12, paddingBottom: 12 }}>
+            <View>
+              <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 23, color: theme.colors.TEXT_PRIMARY }}>
+                Buy & sell nearby
+              </Text>
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.TEXT_SECONDARY, marginTop: 4 }}>
+                Good finds, close to home.
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="List an item for sale"
+                onPress={() => router.push('/create-for-sale' as any)}
+                style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 12 }}
+              >
+                <Ionicons name="add-circle-outline" size={19} color={theme.colors.G} />
+                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: theme.colors.G }}>
+                  List an item
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingBottom: 4 }}>
+              <View style={{ flex: 1 }}>
+                <DiscoveryCategoryChips values={CATS} selected={category} onSelect={setCategory} />
+              </View>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Filter marketplace listings"
+                style={[sStylesheet.filterBtn, { marginRight: 0, marginLeft: 8 }]}
+                onPress={() => setShowFilter(true)}
+              >
+                <Ionicons name="options-outline" size={18} color={theme.colors.TEXT_PRIMARY} />
+              </TouchableOpacity>
+            </View>
+            {isCached ? (
               <Text style={{ color: theme.colors.MUTED, fontSize: 12 }}>
                 Saved listings · prices and availability refresh when connected
               </Text>
-            ) : null
-          }
-          keyExtractor={(i) => i.id}
-          numColumns={columns}
-          showsVerticalScrollIndicator={false}
-          columnWrapperStyle={columns === 2 ? { justifyContent: 'space-between' } : undefined}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100, gap: 16 }}
-          renderItem={({ item }) => {
-            return (
-              <View
-                style={[sStylesheet.marketplaceCard, { width: columns === 1 ? '100%' : '48%' }]}
-              >
-                <TouchableOpacity
-                  onPress={() => router.push(`/marketplace/${item.id}` as any)}
-                  activeOpacity={0.9}
-                  accessibilityRole="link"
-                  accessibilityLabel={[
-                    item.title || item.text || 'Item',
-                    getListingPriceLabel(item.price, formatPrice),
-                    item.condition,
-                    item.user?.name || item.author_name,
-                    item.lga,
-                    item.state,
-                  ]
-                    .filter(Boolean)
-                    .join(', ')}
-                  accessibilityHint="Opens listing details"
-                >
-                  <View style={sStylesheet.marketplaceCardImgWrap}>
-                    <MarketplaceCover item={item} />
-                    {item.condition ? (
-                      <View style={sStylesheet.marketplaceCardCond}>
-                        <Text style={sStylesheet.marketplaceCardCondText}>{item.condition}</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  <Text style={sStylesheet.marketplaceCardTitle} numberOfLines={2}>
-                    {item.title || item.text || 'Item'}
-                  </Text>
-                  <Text style={sStylesheet.marketplaceCardPrice}>
-                    {getListingPriceLabel(item.price, formatPrice)}
-                  </Text>
-                  <View style={sStylesheet.marketplaceCardSeller}>
-                    <View style={sStylesheet.marketplaceCardAvatarWrap}>
-                      {item.user?.avatar_url ? (
-                        <Image
-                          source={{ uri: item.user.avatar_url }}
-                          style={sStylesheet.marketplaceCardAvatar}
-                          contentFit="cover"
-                        />
-                      ) : (
-                        <View
-                          style={[
-                            sStylesheet.marketplaceCardAvatar,
-                            {
-                              backgroundColor: theme.colors.G,
-                              justifyContent: 'center',
-                              alignItems: 'center',
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={{ color: theme.colors.DARK, fontSize: 10, fontWeight: '700' }}
-                          >
-                            {(item.user?.name || item.author_name || 'S').charAt(0).toUpperCase()}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text style={sStylesheet.marketplaceCardArea} numberOfLines={1}>
-                      {item.user?.name || item.author_name || 'Seller'}
-                    </Text>
-                  </View>
-                  {item.lga || item.state ? (
-                    <Text style={[sStylesheet.marketplaceCardArea, { flex: 0 }]} numberOfLines={1}>
-                      {[item.lga, item.state].filter(Boolean).join(', ')}
-                    </Text>
-                  ) : null}
-                </TouchableOpacity>
-                <MarketplaceFavorite item={item} />
-              </View>
-            );
-          }}
-          ListEmptyComponent={
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator color={theme.colors.G} style={{ marginTop: 40 }} />
+          ) : (
             <View style={{ alignItems: 'center', paddingTop: 60, paddingHorizontal: 32 }}>
-              <Text
-                style={{
-                  fontFamily: 'Outfit-Bold',
-                  fontSize: 17,
-                  color: theme.colors.TEXT_PRIMARY,
-                  marginBottom: 12,
-                }}
-              >
+              <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 17, color: theme.colors.TEXT_PRIMARY, marginBottom: 12 }}>
                 Nothing nearby yet
               </Text>
-              <Text
-                style={{
-                  fontFamily: 'Inter-Regular',
-                  fontSize: 14,
-                  color: theme.colors.LABEL,
-                  textAlign: 'center',
-                  lineHeight: 22,
-                  marginBottom: 16,
-                }}
-              >
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: theme.colors.LABEL, textAlign: 'center', lineHeight: 22, marginBottom: 16 }}>
                 Be the first to list something in your neighbourhood.
               </Text>
             </View>
-          }
-        />
-      )}
+          )
+        }
+        renderItem={({ item }) => (
+          <View style={[sStylesheet.marketplaceCard, { width: columns === 1 ? '100%' : '48%' }]}>
+            <TouchableOpacity
+              onPress={() => router.push(`/marketplace/${item.id}` as any)}
+              activeOpacity={0.9}
+              accessibilityRole="link"
+              accessibilityLabel={[
+                item.title || item.text || 'Item',
+                getListingPriceLabel(item.price, formatPrice),
+                item.condition,
+                item.user?.name || item.author_name,
+                item.lga,
+                item.state,
+              ].filter(Boolean).join(', ')}
+              accessibilityHint="Opens listing details"
+            >
+              <View style={sStylesheet.marketplaceCardImgWrap}>
+                <MarketplaceCover item={item} />
+                {item.condition ? (
+                  <View style={sStylesheet.marketplaceCardCond}>
+                    <Text style={sStylesheet.marketplaceCardCondText}>{item.condition}</Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text style={sStylesheet.marketplaceCardTitle} numberOfLines={2}>
+                {item.title || item.text || 'Item'}
+              </Text>
+              <Text style={sStylesheet.marketplaceCardPrice}>
+                {getListingPriceLabel(item.price, formatPrice)}
+              </Text>
+              <View style={sStylesheet.marketplaceCardSeller}>
+                <View style={sStylesheet.marketplaceCardAvatarWrap}>
+                  {item.user?.avatar_url ? (
+                    <Image source={{ uri: item.user.avatar_url }} style={sStylesheet.marketplaceCardAvatar} contentFit="cover" />
+                  ) : (
+                    <View style={[sStylesheet.marketplaceCardAvatar, { backgroundColor: theme.colors.G, justifyContent: 'center', alignItems: 'center' }]}>
+                      <Text style={{ color: theme.colors.DARK, fontSize: 10, fontWeight: '700' }}>
+                        {(item.user?.name || item.author_name || 'S').charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={sStylesheet.marketplaceCardArea} numberOfLines={1}>
+                  {item.user?.name || item.author_name || 'Seller'}
+                </Text>
+              </View>
+              {item.lga || item.state ? (
+                <Text style={[sStylesheet.marketplaceCardArea, { flex: 0 }]} numberOfLines={1}>
+                  {[item.lga, item.state].filter(Boolean).join(', ')}
+                </Text>
+              ) : null}
+            </TouchableOpacity>
+            <MarketplaceFavorite item={item} />
+          </View>
+        )}
+      />
 
       {/* Basic Filter Sheet */}
       <Modal visible={showFilter} transparent animationType="slide">
@@ -1702,10 +1665,7 @@ export default function CatalogTab() {
       )}
       {activeTab === 'Events' && <EventsSection currentLoc={currentLoc} search={debouncedSearch} />}
       {activeTab === 'Businesses' && (
-        <>
-          <ParticipatingBusinessesShowcase />
-          <PlacesSection currentLoc={currentLoc} search={debouncedSearch} />
-        </>
+        <PlacesSection currentLoc={currentLoc} search={debouncedSearch} />
       )}
       <Modal visible={showLocationPicker} animationType="slide" transparent>
         <View style={sStylesheet.modalContainer}>
