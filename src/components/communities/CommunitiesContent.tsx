@@ -136,6 +136,7 @@ export function CommunitiesContent({
   const { user, profile } = useAuth();
 
   const [tab, setTab] = useState<'mine' | 'discover'>('mine');
+  const [discoverSort, setDiscoverSort] = useState<'popular' | 'newest'>('popular');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [invitations, setInvitations] = useState<any[]>([]);
@@ -158,7 +159,7 @@ export function CommunitiesContent({
   }, [user?.id]);
   const [discovered, setDiscovered, communitiesCached] = useCachedRecords<Community>(
     'communities',
-    JSON.stringify([profile?.home_state, debouncedQuery])
+    JSON.stringify([profile?.home_state, debouncedQuery, discoverSort])
   );
   const [submissions, setSubmissions] = useState<Community[]>([]);
   const discoveredRef = useRef(discovered);
@@ -231,6 +232,7 @@ export function CommunitiesContent({
           state: profile?.home_state ?? undefined,
           query: q ?? debouncedQuery,
           page: nextPage,
+          sort: discoverSort,
         });
         if (request !== discoverRequest.current) return;
         discoverPage.current = nextPage;
@@ -247,7 +249,7 @@ export function CommunitiesContent({
         /* Keep public cached metadata visible offline. */
       }
     },
-    [profile?.home_state, debouncedQuery, setDiscovered]
+    [profile?.home_state, debouncedQuery, setDiscovered, discoverSort]
   );
 
   useEffect(() => {
@@ -647,6 +649,24 @@ export function CommunitiesContent({
           </TouchableOpacity>
         ))}
       </View>
+      {tab === 'discover' && !query.trim() && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingTop: 8 }}>
+          <Text style={{ color: theme.colors.LABEL, fontSize: 12 }}>Sort by</Text>
+          {(['popular', 'newest'] as const).map((value) => (
+            <TouchableOpacity
+              key={value}
+              accessibilityRole="button"
+              accessibilityState={{ selected: discoverSort === value }}
+              onPress={() => setDiscoverSort(value)}
+              style={{ minHeight: 38, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 12, backgroundColor: discoverSort === value ? theme.colors.G + '20' : theme.colors.SURFACE, borderWidth: 1, borderColor: discoverSort === value ? theme.colors.G : theme.colors.GLASS_BORDER }}
+            >
+              <Text style={{ color: discoverSort === value ? theme.colors.G : theme.colors.TEXT_SECONDARY, fontSize: 12, fontFamily: 'Inter-SemiBold' }}>
+                {value === 'popular' ? 'Popular' : 'Newest'}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
     </View>
   );
   return (
