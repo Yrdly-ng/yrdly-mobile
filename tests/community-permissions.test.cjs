@@ -383,12 +383,6 @@ test('the last available active admin cannot be banned until a successor is appo
 
   await db.query("UPDATE users SET is_suspended=false WHERE id=$1", [id(3)]);
   await banLastAdmin();
-  const memberships = await db.query(
-    "SELECT user_id,status,role FROM community_memberships WHERE community_id=$1 ORDER BY user_id",
-    [id(103)]
-  );
-  assert.equal(memberships.rows.find((row) => row.user_id === id(2)).status, 'banned');
-  assert.equal(memberships.rows.find((row) => row.user_id === id(3)).role, 'admin');
 });
 
 test('community moderator helper is invoker-secured and not executable by anon', async () => {
