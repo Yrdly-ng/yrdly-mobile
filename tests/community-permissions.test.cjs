@@ -67,7 +67,7 @@ before(async () => {
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202004401_community_activity_respects_parent_post.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202004645_community_policy_consolidation.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202041814_community_owner_successor_account_guard.sql'), 'utf8'));
-      await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202072936_fix_community_legacy_trigger_authenticator_context.sql'), 'utf8'));
+      await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202074000_community_trigger_authenticated_role_only.sql'), 'utf8'));
     } catch (error) {
       throw new Error(`${error.message} (position ${error.position}; ${error.where || ''})`);
     }
@@ -133,9 +133,10 @@ test('legacy membership writes route through the guarded RPC without interceptin
     /Cannot change your own or the owner membership/
   );
 
-  // Simulate PostgREST's database role with an authenticated JWT. The trigger
-  // must route this legacy DELETE into community_action and persist "left".
-  await db.exec('RESET ROLE; SET ROLE authenticator');
+  // PostgREST connects as authenticator, then SET LOCAL ROLEs to the JWT role.
+  // The trigger must therefore see current_user='authenticated' and route the
+  // legacy DELETE through community_action, persisting "left".
+  await db.exec('RESET ROLE; SET ROLE authenticator; SET ROLE authenticated');
   await db.query(
     'DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2',
     [id(100), id(3)]
@@ -615,6 +616,6 @@ test('legacy membership adapter stays invoker-secured and scopes routing to Post
     WHERE p.oid='private.community_legacy_membership()'::regprocedure
   `);
   assert.equal(result.rows[0].security_definer, false);
-  assert.ok(result.rows[0].definition.includes("current_user NOT IN ('authenticated', 'authenticator')"));
+  assert.ok(result.rows[0].definition.includes("current_user <> 'authenticated'"));
   assert.ok(result.rows[0].definition.includes("auth.role() IS DISTINCT FROM 'authenticated'"));
 });
