@@ -94,11 +94,13 @@ test('Explore Discover has one Communities destination and no duplicate director
   const discover = fs.readFileSync('src/components/people/DiscoverPeopleSection.tsx', 'utf8');
   assert.match(catalog, /return <DiscoverPeopleSection search=\{search\} initialMode=\{initialMode\} \/>/);
   assert.doesNotMatch(catalog, /YRDLY COMMUNITY|People, businesses & groups/);
-  assert.match(discover, /accessibilityLabel="Open Communities directory"/);
-  assert.match(discover, /router\.push\('\/community'/);
-  assert.doesNotMatch(discover, /CommunitiesContent|visitedCommunities/);
+  assert.match(discover, /<CommunityHub searchQuery=\{search\} visible=\{mode === 'communities'\} \/>/);
+  assert.doesNotMatch(discover, /CommunitiesContent/);
+  assert.match(discover, /mode === 'communities'/);
   assert.match(discover, /Nearby/);
   assert.match(discover, /My circle/);
+  const hub = fs.readFileSync('src/components/communities/CommunityHub.tsx', 'utf8');
+  for (const label of ['People', 'Businesses', 'Groups']) assert.ok(hub.includes(label));
 });
 
 
