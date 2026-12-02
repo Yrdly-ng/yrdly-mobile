@@ -61,6 +61,7 @@ before(async () => {
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261018172756_fix_community_legacy_insert_policy_recursion.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', safetyMigration), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202002840_community_inactive_owner_recovery.sql'), 'utf8'));
+      await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202002957_community_admin_active_successor_guard.sql'), 'utf8'));
     } catch (error) {
       throw new Error(`${error.message} (position ${error.position}; ${error.where || ''})`);
     }
@@ -321,6 +322,12 @@ test('the last active admin cannot be removed or demoted until another admin is 
     /Assign another active admin/
   );
   await action('role', { userId: id(2), role: 'admin' });
+  await db.exec(`UPDATE users SET is_suspended=true WHERE id='${id(2)}'`);
+  await assert.rejects(
+    db.query("UPDATE community_memberships SET role='member' WHERE community_id=$1 AND user_id=$2", [id(100), id(1)]),
+    /Assign another active admin/
+  );
+  await db.exec(`UPDATE users SET is_suspended=false WHERE id='${id(2)}'`);
   await db.query("UPDATE community_memberships SET role='member' WHERE community_id=$1 AND user_id=$2", [id(100), id(1)]);
   const admins = await db.query("SELECT count(*)::int AS count FROM community_memberships WHERE community_id=$1 AND role='admin' AND status='active'", [id(100)]);
   assert.equal(admins.rows[0].count, 1);
