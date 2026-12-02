@@ -423,14 +423,15 @@ export function CommunitiesContent({
     return res;
   }, [tab, query, myComms, discovered, profile, privateOwner, user?.id, communityType]);
 
-  const visibleSubmissions = privateOwner === user?.id ? submissions : [];
+  const visibleSubmissions = privateOwner === user?.id ? submissions.filter((item) => !communityType || item.type === communityType) : [];
+  const visibleInvitations = invitations.filter((invite) => !communityType || invite.community?.type === communityType);
   const directoryHeader = (
     <View style={{ marginHorizontal: -20 }}>
       {/* Header */}
       <View style={s.header}>
         <View style={{ flex: 1 }}>
-          <Text style={s.eyebrow}>YOUR PEOPLE, YOUR PLACE</Text>
-          <Text style={s.title}>Communities</Text>
+          <Text style={s.eyebrow}>{communityType === 'interest' ? 'SHARED INTERESTS' : 'YOUR PEOPLE, YOUR PLACE'}</Text>
+          <Text style={s.title}>{communityType === 'interest' ? 'Groups' : 'Communities'}</Text>
         </View>
         <TouchableOpacity
           style={[
@@ -443,7 +444,7 @@ export function CommunitiesContent({
           accessibilityRole="button"
           accessibilityLabel={
             profile?.phone_verified
-              ? 'Create a community'
+              ? (communityType === 'interest' ? 'Create a group' : 'Create a community')
               : 'Verify your phone to create a community'
           }
           onPress={() =>
@@ -467,7 +468,7 @@ export function CommunitiesContent({
         </TouchableOpacity>
       </View>
 
-      <Text style={s.introduction}>Find your circle. Keep up with your neighbourhood.</Text>
+      <Text style={s.introduction}>{communityType === 'interest' ? 'Find people who share what you are into.' : 'Find your circle. Keep up with your neighbourhood.'}</Text>
 
       {(profile?.role === 'admin' ||
         profile?.role === 'moderator' ||
@@ -556,7 +557,7 @@ export function CommunitiesContent({
         </Text>
       )}
       {privateOwner === user?.id &&
-        invitations.map((invitation) => (
+        visibleInvitations.map((invitation) => (
           <View
             key={invitation.id}
             style={{
