@@ -74,6 +74,10 @@ export default function BusinessCartScreen() {
       const result = await api.post<any>('/api/business-cart/checkout', {
         cartId, deliveryDetails: { option: 'face_to_face' },
       });
+      if (result.alreadyPaid && result.transactionId) {
+        router.replace(`/transactions/${result.transactionId}` as any);
+        return;
+      }
       if (!result.paylukPaymentToken || !result.buyerPaylukId || !result.transactionId) {
         throw new Error('Secure checkout could not be initialized.');
       }
