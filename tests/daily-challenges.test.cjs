@@ -64,3 +64,37 @@ test('native challenge discovery keeps upcoming and archive sections paginated',
  assert.match(list,/more\.upcoming/);
  assert.match(list,/more\.archive/);
 });
+
+test('native challenge detail supports YRDLY-funded cash prizes without assuming a telecom network',()=>{
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ assert.match(detail,/reward_type==='cash'/);
+ assert.match(detail,/cash prize/);
+ assert.match(detail,/reward\.network\?/);
+ assert.match(detail,/network\?:string\|null/);
+ assert.doesNotMatch(detail,/bank_account_number|account_number|accountNumber|cash_recipient_bank_name|cash_recipient_account_last4/);
+});
+
+test('native notifications route reward approval and fulfilment to the challenge',()=>{
+ const routing=fs.readFileSync('src/lib/notifications/notification-routing.ts','utf8');
+ assert.match(routing,/daily_challenge_reward/);
+ assert.match(routing,/daily-challenge-detail\?id=/);
+ assert.match(routing,/table: 'daily_challenges'/);
+});
+
+test('QA APK profile is isolated from production backend and telemetry',()=>{
+ const eas=JSON.parse(fs.readFileSync('eas.json','utf8'));
+ const profile=eas.build['qa-android'];
+ const config=fs.readFileSync('app.config.js','utf8');
+ assert.equal(profile.distribution,'internal');
+ assert.equal(profile.android.buildType,'apk');
+ assert.equal(profile.env.EXPO_PUBLIC_APP_ENV,'qa');
+ assert.equal(profile.env.EXPO_PUBLIC_SUPABASE_URL,'https://dcqsgtxmfuojnasytlcq.supabase.co');
+ assert.match(profile.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,/^sb_publishable_/);
+ assert.equal(profile.env.EXPO_PUBLIC_WEB_APP_URL,'https://qa-app.yrdly.ng');
+ assert.equal(profile.env.EXPO_PUBLIC_TELEMETRY_DISABLED,'true');
+ const qaWorkflow=fs.readFileSync('.eas/workflows/create-qa-android-apk.yml','utf8');
+ assert.match(qaWorkflow,/profile: qa-android/);
+ assert.match(config,/EAS_BUILD_PROFILE === "qa-android"/);
+ assert.match(config,/qaWebHost !== "qa-app.yrdly.ng"/);
+ assert.match(config,/never production/);
+});

@@ -157,6 +157,10 @@ export function getMobileNotificationDestination(input: NotificationRouteInput):
           : `/communities/${communityId}`
         : '/communities';
     }
+    case 'daily_challenge_reward': {
+      const challengeId = firstId(data.challengeId, data.challenge_id, relatedId);
+      return challengeId ? `/daily-challenge-detail?id=${encodeURIComponent(challengeId)}` : '/daily-challenges';
+    }
     case 'daily_prompt': {
       const promptId = firstId(data.promptId, data.prompt_id);
       return promptId ? `/daily-prompts?promptId=${encodeURIComponent(promptId)}` : '/daily-prompts';
@@ -222,6 +226,10 @@ export function getNotificationTarget(data: Record<string, unknown>): {
       data.relatedType === 'booking' ? data.relatedId : undefined
     );
     return id ? { table: 'bookings', id, fallback: '/bookings' } : null;
+  }
+  if (type === 'daily_challenge_reward') {
+    const id = firstId(data.challengeId, data.challenge_id, data.relatedId);
+    return id ? { table: 'daily_challenges', id, fallback: '/daily-challenges' } : null;
   }
   if (type === 'community_update') {
     const communityId = firstId(data.communityId, data.community_id, data.relatedId);

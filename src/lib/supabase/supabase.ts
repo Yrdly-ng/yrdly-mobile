@@ -94,6 +94,7 @@ const SecureStoreAdapter = {
 
 export const supabaseUrl = brandedSupabaseUrl(process.env.EXPO_PUBLIC_SUPABASE_URL || '');
 export const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
+const supabaseStorageProjectRef = new URL(supabaseUrl || 'https://placeholder.supabase.co').hostname.split('.')[0];
 
 if (!supabaseUrl || !supabaseAnonKey) {
   console.error(
@@ -106,7 +107,7 @@ export const supabase = createClient(
   supabaseAnonKey || 'placeholder',
   {
     auth: {
-      storageKey: 'sb-yoiyqxtpmxnrrbqqidcs-auth-token',
+      storageKey: `sb-${supabaseStorageProjectRef}-auth-token`,
       storage:
         Platform.OS === 'web'
           ? typeof window !== 'undefined'

@@ -1,0 +1,9 @@
+name: Build Android QA APK
+
+jobs:
+  build_android_qa:
+    name: Build Android QA APK
+    type: build
+    params:
+      platform: android
+      profile: qa-android

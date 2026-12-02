@@ -154,6 +154,14 @@ const cases = [
     'community_posts',
     'post',
   ],
+  [
+    'daily_challenge_reward',
+    { challengeId: 'challenge' },
+    '/daily-challenge-detail?id=challenge',
+    '/daily-challenge-detail?id=challenge',
+    'daily_challenges',
+    'challenge',
+  ],
   ...['welcome', 'system_announcement', 'unknown'].map((type) => [
     type,
     {},
