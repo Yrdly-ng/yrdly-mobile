@@ -20,7 +20,7 @@ function evaluate(source, globals = {}) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
     fileName: 'fixture.tsx',
   }).outputText;
-  return new Function(...Object.keys(globals), `${js}\\nreturn result;`)(...Object.values(globals));
+  return new Function(...Object.keys(globals), `${js}\nreturn result;`)(...Object.values(globals));
 }
 
 const listFile = 'src/app/transactions/index.tsx';
@@ -53,7 +53,7 @@ const statuses = {
 for (const [status, label] of Object.entries(statuses)) {
   test(`transaction list and detail support backend status ${status}`, () => {
     assert.equal(STATUS_META[status].label, label);
-    assert.match(listSource, /STATUS_META\\[tx\\.status\\]\\s*\\|\\|\\s*\\{\\s*label:\\s*'Status Unavailable'/);
+    assert.match(listSource, /STATUS_META\[tx\.status\]\s*\|\|\s*\{\s*label:\s*'Status Unavailable'/);
     const meta = getStatusMeta(status, false, theme.colors);
     assert.equal(typeof meta.label, 'string');
     assert.equal(typeof meta.color, 'string');
@@ -69,7 +69,7 @@ test('unknown, absent and prototype-named statuses render a neutral fallback', (
     const detailMeta = getStatusMeta(status, false, theme.colors);
     assert.equal(detailMeta.label, 'Status Unavailable');
   }
-  assert.match(detailSource, /Object\\.prototype\\.hasOwnProperty\\.call\\(meta, status\\)/);
+  assert.match(detailSource, /Object\.prototype\.hasOwnProperty\.call\(meta, status\)/);
 });
 
 test('list filters retain in-flight payments and refunded transactions', () => {
