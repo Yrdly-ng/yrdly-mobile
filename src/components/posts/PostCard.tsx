@@ -33,6 +33,7 @@ import { useRouter } from 'expo-router';
 import { VerifiedBadge } from '../VerifiedBadge';
 import { Post } from '../../types/index';
 import { DailyPromptQuote } from '../daily-prompts/DailyPromptQuote';
+import { DailyChallengeQuote } from '../daily-challenges/DailyChallengeQuote';
 import { timeAgo, formatPrice } from '../../lib/shared/utils';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { supportsPostEngagement } from '../../lib/posts/post-engagement';
@@ -1005,6 +1006,7 @@ export const PostCard = React.memo(
             </Text>
           )}
           <DailyPromptQuote promptId={post.daily_prompt_id} />
+          <DailyChallengeQuote challengeId={post.daily_challenge_id} />
           {!!post.text &&
             (() => {
               const maxLength = 180;

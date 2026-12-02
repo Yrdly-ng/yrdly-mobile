@@ -1,5 +1,6 @@
 import { ParticipatingBusinessesShowcase } from '../../components/campaigns/ParticipatingBusinessesShowcase';
 import DailyPromptCard from '../../components/daily-prompts/DailyPromptCard';
+import DailyChallengesCard from '../../components/daily-challenges/DailyChallengesCard';
 import { localCache } from '@/lib/offline/local-cache';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react';
@@ -678,6 +679,7 @@ export default function HomeTab() {
             )}
             <QuickPostBox />
             <DailyPromptCard />
+            <DailyChallengesCard />
           </View>
         }
         contentContainerStyle={[

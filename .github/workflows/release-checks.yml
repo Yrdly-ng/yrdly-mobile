@@ -25,6 +25,35 @@ jobs:
           node-version: '24'
       - run: npm install --global pnpm@11.2.2
       - run: pnpm install --frozen-lockfile
+      - name: Checkout web app for shared Daily Challenges validation
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: Yrdly-ng/yrdly-app
+          ref: feature/daily-challenges-v1
+          path: web-app
+      - name: Install web app dependencies
+        working-directory: web-app
+        run: pnpm install --frozen-lockfile
+      - name: Run web Daily Challenges and Postgres migration tests
+        working-directory: web-app
+        run: pnpm exec node --test tests/daily-challenges.test.cjs tests/daily-challenges-database.test.cjs
+      - name: Web app typecheck
+        working-directory: web-app
+        run: pnpm typecheck
+      - name: Web app lint
+        working-directory: web-app
+        run: pnpm exec eslint . --no-eslintrc --config .eslintrc.json --ext .js,.jsx,.ts,.tsx
+      - name: Web app production build with non-production placeholders
+        working-directory: web-app
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_ci_placeholder
+          SUPABASE_SERVICE_ROLE_KEY: sb_secret_ci_placeholder
+          NEXT_PUBLIC_APP_URL: https://app.yrdly.ng
+          NEXT_PUBLIC_SITE_URL: https://yrdly.ng
+        run: pnpm build
+      - name: Remove web checkout from native TypeScript project tree
+        run: rm -rf web-app
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test:release

@@ -1,0 +1,66 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');
+test('native TypeScript project excludes the nested web-app checkout',()=>{const config=JSON.parse(fs.readFileSync('tsconfig.json','utf8'));assert.ok(config.exclude.includes('web-app'));});
+test('native feed surfaces challenge discovery alongside daily prompts',()=>{const feed=fs.readFileSync('src/app/(tabs)/index.tsx','utf8');assert.match(feed,/DailyChallengesCard/);});
+test('native challenge composer uses a separate draft and challenge context',()=>{const page=fs.readFileSync('src/app/create-post.tsx','utf8');assert.match(page,/dailyChallenge/);assert.match(page,/daily_challenge_id/);assert.match(page,/post_daily_challenge_/);});
+test('native posts display their challenge quote and type is declared',()=>{const post=fs.readFileSync('src/components/posts/PostCard.tsx','utf8');const types=fs.readFileSync('src/types/index.ts','utf8');assert.match(post,/DailyChallengeQuote/);assert.match(types,/daily_challenge_id\?: string \| null/);});
+test('native discovery and challenge detail screens exist',()=>{for(const p of ['src/app/daily-challenges.tsx','src/app/daily-challenge-detail.tsx','src/components/daily-challenges/DailyChallengesCard.tsx','src/components/daily-challenges/DailyChallengeQuote.tsx'])assert.ok(fs.existsSync(p),p);});
+
+test('native challenge detail exposes leaderboard and personal streak milestones',()=>{const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');assert.match(detail,/Challenge leaderboard/);assert.match(detail,/YOUR CHALLENGE STREAK/);});
+test('native challenge discovery exposes trending and newest views',()=>{const list=fs.readFileSync('src/app/daily-challenges.tsx','utf8');assert.match(list,/Trending/);assert.match(list,/Newest/);});
+
+test('challenge discovery and entry feeds expose pagination controls',()=>{
+ const list=fs.readFileSync('src/app/daily-challenges.tsx','utf8');
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ assert.match(list,/Load more/);
+ assert.match(detail,/Load more entries/);
+});
+
+test('native challenge screens offer explicit retry after load failures',()=>{
+ const list=fs.readFileSync('src/app/daily-challenges.tsx','utf8');
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ assert.match(list,/setRetry/);assert.match(list,/Try again/);
+ assert.match(detail,/setRetry/);assert.match(detail,/Try again/);
+});
+
+test('native challenge winner records never expose recipient phone fields',()=>{
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ const winnerType=detail.match(/type Winner=\{[^}]+\}/)?.[0]||'';
+ assert.match(winnerType,/name:string/);
+ assert.doesNotMatch(winnerType,/phone|msisdn/i);
+});
+
+test('native challenge entries request and append server-paginated submissions',()=>{
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ assert.match(detail,/submissionsPage=1/);
+ assert.match(detail,/submissionsPage=/);
+ assert.match(detail,/setEntries\(prev=>\[\.\.\.prev/);
+});
+
+test('native challenge dates use the Nigeria editorial timezone',()=>{
+ const list=fs.readFileSync('src/app/daily-challenges.tsx','utf8');
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ assert.match(list,/Africa\/Lagos/);
+ assert.match(detail,/Africa\/Lagos/);
+});
+
+test('native challenge submissions reuse the existing public post composer',()=>{
+ const composer=fs.readFileSync('src/app/create-post.tsx','utf8');
+ assert.match(composer,/daily_challenge_id/);
+ assert.match(composer,/dailyChallenge/);
+});
+
+test('native challenge detail exposes its geographic scope',()=>{
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ assert.match(detail,/challenge\.scope/);
+ assert.match(detail,/challenge\.state/);
+ assert.match(detail,/challenge\.lga/);
+ assert.match(detail,/challenge\.ward/);
+});
+
+test('native challenge discovery keeps upcoming and archive sections paginated',()=>{
+ const list=fs.readFileSync('src/app/daily-challenges.tsx','utf8');
+ assert.match(list,/Coming up/);
+ assert.match(list,/Past challenges/);
+ assert.match(list,/more\.upcoming/);
+ assert.match(list,/more\.archive/);
+});
