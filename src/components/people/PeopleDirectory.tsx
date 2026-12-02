@@ -5,7 +5,7 @@ import { useUnistyles } from 'react-native-unistyles';
 import { supabase } from '../../lib/supabase/supabase';
 import { DiscoverUserCard } from './DiscoverUserCard';
 
-type PeopleFilter = 'all' | 'neighbors' | 'mutuals' | 'sellers';
+type PeopleFilter = 'all' | 'mutuals' | 'sellers';
 
 interface DiscoverablePerson {
   id: string;
@@ -77,7 +77,6 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
 
   const filters: { key: PeopleFilter; label: string }[] = [
     { key: 'all', label: 'All' },
-    { key: 'neighbors', label: 'Neighbors' },
     { key: 'mutuals', label: 'Mutuals' },
     { key: 'sellers', label: 'Sellers' },
   ];
