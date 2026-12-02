@@ -70,7 +70,7 @@ export default function CreateCatalogItemScreen() {
     (async () => {
       const { data, error } = await supabase
         .from('catalog_items')
-        .select('*')
+        .select('id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at')
         .eq('id', itemId)
         .maybeSingle();
       if (error || !data) {
