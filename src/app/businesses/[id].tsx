@@ -1292,6 +1292,16 @@ export default function BusinessProfileScreen() {
                 </View>
               </View>
             )}
+          {isOwner && !isCustomerView && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={[businessUI.secondaryButton, { marginTop: 10, alignSelf: 'flex-start' }]}
+              onPress={() => router.push({ pathname: '/business-orders/[businessId]', params: { businessId: business.id } } as any)}
+            >
+              <Ionicons name="receipt-outline" size={17} color={theme.colors.TEXT_PRIMARY} />
+              <Text style={businessUI.secondaryButtonText}>Business Orders</Text>
+            </TouchableOpacity>
+          )}
           <View style={sStylesheet.tabsWrap}>
             {(
               [
