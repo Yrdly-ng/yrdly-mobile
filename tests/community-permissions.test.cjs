@@ -10,7 +10,7 @@ const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 let db;
 before(async () => {
   db = new PGlite();
-  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE authenticator; GRANT authenticated TO authenticator; CREATE ROLE service_role BYPASSRLS;
+  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE authenticator NOINHERIT; GRANT authenticated TO authenticator; CREATE ROLE service_role BYPASSRLS;
     CREATE SCHEMA auth; CREATE SCHEMA private; CREATE SCHEMA storage;
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.role',true),'') $$;
@@ -51,7 +51,9 @@ before(async () => {
     CREATE POLICY memberships_insert_mod ON community_memberships FOR INSERT WITH CHECK (public.is_community_mod_or_admin(community_id,auth.uid()) AND status='active');
     GRANT USAGE ON SCHEMA public,auth TO authenticated;
     GRANT SELECT ON public.users TO authenticated;
-    GRANT SELECT,INSERT,UPDATE,DELETE ON community_memberships,community_join_requests,community_posts,community_comments,community_invites TO authenticated;`);
+    GRANT SELECT,INSERT,UPDATE,DELETE ON community_memberships,community_join_requests,community_posts,community_comments,community_invites TO authenticated;
+    GRANT USAGE ON SCHEMA public,auth TO authenticator;
+    GRANT SELECT,DELETE ON community_memberships TO authenticator;`);
   await db.exec(
     fs.readFileSync(path.join(root, 'tests/fixtures/community-content-guards.sql'), 'utf8')
   );
