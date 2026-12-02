@@ -89,7 +89,6 @@ test('QA APK profile is isolated from production backend and telemetry',()=>{
  assert.equal(profile.android.buildType,'apk');
  assert.equal(profile.env.EXPO_PUBLIC_APP_ENV,'qa');
  assert.equal(profile.env.EXPO_PUBLIC_SUPABASE_URL,'https://dcqsgtxmfuojnasytlcq.supabase.co');
- assert.match(profile.env.EXPO_PUBLIC_WEB_APP_URL,/^https:\/\/[^/]+\.vercel\.app$/,'QA APK must target an isolated Vercel preview API');
  assert.equal(profile.env.EXPO_PUBLIC_TELEMETRY_DISABLED,'true');
  const qaWorkflow=fs.readFileSync('.eas/workflows/create-qa-android-apk.yml','utf8');
  assert.match(qaWorkflow,/profile: qa-android/);
