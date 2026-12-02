@@ -110,3 +110,28 @@ test('Community directory has a back path to Explore when opened from a deep lin
   assert.match(community, /router\.canGoBack\(\)/);
   assert.match(community, /router\.replace\('\/\(tabs\)\/catalog'/);
 });
+
+
+test('Explore Marketplace keeps its title, category controls and listings in one vertical scroll surface', () => {
+  const catalog = fs.readFileSync('src/app/(tabs)/catalog.tsx', 'utf8');
+  const marketplace = catalog.slice(catalog.indexOf('function MarketplaceSection'), catalog.indexOf('// ─── UPCOMING EVENT SPOTLIGHT'));
+  assert.match(marketplace, /<FlatList/);
+  assert.match(marketplace, /ListHeaderComponent=/);
+  assert.match(marketplace, /Buy & sell nearby/);
+  assert.match(marketplace, /DiscoveryCategoryChips values=\{CATS\}/);
+  assert.match(marketplace, /renderItem=\{\(\{ item \}\)/);
+  assert.doesNotMatch(marketplace, /<ScrollView/);
+});
+
+test('Businesses directories scroll as one list and the Explore Businesses tab omits the redundant slideshow', () => {
+  const catalog = fs.readFileSync('src/app/(tabs)/catalog.tsx', 'utf8');
+  const businessHub = fs.readFileSync('src/components/businesses/BusinessHub.tsx', 'utf8');
+  const places = catalog.slice(catalog.indexOf('function PlacesSection'), catalog.indexOf('// ─── MAIN EXPLORE TAB'));
+  assert.doesNotMatch(catalog, /ParticipatingBusinessesShowcase/);
+  assert.match(catalog, /activeTab === 'Businesses'[\s\S]*?<PlacesSection/);
+  assert.match(places, /<FlatList/);
+  assert.match(places, /ListHeaderComponent=/);
+  assert.match(businessHub, /const directoryHeader =/);
+  assert.match(businessHub, /<FlatList[\s\S]*ListHeaderComponent=\{directoryHeader\}/);
+  assert.doesNotMatch(businessHub, /<ScrollView/);
+});
