@@ -39,6 +39,6 @@ test('native challenge entries request and append server-paginated submissions',
 test('native challenge dates use the Nigeria editorial timezone',()=>{
  const list=fs.readFileSync('src/app/daily-challenges.tsx','utf8');
  const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
- assert.match(list,/Africa\\/Lagos/);
- assert.match(detail,/Africa\\/Lagos/);
+ assert.match(list,/Africa\/Lagos/);
+ assert.match(detail,/Africa\/Lagos/);
 });
