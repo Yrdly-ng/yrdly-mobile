@@ -71,7 +71,7 @@ export function CommunityHub({
         {section === 'people' && visible && <PeopleDirectory searchQuery={searchQuery} />}
         {section === 'businesses' && visible && <BusinessHub searchQuery={searchQuery} />}
         {section === 'groups' && (
-          <CommunitiesContent embedded visible={visible} communityType="interest" />
+          <CommunitiesContent embedded visible={visible} communityType="interest" searchQuery={searchQuery} hideSearch />
         )}
       </View>
     </View>
