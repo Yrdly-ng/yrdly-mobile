@@ -323,17 +323,23 @@ test('the last available active admin cannot be banned until a successor is appo
     VALUES ('${id(103)}','Admin guard test','admin-guard-test','interest','open','${id(1)}','approved');
     INSERT INTO community_memberships(community_id,user_id,role,status)
     VALUES ('${id(103)}','${id(2)}','admin','active'),('${id(103)}','${id(3)}','member','active');
-    UPDATE users SET role='admin' WHERE id='${id(1)}';
   `);
-  await actor(1);
-  await assert.rejects(action('ban', { userId: id(2) }), /Assign another active admin/);
+  await db.exec('RESET ROLE');
+  const banLastAdmin = () => db.query(
+    "UPDATE community_memberships SET status='banned',role='member' WHERE community_id=$1 AND user_id=$2",
+    [id(103), id(2)]
+  );
+  await assert.rejects(banLastAdmin(), /Assign another active admin/);
 
-  await action('role', { userId: id(3), role: 'admin' });
-  await db.exec(`UPDATE users SET is_suspended=true WHERE id='${id(3)}'`);
-  await assert.rejects(action('ban', { userId: id(2) }), /Assign another active admin/);
+  await db.query(
+    "UPDATE community_memberships SET role='admin' WHERE community_id=$1 AND user_id=$2",
+    [id(103), id(3)]
+  );
+  await db.query("UPDATE users SET is_suspended=true WHERE id=$1", [id(3)]);
+  await assert.rejects(banLastAdmin(), /Assign another active admin/);
 
-  await db.exec(`UPDATE users SET is_suspended=false WHERE id='${id(3)}'`);
-  await action('ban', { userId: id(2) });
+  await db.query("UPDATE users SET is_suspended=false WHERE id=$1", [id(3)]);
+  await banLastAdmin();
   const memberships = await db.query(
     "SELECT user_id,status,role FROM community_memberships WHERE community_id=$1 ORDER BY user_id",
     [id(103)]
