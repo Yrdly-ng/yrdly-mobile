@@ -53,3 +53,14 @@ test('Groups directory filters joined groups, search results, invitations and su
   assert.match(groups, /invite\.community\?\.type === communityType/);
   assert.match(groups, /item\.type === communityType/);
 });
+
+
+test('legacy Community route reuses the exact same unified hub as Explore', () => {
+  const route = read('src/app/(tabs)/community.tsx');
+  assert.match(route, /import \{ CommunityHub \} from '@\/components\/communities\/CommunityHub'/);
+  assert.match(route, /<CommunityHub searchQuery=\{searchQuery\} \/>/);
+  assert.match(route, /accessibilityLabel="Back to Explore"/);
+  assert.doesNotMatch(route, /type Section = 'people' \| 'businesses' \| 'groups'/);
+  assert.doesNotMatch(route, /from '.*CommunitiesContent'/);
+  assert.doesNotMatch(route, /from '.*BusinessImage'/);
+});
