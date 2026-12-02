@@ -100,3 +100,14 @@ test('QA APK profile is isolated from production backend and telemetry',()=>{
  assert.match(config,/qaApiHost !== "qa-app.yrdly.ng"/);
  assert.match(config,/never production/);
 });
+
+test('mobile admin tools expose the Admin Centre and its existing web workflows',()=>{
+ const settings=fs.readFileSync('src/app/settings/index.tsx','utf8');
+ const centre=fs.readFileSync('src/app/(admin)/index.tsx','utf8');
+ assert.match(settings,/label="Admin Centre"/);
+ assert.ok(settings.includes("router.push('/(admin)' as any)"));
+ assert.match(centre,/\/admin\/daily-prompts/);
+ assert.match(centre,/\/admin\/daily-challenges/);
+ assert.match(centre,/\/admin\/daily-challenges\/analytics/);
+ assert.match(centre,/openBrowserAsync/);
+});
