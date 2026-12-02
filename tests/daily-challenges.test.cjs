@@ -72,3 +72,10 @@ test('native challenge detail supports YRDLY-funded cash prizes without assuming
  assert.match(detail,/reward\.network\?/);
  assert.match(detail,/network\?:string\|null/);
 });
+
+test('native notifications route reward approval and fulfilment to the challenge',()=>{
+ const routing=fs.readFileSync('src/lib/notifications/notification-routing.ts','utf8');
+ assert.match(routing,/daily_challenge_reward/);
+ assert.match(routing,/daily-challenge-detail\?id=/);
+ assert.match(routing,/table: 'daily_challenges'/);
+});
