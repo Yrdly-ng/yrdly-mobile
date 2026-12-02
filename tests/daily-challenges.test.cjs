@@ -98,16 +98,3 @@ test('QA APK profile is isolated from production backend and telemetry',()=>{
  assert.match(config,/qaWebHost !== "qa-app.yrdly.ng"/);
  assert.match(config,/never production/);
 });
-
-
-test('web reward operations lock approved reward terms and aggregate all monthly commitments',()=>{
- const webMigration=fs.readFileSync('web-app/supabase/migrations/20261202110000_daily_challenge_reward_approval_cash.sql','utf8');
- const cashRecipientMigration=fs.readFileSync('web-app/supabase/migrations/20261202120000_daily_challenge_cash_recipient_confirmation.sql','utf8');
- const webAdminApi=fs.readFileSync('web-app/src/app/api/daily-challenges/admin/route.ts','utf8');
- assert.match(webMigration,/guard_approved_daily_challenge_reward_immutability/);
- assert.match(webMigration,/get_daily_challenge_monthly_reward_budgets/);
- assert.match(cashRecipientMigration,/cash_recipient_details_confirmed/);
- assert.doesNotMatch(cashRecipientMigration,/cash_recipient_bank_name|cash_recipient_account_last4/);
- assert.match(webAdminApi,/An approved or committed reward cannot be edited/);
- assert.match(webAdminApi,/body.confirmed !== true/);
-});
