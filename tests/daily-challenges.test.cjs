@@ -95,7 +95,7 @@ test('QA APK profile is isolated from production backend and telemetry',()=>{
  const qaWorkflow=fs.readFileSync('.eas/workflows/create-qa-android-apk.yml','utf8');
  assert.match(qaWorkflow,/profile: qa-android/);
  assert.match(config,/EAS_BUILD_PROFILE === "qa-android"/);
- assert.match(config,/endsWith\("\.vercel\.app"\)/);
+ assert.match(config,/qaWebHost !== "qa-app.yrdly.ng"/);
  assert.match(config,/never production/);
 });
 
