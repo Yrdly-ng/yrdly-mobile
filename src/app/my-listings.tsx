@@ -124,7 +124,7 @@ export default function MyListingsScreen() {
             // Try fetching from catalog_items
             const { data: catData } = await supabase
               .from('catalog_items')
-              .select('*')
+              .select('id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at')
               .eq('id', itemId)
               .maybeSingle();
 

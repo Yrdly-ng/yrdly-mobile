@@ -407,7 +407,7 @@ export default function BusinessProfileScreen() {
     if (!id) return;
     const { data, error } = await supabase
       .from('catalog_items')
-      .select('*')
+      .select('id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at')
       .eq('business_id', id)
       .order('created_at', { ascending: false });
     if (data)
