@@ -205,10 +205,10 @@ export function CommunitiesContent({
       return;
     }
     if (currentOwner.current !== owner || mineRequest.current !== request) return;
-    setMyComms(data);
-    setInvitations(invites);
+    setMyComms(data.filter((community) => !communityType || community.type === communityType));
+    setInvitations(invites.filter((invite) => !communityType || invite.community?.type === communityType));
     setPrivateOwner(owner);
-  }, [user?.id]);
+  }, [user?.id, communityType]);
 
   const loadSubmissions = useCallback(async () => {
     if (!user?.id) return;
@@ -219,9 +219,9 @@ export function CommunitiesContent({
       CommunityService.pendingSubmissionNames(user.id).catch(() => []),
     ]);
     if (currentOwner.current !== owner || submissionRequest.current !== request) return;
-    setSubmissions(data);
+    setSubmissions(data.filter((community) => !communityType || community.type === communityType));
     setPendingNames(names);
-  }, [user?.id]);
+  }, [user?.id, communityType]);
 
   useEffect(() => {
     setMyComms([]);
