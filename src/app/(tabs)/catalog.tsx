@@ -72,45 +72,11 @@ const CATS = [
 
 // ─── DISCOVER SECTION ────────────────────────────────────────────────────────
 function DiscoverSection({ search }: { search: string }) {
-  const { theme } = useUnistyles();
   const params = useLocalSearchParams<{ circleMode?: string; mode?: string }>();
-  const router = useRouter();
   const initialMode =
     params.circleMode === 'circle' || params.mode === 'circle' ? 'circle' : 'nearby';
 
-  return (
-    <View style={{ flex: 1 }}>
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel="Open Community directory"
-        onPress={() => router.push('/community' as any)}
-        style={{
-          marginHorizontal: 20,
-          marginBottom: 12,
-          paddingHorizontal: 16,
-          paddingVertical: 13,
-          borderRadius: 14,
-          borderWidth: 1,
-          borderColor: theme.colors.GLASS_BORDER,
-          backgroundColor: theme.colors.SURFACE,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold', fontSize: 11, letterSpacing: 0.8 }}>
-            YRDLY COMMUNITY
-          </Text>
-          <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Outfit-SemiBold', fontSize: 15 }}>
-            People, businesses & groups
-          </Text>
-        </View>
-        <Ionicons name="arrow-forward" size={18} color={theme.colors.G} />
-      </TouchableOpacity>
-      <DiscoverPeopleSection search={search} initialMode={initialMode} />
-    </View>
-  );
+  return <DiscoverPeopleSection search={search} initialMode={initialMode} />;
 }
 
 // ─── CATEGORY DROPDOWN COMPONENT ───────────────────────────────────────────────
