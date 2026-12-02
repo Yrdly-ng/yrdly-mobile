@@ -94,3 +94,12 @@ test('QA APK profile is isolated from production backend and telemetry',()=>{
  assert.match(config,/endsWith\("\.vercel\.app"\)/);
  assert.match(config,/never production/);
 });
+
+
+test('web reward operations lock approved reward terms and aggregate all monthly commitments',()=>{
+ const webMigration=fs.readFileSync('../yrdly-app/supabase/migrations/20261202110000_daily_challenge_reward_approval_cash.sql','utf8');
+ const webAdminApi=fs.readFileSync('../yrdly-app/src/app/api/daily-challenges/admin/route.ts','utf8');
+ assert.match(webMigration,/guard_approved_daily_challenge_reward_immutability/);
+ assert.match(webMigration,/get_daily_challenge_monthly_reward_budgets/);
+ assert.match(webAdminApi,/An approved or committed reward cannot be edited/);
+});
