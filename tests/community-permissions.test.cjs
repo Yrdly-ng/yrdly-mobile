@@ -125,26 +125,39 @@ test('a moderator cannot create an admin membership through direct API writes', 
     /permission|authorized|role/i
   );
 });
-test('legacy membership writes cannot escalate roles and DELETE safely maps to leave', async () => {
+test('legacy membership writes route through the guarded RPC without intercepting RPC-owned writes', async () => {
   await actor(3);
   await assertDenied(
     "UPDATE community_memberships SET role='admin', status='active' WHERE community_id=$1 AND user_id=$2",
     [id(100), id(3)],
     /Cannot change your own or the owner membership/
   );
-  // Supabase/PostgREST can retain the authenticator database role while the
-  // verified JWT role is authenticated. The trigger must still route this
-  // legacy DELETE through the guarded leave command.
+
+  // Simulate PostgREST's database role with an authenticated JWT. The trigger
+  // must route this legacy DELETE into community_action and persist "left".
   await db.exec('RESET ROLE; SET ROLE authenticator');
   await db.query(
     'DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2',
     [id(100), id(3)]
   );
+  await db.exec('RESET ROLE');
   const membership = await db.query(
     'SELECT status FROM community_memberships WHERE community_id=$1 AND user_id=$2',
     [id(100), id(3)]
   );
   assert.equal(membership.rows[0].status, 'left');
+
+  // A normal authenticated RPC must be able to perform its own internal INSERT
+  // without the legacy trigger recursively calling community_action.
+  await db.exec(`UPDATE community_memberships SET status='left' WHERE community_id=$1 AND user_id=$2`, [id(100),id(4)]);
+  await actor(4);
+  await action('join');
+  await db.exec('RESET ROLE');
+  const rejoined = await db.query(
+    'SELECT status FROM community_memberships WHERE community_id=$1 AND user_id=$2',
+    [id(100), id(4)]
+  );
+  assert.equal(rejoined.rows[0].status, 'active');
 });
 
 test('joining, leaving and rejoining preserve contributions and never clear a ban', async () => {
@@ -591,4 +604,17 @@ test('community RLS uses one permissive policy per write action and table', asyn
     HAVING count(*) > 1
   `);
   assert.deepEqual(result.rows, []);
+});
+
+
+test('legacy membership adapter stays invoker-secured and scopes routing to PostgREST auth requests', async () => {
+  const result = await db.query(`
+    SELECT p.prosecdef AS security_definer,
+      pg_get_functiondef(p.oid) AS definition
+    FROM pg_proc p
+    WHERE p.oid='private.community_legacy_membership()'::regprocedure
+  `);
+  assert.equal(result.rows[0].security_definer, false);
+  assert.match(result.rows[0].definition, /current_user NOT IN \\( 'authenticated', 'authenticator' \\)/i);
+  assert.match(result.rows[0].definition, /auth.role\\(\\) IS DISTINCT FROM 'authenticated'/i);
 });
