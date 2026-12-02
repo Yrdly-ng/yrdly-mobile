@@ -89,6 +89,27 @@ jobs:
           EXPO_PUBLIC_POSTHOG_HOST=${{ secrets.EXPO_PUBLIC_POSTHOG_HOST }}
           EOF
 
+      - name: Verify production backend configuration
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const env = Object.fromEntries(fs.readFileSync('.env', 'utf8').split(/\\r?\\n/).filter(Boolean).map(line => {
+            const i = line.indexOf('=');
+            return [line.slice(0, i), line.slice(i + 1)];
+          }));
+          const expectedSupabaseHost = 'yoiyqxtpmxnrrbqqidcs.supabase.co';
+          const actualSupabaseHost = new URL(env.EXPO_PUBLIC_SUPABASE_URL || '').hostname;
+          const expectedWebHost = 'app.yrdly.ng';
+          const actualWebHost = new URL(env.EXPO_PUBLIC_WEB_APP_URL || '').hostname;
+          if (actualSupabaseHost !== expectedSupabaseHost) {
+            throw new Error('APK build blocked: Supabase URL is not the confirmed YRDLY production project.');
+          }
+          if (actualWebHost !== expectedWebHost) {
+            throw new Error('APK build blocked: web app URL is not the confirmed YRDLY production app.');
+          }
+          console.log('PASS: APK is configured for the confirmed production Supabase project and app.');
+          NODE
+
       - name: Write verified Firebase Android client configuration
         run: |
           node -e 'const fs = require("fs"); const value = fs.readFileSync("config/firebase/android-client.json", "utf8"); require("./scripts/validate-android-firebase.cjs").validateAndroidFirebase(JSON.parse(value)); fs.writeFileSync("google-services.json", value, { mode: 0o600 });'
