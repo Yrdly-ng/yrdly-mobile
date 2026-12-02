@@ -93,7 +93,7 @@ jobs:
         run: |
           node <<'NODE'
           const fs = require('node:fs');
-          const env = Object.fromEntries(fs.readFileSync('.env', 'utf8').split(/\\r?\\n/).filter(Boolean).map(line => {
+          const env = Object.fromEntries(fs.readFileSync('.env', 'utf8').split(/\r?\n/).filter(Boolean).map(line => {
             const i = line.indexOf('=');
             return [line.slice(0, i), line.slice(i + 1)];
           }));
