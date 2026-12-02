@@ -8,6 +8,7 @@ import { api } from '../../lib/network/api';
 
 type Order = {
   id: string; status: string; total_amount: number; escrow_transaction_id: string | null;
+  buyer_name?: string; delivery_details?: { option?: string };
   created_at: string;
   business_order_items: Array<{ id: string; product_title: string; quantity: number; line_total: number }>;
 };
@@ -61,6 +62,7 @@ export default function BusinessOrdersScreen() {
                   <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>₦{Number(order.total_amount).toLocaleString()}</Text>
                 </View>
                 <Text style={{ color: theme.colors.LABEL, fontSize: 12 }}>{order.status} · {new Date(order.created_at).toLocaleString()}</Text>
+                <Text style={{ color: theme.colors.LABEL, fontSize: 12 }}>Buyer: {order.buyer_name || 'YRDLY buyer'} · {order.delivery_details?.option || 'Handover to arrange'}</Text>
                 {order.business_order_items?.map((line) => (
                   <Text key={line.id} style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 13 }}>{line.product_title} × {line.quantity}</Text>
                 ))}
