@@ -66,6 +66,7 @@ before(async () => {
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202003912_community_activity_indexes.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202004401_community_activity_respects_parent_post.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202004645_community_policy_consolidation.sql'), 'utf8'));
+      await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202014000_community_owner_successor_account_guard.sql'), 'utf8'));
     } catch (error) {
       throw new Error(`${error.message} (position ${error.position}; ${error.where || ''})`);
     }
@@ -213,6 +214,41 @@ test('a submitted edit leaves the published version intact until trusted approva
   const updated = await db.query('SELECT content FROM community_posts WHERE id=$1', [submitted.id]);
   assert.equal(updated.rows[0].content, 'Edited neighbourhood update');
 });
+test('authenticated users cannot bypass community ownership actions with direct owner_id updates', async () => {
+  await actor(1);
+  await db.exec('SAVEPOINT direct_owner_update');
+  await assert.rejects(
+    db.query('UPDATE communities SET owner_id=$1 WHERE id=$2', [id(3), id(100)]),
+    /permission denied/i
+  );
+  await db.exec('ROLLBACK TO SAVEPOINT direct_owner_update; RELEASE SAVEPOINT direct_owner_update');
+  await action('settings', {
+    name: 'Still editable through action',
+    description: '',
+    privacy: 'open',
+    rules: [],
+  });
+  const community = await db.query('SELECT name FROM communities WHERE id=$1', [id(100)]);
+  assert.equal(community.rows[0].name, 'Still editable through action');
+});
+
+test('staff community review keeps its narrow column update permission', async () => {
+  await db.exec(`
+    INSERT INTO communities(id,name,slug,type,privacy,created_by,approval_status)
+    VALUES ('${id(105)}','Pending review group','pending-review','interest','open','${id(1)}','pending');
+    UPDATE users SET role='admin' WHERE id='${id(5)}';
+  `);
+  await actor(5);
+  await db.query(
+    "UPDATE communities SET approval_status='approved', reviewed_by=$1, reviewed_at=now(), rejection_reason=NULL WHERE id=$2",
+    [id(5), id(105)]
+  );
+  const reviewed = await db.query('SELECT approval_status,reviewed_by FROM communities WHERE id=$1', [id(105)]);
+  assert.equal(reviewed.rows[0].approval_status, 'approved');
+  assert.equal(reviewed.rows[0].reviewed_by, id(5));
+  await db.exec('RESET ROLE');
+});
+
 test('ownership changes only after acceptance and only the owner can appoint admins', async () => {
   await actor(2);
   await assert.rejects(action('role', { userId: id(3), role: 'admin' }), /Moderators/);
@@ -442,6 +478,48 @@ test('staff can recover an interest community when its owner account is suspende
   assert.equal(membership.rows[0].status, 'active');
 });
 
+
+test('staff cannot recover ownership to a suspended, banned or deletion-requested member', async () => {
+  await db.exec(`
+    INSERT INTO communities(id,name,slug,type,privacy,created_by,approval_status,owner_id)
+    VALUES ('${id(103)}','Inactive successor group','inactive-successor','interest','open','${id(1)}','approved','${id(1)}');
+    INSERT INTO community_memberships(community_id,user_id,role,status)
+    VALUES ('${id(103)}','${id(1)}','admin','active'),('${id(103)}','${id(4)}','member','active');
+    UPDATE users SET is_suspended=true WHERE id='${id(1)}';
+    UPDATE users SET is_suspended=true WHERE id='${id(4)}';
+    UPDATE users SET role='admin' WHERE id='${id(5)}';
+  `);
+  await actor(5);
+  await db.exec('SAVEPOINT invalid_owner_recovery');
+  await assert.rejects(
+    db.query('SELECT public.community_action($1,$2,$3::jsonb)', [
+      id(103),
+      'staff_recover',
+      JSON.stringify({ userId: id(4) }),
+    ]),
+    /active member with an active account/i
+  );
+  await db.exec('ROLLBACK TO SAVEPOINT invalid_owner_recovery; RELEASE SAVEPOINT invalid_owner_recovery');
+  const unchanged = await db.query('SELECT owner_id FROM communities WHERE id=$1', [id(103)]);
+  assert.equal(unchanged.rows[0].owner_id, id(1));
+
+  await db.exec(`
+    RESET ROLE;
+    INSERT INTO communities(id,name,slug,type,privacy,created_by,approval_status,owner_id)
+    VALUES ('${id(104)}','Owner retention group','owner-retention','interest','open','${id(2)}','approved','${id(2)}');
+    INSERT INTO community_memberships(community_id,user_id,role,status)
+    VALUES ('${id(104)}','${id(2)}','admin','active');
+    RESET ROLE;
+    SAVEPOINT clear_owner;
+  `);
+  await assert.rejects(
+    db.query('UPDATE communities SET owner_id=NULL WHERE id=$1', [id(104)]),
+    /must retain an active owner/i
+  );
+  await db.exec('ROLLBACK TO SAVEPOINT clear_owner; RELEASE SAVEPOINT clear_owner');
+  const retained = await db.query('SELECT owner_id FROM communities WHERE id=$1', [id(104)]);
+  assert.equal(retained.rows[0].owner_id, id(2));
+});
 
 test('community activity follows approved posts and comments and recalculates when content is removed', async () => {
   await db.exec(`
