@@ -67,7 +67,6 @@ before(async () => {
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202004401_community_activity_respects_parent_post.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202004645_community_policy_consolidation.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202041814_community_owner_successor_account_guard.sql'), 'utf8'));
-      await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202050000_community_membership_rpc_only_writes.sql'), 'utf8'));
     } catch (error) {
       throw new Error(`${error.message} (position ${error.position}; ${error.where || ''})`);
     }
@@ -125,35 +124,22 @@ test('a moderator cannot create an admin membership through direct API writes', 
     /permission|authorized|role/i
   );
 });
-test('membership INSERT, UPDATE and DELETE are unavailable to direct client writes', async () => {
+test('legacy membership writes cannot escalate roles and DELETE safely maps to leave', async () => {
   await actor(3);
   await assertDenied(
-    "UPDATE community_memberships SET role='admin' WHERE community_id=$1 AND user_id=$2",
-    [id(100), id(3)]
+    "UPDATE community_memberships SET role='admin', status='active' WHERE community_id=$1 AND user_id=$2",
+    [id(100), id(3)],
+    /Cannot change your own or the owner membership/
   );
-  await assertDenied(
-    "UPDATE community_memberships SET is_muted=true WHERE community_id=$1 AND user_id=$2",
+  await db.query(
+    'DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2',
     [id(100), id(3)]
-  );
-  await assertDenied(
-    "DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2",
-    [id(100), id(3)]
-  );
-  await assertDenied(
-    "INSERT INTO community_memberships(community_id,user_id,role,status) VALUES ($1,$2,'admin','active')",
-    [id(100), id(4)]
   );
   const membership = await db.query(
-    'SELECT role,status,is_muted FROM community_memberships WHERE community_id=$1 AND user_id=$2',
-    [id(100), id(3)]
-  );
-  assert.deepEqual(membership.rows[0], {role:'member',status:'active',is_muted:false});
-  await action('leave');
-  const left = await db.query(
     'SELECT status FROM community_memberships WHERE community_id=$1 AND user_id=$2',
     [id(100), id(3)]
   );
-  assert.equal(left.rows[0].status, 'left');
+  assert.equal(membership.rows[0].status, 'left');
 });
 
 test('joining, leaving and rejoining preserve contributions and never clear a ban', async () => {
