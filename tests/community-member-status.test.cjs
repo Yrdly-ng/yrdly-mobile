@@ -13,6 +13,7 @@ test('community member queries default to active memberships and support a banne
   assert.match(service, /\.eq\('status', status\)/);
   assert.match(management, /tab === 'banned'.*CommunityService\.members\(community\.id, query, 0, 'banned'\)/s);
   assert.match(management, /label: 'Banned members'/);
+  assert.match(management, /community\.owner_id \? 'Recover ownership' : 'Assign owner'/);
   assert.match(management, /\['members', 'banned'\]\.includes\(tab\)/);
   assert.match(service, /sort\?: 'popular' \| 'active' \| 'newest'/);
   assert.match(service, /last_activity_at/);
