@@ -16,6 +16,7 @@ test('mobile cart supports quantity changes and one Payluk checkout for a cart',
   assert.match(screen, /action: quantity < 1 \? 'remove' : 'set'/);
   assert.match(screen, /\/api\/business-cart\/checkout/);
   assert.match(screen, /PaylukCheckout/);
+  assert.match(screen, /Math\.random\(\)/);
   assert.match(screen, /\/api\/payment\/verify/);
 });
 
