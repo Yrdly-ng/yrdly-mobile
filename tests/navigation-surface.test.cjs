@@ -114,7 +114,7 @@ test('Community directory has a back path to Explore when opened from a deep lin
 
 test('Explore Marketplace keeps its title, category controls and listings in one vertical scroll surface', () => {
   const catalog = fs.readFileSync('src/app/(tabs)/catalog.tsx', 'utf8');
-  const marketplace = catalog.slice(catalog.indexOf('function MarketplaceSection'), catalog.indexOf('// ─── UPCOMING EVENT SPOTLIGHT'));
+  const marketplace = catalog.slice(catalog.indexOf('function MarketplaceSection'), catalog.indexOf('// ─── EVENTS SECTION'));
   assert.match(marketplace, /<FlatList/);
   assert.match(marketplace, /ListHeaderComponent=/);
   assert.match(marketplace, /Buy & sell nearby/);
