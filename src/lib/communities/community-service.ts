@@ -149,18 +149,17 @@ export class CommunityService {
       .neq('privacy', 'invite');
 
     if (opts.query?.trim()) {
-      // Searching across all communities nationwide
+      // Search across the directory, constrained by type when supplied
       q = q.ilike('name', `%${opts.query.trim()}%`);
-    } else {
+    }
+    if (opts.type) {
+      q = q.eq('type', opts.type);
+    } else if (!opts.query?.trim() && opts.state) {
       // Default view: filter by nearby state OR interest groups
-      if (opts.type) {
-        q = q.eq('type', opts.type);
-      } else if (opts.state) {
-        q = q.or(`state.eq."${opts.state}",type.eq.interest`);
-      }
-      if (opts.lga && !opts.query) {
-        q = q.eq('lga', opts.lga);
-      }
+      q = q.or(`state.eq."${opts.state}",type.eq.interest`);
+    }
+    if (opts.lga && !opts.query?.trim()) {
+      q = q.eq('lga', opts.lga);
     }
 
     const { data, error } = await q
@@ -630,7 +629,7 @@ export class CommunityService {
   static async listInvitations(userId: string) {
     const result = await supabase
       .from('community_invites')
-      .select('*,community:communities(id,name,description,avatar_url)')
+      .select('*,community:communities(id,name,description,avatar_url,type)')
       .eq('invited_user_id', userId)
       .eq('status', 'pending')
       .gt('expires_at', new Date().toISOString())
