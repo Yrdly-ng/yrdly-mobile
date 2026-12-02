@@ -631,12 +631,18 @@ export default function CommunityFeedScreen() {
               <View style={s.empty}>
                 <ChatCircle size={32} color={theme.colors.G} weight="duotone" />
                 <Text style={s.emptyTitle}>
-                  {error ? 'Posts couldn’t refresh' : 'Start the conversation'}
+                  {error
+                    ? 'Posts couldn’t refresh'
+                    : community?.type === 'interest'
+                      ? 'Kick off your group'
+                      : 'Start the conversation'}
                 </Text>
                 <Text style={s.emptyBody}>
                   {error
                     ? 'Pull down to try again.'
-                    : 'Ask a question or share something your community would love to know.'}
+                    : community?.type === 'interest'
+                      ? 'Introduce yourself, share an idea or ask a question to get your group talking.'
+                      : 'Share a useful local update, ask a question or recommend something nearby.'}
                 </Text>
               </View>
             ) : null

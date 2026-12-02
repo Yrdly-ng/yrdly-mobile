@@ -89,11 +89,18 @@ test('the bottom navigation exposes five destinations and keeps Community as a h
   assert.match(layout, /name="community" options=\{\{ href: null \}\}/);
 });
 
-test('Explore Discover provides a route into the full Community directory', () => {
+test('Explore Discover has one Communities destination and no duplicate directory banner', () => {
   const catalog = fs.readFileSync('src/app/(tabs)/catalog.tsx', 'utf8');
-  assert.match(catalog, /Open Community directory/);
-  assert.match(catalog, /router\.push\('\/community'/);
-  assert.match(catalog, /People, businesses & groups/);
+  const discover = fs.readFileSync('src/components/people/DiscoverPeopleSection.tsx', 'utf8');
+  assert.match(catalog, /return <DiscoverPeopleSection search=\{search\} initialMode=\{initialMode\} \/>/);
+  assert.doesNotMatch(catalog, /YRDLY COMMUNITY|People, businesses & groups/);
+  assert.match(discover, /<CommunityHub searchQuery=\{search\} visible=\{mode === 'communities'\} \/>/);
+  assert.doesNotMatch(discover, /CommunitiesContent/);
+  assert.match(discover, /mode === 'communities'/);
+  assert.match(discover, /Nearby/);
+  assert.match(discover, /My circle/);
+  const hub = fs.readFileSync('src/components/communities/CommunityHub.tsx', 'utf8');
+  for (const label of ['People', 'Businesses', 'Groups']) assert.ok(hub.includes(label));
 });
 
 
