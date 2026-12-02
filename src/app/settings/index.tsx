@@ -283,6 +283,13 @@ export default function SettingsScreen() {
             </View>
             <SettingSection title="Admin Tools">
               <SettingRow
+                icon={<Feather name="grid" size={16} color={theme.colors.TEXT_PRIMARY} />}
+                label="Admin Centre"
+                sub="Daily questions, challenges, giveaways and prizes"
+                onPress={() => router.push('/(admin)' as any)}
+              />
+              <SettingDivider />
+              <SettingRow
                 icon={<Feather name="inbox" size={16} color={theme.colors.TEXT_PRIMARY} />}
                 label="Dispute Resolution"
                 sub="Review and resolve marketplace disputes"
