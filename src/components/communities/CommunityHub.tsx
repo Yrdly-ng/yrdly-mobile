@@ -25,7 +25,7 @@ export function CommunityHub({
   return (
     <View style={{ flex: 1 }}>
       <View
-        accessibilityRole="tablist"
+        accessibilityLabel="Community sections"
         style={{
           flexDirection: 'row',
           gap: 8,
