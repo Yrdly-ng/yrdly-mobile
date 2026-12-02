@@ -331,14 +331,25 @@ test('the last available active admin cannot be banned until a successor is appo
     "UPDATE community_memberships SET status='banned',role='member' WHERE community_id=$1 AND user_id=$2",
     [id(103), id(2)]
   );
-  await assert.rejects(banLastAdmin(), /Assign another active admin/);
+  const assertBlockedByLastAdminGuard = async () => {
+    await db.exec('BEGIN');
+    let error;
+    try {
+      await banLastAdmin();
+    } catch (caught) {
+      error = caught;
+    }
+    await db.exec('ROLLBACK');
+    assert.match(error?.message ?? '', /Assign another active admin/);
+  };
+  await assertBlockedByLastAdminGuard();
 
   await db.query(
     "UPDATE community_memberships SET role='admin' WHERE community_id=$1 AND user_id=$2",
     [id(103), id(3)]
   );
   await db.query("UPDATE users SET is_suspended=true WHERE id=$1", [id(3)]);
-  await assert.rejects(banLastAdmin(), /Assign another active admin/);
+  await assertBlockedByLastAdminGuard();
 
   await db.query("UPDATE users SET is_suspended=false WHERE id=$1", [id(3)]);
   await banLastAdmin();
