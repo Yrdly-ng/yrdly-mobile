@@ -136,7 +136,7 @@ export function CommunitiesContent({
   const { user, profile } = useAuth();
 
   const [tab, setTab] = useState<'mine' | 'discover'>('mine');
-  const [discoverSort, setDiscoverSort] = useState<'popular' | 'newest'>('popular');
+  const [discoverSort, setDiscoverSort] = useState<'popular' | 'active' | 'newest'>('popular');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [invitations, setInvitations] = useState<any[]>([]);
@@ -652,7 +652,7 @@ export function CommunitiesContent({
       {tab === 'discover' && !query.trim() && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingTop: 8 }}>
           <Text style={{ color: theme.colors.LABEL, fontSize: 12 }}>Sort by</Text>
-          {(['popular', 'newest'] as const).map((value) => (
+          {(['popular', 'active', 'newest'] as const).map((value) => (
             <TouchableOpacity
               key={value}
               accessibilityRole="button"
@@ -661,7 +661,7 @@ export function CommunitiesContent({
               style={{ minHeight: 38, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 12, backgroundColor: discoverSort === value ? theme.colors.G + '20' : theme.colors.SURFACE, borderWidth: 1, borderColor: discoverSort === value ? theme.colors.G : theme.colors.GLASS_BORDER }}
             >
               <Text style={{ color: discoverSort === value ? theme.colors.G : theme.colors.TEXT_SECONDARY, fontSize: 12, fontFamily: 'Inter-SemiBold' }}>
-                {value === 'popular' ? 'Popular' : 'Newest'}
+                {value === 'popular' ? 'Popular' : value === 'active' ? 'Active' : 'Newest'}
               </Text>
             </TouchableOpacity>
           ))}
