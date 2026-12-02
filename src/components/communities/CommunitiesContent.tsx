@@ -615,7 +615,6 @@ export function CommunitiesContent({
         </Text>
       )}
       {!hideSearch && (
-        {/* Search */}
         <View
           style={[
             s.searchRow,
