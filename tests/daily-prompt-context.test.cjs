@@ -121,3 +121,49 @@ test('native keeps the past question readable when no new question has been publ
   assert.doesNotMatch(text(screen.root), /View today|Be the first/);
   await act(async () => screen.unmount());
 });
+
+test('home prompt becomes a compact community-responses entry after answering', async () => {
+  const f = fixture('src/components/daily-prompts/DailyPromptCard.tsx', () => ({ prompt: question, hasAnswered: true }));
+  let screen;
+  await act(async () => { screen = create(React.createElement(f.component)); });
+  assert.match(text(screen.root), /You’ve answered today’s question/);
+  assert.match(text(screen.root), /See what your neighbours think/);
+  assert.doesNotMatch(text(screen.root), /TODAY'S NEIGHBOURHOOD QUESTION|Answer prompt/);
+  const entry = screen.root.findByProps({ accessibilityLabel: "You have answered today's question. View community responses" });
+  act(() => entry.props.onPress());
+  assert.deepEqual(f.routes, ['/daily-prompts']);
+  await act(async () => screen.unmount());
+});
+
+test('home prompt keeps the full answer invitation for viewers who have not answered', async () => {
+  const f = fixture('src/components/daily-prompts/DailyPromptCard.tsx', () => ({ prompt: question, hasAnswered: false }));
+  let screen;
+  await act(async () => { screen = create(React.createElement(f.component)); });
+  assert.match(text(screen.root), /TODAY'S NEIGHBOURHOOD QUESTION/);
+  assert.match(text(screen.root), /Answer prompt/);
+  assert.match(text(screen.root), /View responses/);
+  await act(async () => screen.unmount());
+});
+
+test('daily prompt response screen explains when home location is required', async () => {
+  const f = fixture('src/app/daily-prompts.tsx', url => url.includes('/responses?')
+    ? { responses: [], nextPage: null, locationRequired: true }
+    : { prompt: question, date: question.prompt_date });
+  let screen;
+  await act(async () => { screen = create(React.createElement(f.component)); });
+  assert.match(text(screen.root), /Add your neighbourhood to see responses/);
+  assert.match(text(screen.root), /home state and LGA in your profile/);
+  assert.doesNotMatch(text(screen.root), /No answers nearby yet/);
+  await act(async () => screen.unmount());
+});
+
+test('response screen does not invite a second answer for an already answered prompt', async () => {
+  const f = fixture('src/app/daily-prompts.tsx', url => url.includes('/responses?')
+    ? { responses: [], nextPage: null }
+    : { prompt: { ...question, prompt_date: '2026-11-17' }, date: '2026-11-17', hasAnswered: true });
+  let screen;
+  await act(async () => { screen = create(React.createElement(f.component)); });
+  assert.match(text(screen.root), /You’ve already shared your answer/);
+  assert.doesNotMatch(text(screen.root), /Share your answer/);
+  await act(async () => screen.unmount());
+});
