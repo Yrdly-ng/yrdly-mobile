@@ -252,7 +252,7 @@ export function BusinessHub({ searchQuery }: BusinessHubProps) {
   };
 
   const directoryHeader = (
-    <View style={{ paddingHorizontal: 20, paddingBottom: 16 }}>
+    <View style={{ paddingBottom: 16 }}>
       <Text style={businessUI.eyebrow}>THE LOCAL DIRECTORY</Text>
       <Text style={businessUI.title}>{activeCategory || 'Find your next favourite.'}</Text>
       <Text style={businessUI.subtitle}>
@@ -269,7 +269,7 @@ export function BusinessHub({ searchQuery }: BusinessHubProps) {
         </View>
       )}
       {activeCategory && !searchQuery.trim() && (
-        <TouchableOpacity style={s.backBtn} onPress={() => setActiveCategory(null)}>
+        <TouchableOpacity style={[s.backBtn, { paddingHorizontal: 0 }]} onPress={() => setActiveCategory(null)}>
           <Ionicons name="chevron-back" size={18} color={theme.colors.MUTED} />
           <Text style={[s.backTxt, { color: theme.colors.MUTED }]}>Back to categories</Text>
         </TouchableOpacity>
