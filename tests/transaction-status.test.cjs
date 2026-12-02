@@ -20,7 +20,7 @@ function evaluate(source, globals = {}) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
     fileName: 'fixture.tsx',
   }).outputText;
-  return new Function(...Object.keys(globals), `${js}\\nreturn result;`)(...Object.values(globals));
+  return new Function(...Object.keys(globals), `${js}\nreturn result;`)(...Object.values(globals));
 }
 
 const listFile = 'src/app/transactions/index.tsx';
@@ -53,7 +53,7 @@ const statuses = {
 for (const [status, label] of Object.entries(statuses)) {
   test(`transaction list and detail support backend status ${status}`, () => {
     assert.equal(STATUS_META[status].label, label);
-    assert.match(listSource, /STATUS_META\\[tx\\.status\\]\\s*\\|\\|\\s*\\{\\s*label:\\s*'Status Unavailable'/);
+    assert.match(listSource, /Object\.prototype\.hasOwnProperty\.call\(STATUS_META, status\)/);
     const meta = getStatusMeta(status, false, theme.colors);
     assert.equal(typeof meta.label, 'string');
     assert.equal(typeof meta.color, 'string');
@@ -64,19 +64,28 @@ for (const [status, label] of Object.entries(statuses)) {
 test('unknown, absent and prototype-named statuses render a neutral fallback', () => {
   const fallback = { label: 'Status Unavailable', color: '#757575', icon: '❔' };
   for (const status of ['future_status', null, undefined, '', 'toString', '__proto__', 'constructor']) {
-    const meta = STATUS_META[status] || fallback;
+    const getListStatusMeta = evaluate(expression(listFile, 'getStatusMeta'), {
+      STATUS_META,
+      FALLBACK_STATUS_META: fallback,
+    });
+    const meta = getListStatusMeta(status);
     assert.deepEqual(meta, fallback);
     const detailMeta = getStatusMeta(status, false, theme.colors);
     assert.equal(detailMeta.label, 'Status Unavailable');
   }
-  assert.match(detailSource, /Object\\.prototype\\.hasOwnProperty\\.call\\(meta, status\\)/);
+  assert.match(detailSource, /Object\.prototype\.hasOwnProperty\.call\(meta, status\)/);
 });
 
 test('list filters retain in-flight payments and refunded transactions', () => {
   const source = expression(listFile, 'filteredData');
   const transactions = Object.keys(statuses).map(status => ({ status }));
   const ACTIVE_STATUSES = evaluate(expression(listFile, 'ACTIVE_STATUSES'));
-  const filtered = (filter) => evaluate(source, { roleTransactions: transactions, filter, ACTIVE_STATUSES });
+  const filtered = (filter) => evaluate(source, {
+    roleTransactions: transactions,
+    filter,
+    ACTIVE_STATUSES,
+    useMemo: (factory) => factory(),
+  });
   assert.deepEqual(filtered('active').map(tx => tx.status), [
     'pending', 'creating_escrow', 'processing', 'reconciling',
     'reconciliation_required', 'paid', 'funds_held', 'shipped',

@@ -39,14 +39,16 @@ const isQaAndroidBuild = process.env.EAS_BUILD_PROFILE === "qa-android";
 if (isQaAndroidBuild) {
   let qaSupabaseHost = "";
   let qaWebHost = "";
+  let qaApiHost = "";
   try {
     qaSupabaseHost = new URL(process.env.EXPO_PUBLIC_SUPABASE_URL || "").hostname;
     qaWebHost = new URL(process.env.EXPO_PUBLIC_WEB_APP_URL || "").hostname;
+    qaApiHost = new URL(process.env.EXPO_PUBLIC_API_BASE_URL || "").hostname;
   } catch {
-    throw new Error("QA Android builds require explicit QA Supabase and Vercel preview URLs.");
+    throw new Error("QA Android builds require explicit QA Supabase, web and API URLs.");
   }
-  if (qaSupabaseHost !== "dcqsgtxmfuojnasytlcq.supabase.co" || qaWebHost !== "qa-app.yrdly.ng") {
-    throw new Error("QA Android builds must use the isolated QA Supabase branch and https://qa-app.yrdly.ng, never production.");
+  if (qaSupabaseHost !== "dcqsgtxmfuojnasytlcq.supabase.co" || qaWebHost !== "qa-app.yrdly.ng" || qaApiHost !== "qa-app.yrdly.ng") {
+    throw new Error("QA Android builds must use the isolated QA Supabase project and https://qa-app.yrdly.ng for web and API traffic, never production.");
   }
 }
 const androidMapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim() || process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();

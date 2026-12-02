@@ -91,10 +91,12 @@ test('QA APK profile is isolated from production backend and telemetry',()=>{
  assert.equal(profile.env.EXPO_PUBLIC_SUPABASE_URL,'https://dcqsgtxmfuojnasytlcq.supabase.co');
  assert.match(profile.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,/^sb_publishable_/);
  assert.equal(profile.env.EXPO_PUBLIC_WEB_APP_URL,'https://qa-app.yrdly.ng');
+ assert.equal(profile.env.EXPO_PUBLIC_API_BASE_URL,'https://qa-app.yrdly.ng');
  assert.equal(profile.env.EXPO_PUBLIC_TELEMETRY_DISABLED,'true');
  const qaWorkflow=fs.readFileSync('.eas/workflows/create-qa-android-apk.yml','utf8');
  assert.match(qaWorkflow,/profile: qa-android/);
  assert.match(config,/EAS_BUILD_PROFILE === "qa-android"/);
  assert.match(config,/qaWebHost !== "qa-app.yrdly.ng"/);
+ assert.match(config,/qaApiHost !== "qa-app.yrdly.ng"/);
  assert.match(config,/never production/);
 });

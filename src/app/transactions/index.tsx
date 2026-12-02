@@ -52,6 +52,11 @@ const STATUS_META: Record<string, { label: string; color: string; icon: string }
   refunded: { label: 'Refunded', color: '#64B5F6', icon: '↩️' },
 };
 
+const FALLBACK_STATUS_META = { label: 'Status Unavailable', color: '#757575', icon: '❔' };
+
+const getStatusMeta = (status: string) =>
+  Object.prototype.hasOwnProperty.call(STATUS_META, status) ? STATUS_META[status] : FALLBACK_STATUS_META;
+
 const ACTIVE_STATUSES = [
   'pending', 'creating_escrow', 'processing', 'reconciling',
   'reconciliation_required', 'paid', 'funds_held', 'shipped',
@@ -126,7 +131,7 @@ export default function TransactionsScreen() {
   }), [roleTransactions, filter]);
 
   const renderItem = ({ item: tx }: { item: Transaction }) => {
-    const meta = STATUS_META[tx.status] || { label: 'Status Unavailable', color: '#757575', icon: '❔' };
+    const meta = getStatusMeta(tx.status);
     const counterparty = tab === 'purchases' ? tx.seller : tx.buyer;
     const images = tx.item?.images ?? tx.item?.image_urls ?? [];
     const thumb = Array.isArray(images) ? images[0] : undefined;
