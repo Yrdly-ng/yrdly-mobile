@@ -27,7 +27,7 @@ import {
   X,
   Compass,
 } from 'phosphor-react-native';
-import { CommunityService, Community, CommunityPrivacy } from '@/lib/communities/community-service';
+import { CommunityService, Community, CommunityPrivacy, CommunityType } from '@/lib/communities/community-service';
 import type { MobileFile } from '@/lib/media/storage-service';
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { supabase } from '@/lib/supabase/supabase';
@@ -133,9 +133,11 @@ function CommunityDirectoryCard({
 export function CommunitiesContent({
   embedded = false,
   visible = true,
+  communityType,
 }: {
   embedded?: boolean;
   visible?: boolean;
+  communityType?: CommunityType;
 }) {
   const { theme } = useUnistyles();
   const s = stylesheet;
@@ -166,7 +168,7 @@ export function CommunitiesContent({
   }, [user?.id]);
   const [discovered, setDiscovered, communitiesCached] = useCachedRecords<Community>(
     'communities',
-    JSON.stringify([profile?.home_state, debouncedQuery, discoverSort])
+    JSON.stringify([profile?.home_state, debouncedQuery, discoverSort, communityType])
   );
   const [submissions, setSubmissions] = useState<Community[]>([]);
   const discoveredRef = useRef(discovered);
