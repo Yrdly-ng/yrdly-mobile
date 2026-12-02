@@ -339,7 +339,7 @@ test('legacy request approval remains atomic and banned users cannot leave or re
  await db.query("UPDATE community_join_requests SET status='approved' WHERE community_id=$1 AND user_id=$2",[id(100),id(4)]);
  await action('ban',{userId:id(4)});
  await actor(4);
- await assertDenied('DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2',[id(100),id(4)]);
+ await assertDenied('DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2',[id(100),id(4)],/banned/);
  await assert.rejects(action('leave'),/banned/);
  await assert.rejects(action('join'),/banned/);
 });
