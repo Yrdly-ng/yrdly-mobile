@@ -1,8 +1,8 @@
 name: Build Android APK
-run-name: Community QA APK • ${{ github.ref_name }} • run ${{ github.run_number }}
+run-name: YRDLY Android Production APK • ${{ github.ref_name }} • run ${{ github.run_number }}
 
 on:
-  # QA APK build trigger for the December participant-showcase rollout.
+  # Production Android APK build trigger for approved tester releases.
   # Ordinary application commits will NOT trigger this potentially expensive APK job.
   push:
     branches: [main]
