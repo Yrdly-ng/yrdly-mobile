@@ -38,3 +38,9 @@ test('an invitation opens the community and legacy community activity opens the 
     '/communities'
   );
 });
+
+
+test('legacy /communities notification links redirect into the unified Community hub', () => {
+  const legacyIndex = fs.readFileSync('src/app/communities/index.tsx', 'utf8');
+  assert.match(legacyIndex, /<Redirect href="\\/\\(tabs\\)\\/community" \/>/);
+});
