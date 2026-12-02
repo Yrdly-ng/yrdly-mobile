@@ -238,6 +238,7 @@ export function CommunitiesContent({
       try {
         const nextPage = append ? discoverPage.current + 1 : 0;
         const data = await CommunityService.discoverCommunities({
+          type: communityType,
           state: profile?.home_state ?? undefined,
           query: q ?? debouncedQuery,
           page: nextPage,
@@ -258,7 +259,7 @@ export function CommunitiesContent({
         /* Keep public cached metadata visible offline. */
       }
     },
-    [profile?.home_state, debouncedQuery, setDiscovered, discoverSort]
+    [profile?.home_state, debouncedQuery, setDiscovered, discoverSort, communityType]
   );
 
   useEffect(() => {
@@ -395,22 +396,23 @@ export function CommunitiesContent({
   const sections = useMemo(() => {
     if (tab === 'mine') {
       const matching = myComms.filter((community) =>
+        (!communityType || community.type === communityType) &&
         community.name.toLowerCase().includes(query.trim().toLowerCase())
       );
       return privateOwner === user?.id && matching.length > 0
-        ? [{ title: 'Your communities', data: matching }]
+        ? [{ title: communityType === 'interest' ? 'Your groups' : 'Your communities', data: matching }]
         : [];
     }
     if (query.trim()) {
       return discovered.length > 0 ? [{ title: 'Search Results', data: discovered }] : [];
     }
 
-    const local = discovered.filter((c) => c.type === 'lga' || c.type === 'ward');
-    const interests = discovered.filter((c) => c.type === 'interest');
+    const local = communityType === 'interest' ? [] : discovered.filter((c) => c.type === 'lga' || c.type === 'ward');
+    const interests = communityType === 'interest' ? discovered : discovered.filter((c) => c.type === 'interest');
 
     const res = [];
     if (interests.length > 0) {
-      res.push({ title: 'Shared interests', data: interests });
+      res.push({ title: communityType === 'interest' ? 'Groups' : 'Shared interests', data: interests });
     }
     if (local.length > 0) {
       res.push({
@@ -419,7 +421,7 @@ export function CommunitiesContent({
       });
     }
     return res;
-  }, [tab, query, myComms, discovered, profile, privateOwner, user?.id]);
+  }, [tab, query, myComms, discovered, profile, privateOwner, user?.id, communityType]);
 
   const visibleSubmissions = privateOwner === user?.id ? submissions : [];
   const directoryHeader = (
