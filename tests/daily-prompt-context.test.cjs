@@ -156,3 +156,14 @@ test('daily prompt response screen explains when home location is required', asy
   assert.doesNotMatch(text(screen.root), /No answers nearby yet/);
   await act(async () => screen.unmount());
 });
+
+test('response screen does not invite a second answer for an already answered prompt', async () => {
+  const f = fixture('src/app/daily-prompts.tsx', url => url.includes('/responses?')
+    ? { responses: [], nextPage: null }
+    : { prompt: { ...question, prompt_date: '2026-11-17' }, date: '2026-11-17', hasAnswered: true });
+  let screen;
+  await act(async () => { screen = create(React.createElement(f.component)); });
+  assert.match(text(screen.root), /You’ve already shared your answer/);
+  assert.doesNotMatch(text(screen.root), /Share your answer/);
+  await act(async () => screen.unmount());
+});
