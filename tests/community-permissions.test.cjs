@@ -103,7 +103,7 @@ async function action(name, data = {}) {
   }
 }
 
-async function assertDenied(query, params) {
+async function assertDenied(query, params, expected = /permission/i) {
   await db.exec('SAVEPOINT denied_write');
   let error;
   try {
@@ -112,7 +112,7 @@ async function assertDenied(query, params) {
     error = caught;
   }
   await db.exec('ROLLBACK TO SAVEPOINT denied_write; RELEASE SAVEPOINT denied_write');
-  assert.match(error?.message || '', /permission/i);
+  assert.match(error?.message || '', expected);
 }
 test('a moderator cannot create an admin membership through direct API writes', async () => {
   await actor(2);
@@ -124,10 +124,22 @@ test('a moderator cannot create an admin membership through direct API writes', 
     /permission|authorized|role/i
   );
 });
-test('members cannot bypass guarded membership lifecycle with direct table writes', async () => {
+test('legacy membership writes cannot escalate roles and DELETE safely maps to leave', async () => {
   await actor(3);
-  await assertDenied("UPDATE community_memberships SET role='admin', status='active' WHERE community_id=$1 AND user_id=$2", [id(100), id(3)]);
-  await assertDenied("DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2", [id(100), id(3)]);
+  await assertDenied(
+    "UPDATE community_memberships SET role='admin', status='active' WHERE community_id=$1 AND user_id=$2",
+    [id(100), id(3)],
+    /Cannot change your own or the owner membership/
+  );
+  await db.query(
+    'DELETE FROM community_memberships WHERE community_id=$1 AND user_id=$2',
+    [id(100), id(3)]
+  );
+  const membership = await db.query(
+    'SELECT status FROM community_memberships WHERE community_id=$1 AND user_id=$2',
+    [id(100), id(3)]
+  );
+  assert.equal(membership.rows[0].status, 'left');
 });
 
 test('joining, leaving and rejoining preserve contributions and never clear a ban', async () => {
