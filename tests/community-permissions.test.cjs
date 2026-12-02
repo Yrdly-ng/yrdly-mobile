@@ -16,7 +16,7 @@ before(async () => {
     CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.role',true),'') $$;
     CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT jsonb_build_object('sub',auth.uid(),'role',auth.role()) $$;
     CREATE FUNCTION public.is_current_session_active() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT auth.uid() IS NOT NULL $$;
-    CREATE TABLE public.users(id uuid PRIMARY KEY, name text, avatar_url text, role text DEFAULT 'user', is_admin boolean DEFAULT false, phone_verified boolean DEFAULT true, blocked_users uuid[] DEFAULT '{}',home_state text,home_lga text,home_ward text);
+    CREATE TABLE public.users(id uuid PRIMARY KEY, name text, avatar_url text, role text DEFAULT 'user', is_admin boolean DEFAULT false, phone_verified boolean DEFAULT true, status text DEFAULT 'active', is_suspended boolean DEFAULT false, is_banned boolean DEFAULT false, delete_requested boolean DEFAULT false, blocked_users uuid[] DEFAULT '{}',home_state text,home_lga text,home_ward text);
     CREATE TABLE public.lga_wards(id uuid PRIMARY KEY, state text,lga text,ward text);
     CREATE TABLE public.moderation_queue(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), content_id uuid,table_name text,user_id uuid,status text,reason text,text_content text);
     CREATE TABLE public.followers(follower_id uuid,following_id uuid,PRIMARY KEY(follower_id,following_id));
@@ -60,6 +60,7 @@ before(async () => {
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', migration), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261018172756_fix_community_legacy_insert_policy_recursion.sql'), 'utf8'));
       await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', safetyMigration), 'utf8'));
+      await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations', '20261202002840_community_inactive_owner_recovery.sql'), 'utf8'));
     } catch (error) {
       throw new Error(`${error.message} (position ${error.position}; ${error.where || ''})`);
     }
@@ -335,4 +336,30 @@ test('community moderator helper is invoker-secured and not executable by anon',
   assert.equal(result.rows[0].security_definer, false);
   assert.equal(result.rows[0].anon_can_execute, false);
   assert.equal(result.rows[0].authenticated_can_execute, true);
+});
+
+
+test('staff can recover an interest community when its owner account is suspended', async () => {
+  await db.exec(`
+    INSERT INTO communities(id,name,slug,type,privacy,created_by,approval_status,owner_id)
+    VALUES ('${id(101)}','Suspended owner group','suspended-owner','interest','open','${id(1)}','approved','${id(1)}');
+    INSERT INTO community_memberships(community_id,user_id,role,status)
+    VALUES ('${id(101)}','${id(1)}','admin','active'),('${id(101)}','${id(3)}','member','active');
+    UPDATE users SET is_suspended=true WHERE id='${id(1)}';
+    UPDATE users SET role='admin' WHERE id='${id(5)}';
+  `);
+  await actor(5);
+  await db.query('SELECT public.community_action($1,$2,$3::jsonb)', [
+    id(101),
+    'staff_recover',
+    JSON.stringify({ userId: id(3) }),
+  ]);
+  const recovered = await db.query('SELECT owner_id FROM communities WHERE id=$1', [id(101)]);
+  assert.equal(recovered.rows[0].owner_id, id(3));
+  const membership = await db.query(
+    "SELECT role,status FROM community_memberships WHERE community_id=$1 AND user_id=$2",
+    [id(101), id(3)]
+  );
+  assert.equal(membership.rows[0].role, 'admin');
+  assert.equal(membership.rows[0].status, 'active');
 });
