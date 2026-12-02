@@ -615,12 +615,12 @@ export function CommunitiesContent({
       >
         <MagnifyingGlass size={18} color={theme.colors.LABEL} />
         <TextInput
-          accessibilityLabel="Search communities"
+          accessibilityLabel={communityType === 'interest' ? 'Search groups' : 'Search communities'}
           style={[s.searchInput, { color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-Regular' }]}
           value={query}
           onChangeText={onSearch}
           returnKeyType="search"
-          placeholder={tab === 'mine' ? 'Search your communities' : 'Search communities nationwide'}
+          placeholder={tab === 'mine' ? (communityType === 'interest' ? 'Search your groups' : 'Search your communities') : (communityType === 'interest' ? 'Search groups' : 'Search communities nationwide')}
           placeholderTextColor={theme.colors.LABEL}
           autoCorrect={false}
           autoCapitalize="none"
