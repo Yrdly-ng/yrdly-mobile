@@ -28,3 +28,10 @@ test('native challenge winner records never expose recipient phone fields',()=>{
  assert.match(winnerType,/name:string/);
  assert.doesNotMatch(winnerType,/phone|msisdn/i);
 });
+
+test('native challenge entries request and append server-paginated submissions',()=>{
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ assert.match(detail,/submissionsPage=1/);
+ assert.match(detail,/submissionsPage=/);
+ assert.match(detail,/setEntries\(prev=>\[\.\.\.prev/);
+});
