@@ -767,6 +767,7 @@ export default function CommunityFeedScreen() {
       {composing && (
         <CommunityComposer
           communityId={id}
+          communityType={community?.type}
           post={editing}
           canAnnounce={['staff', 'owner', 'admin'].includes(role)}
           onClose={() => setComposing(false)}
