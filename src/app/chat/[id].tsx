@@ -922,10 +922,10 @@ function ChatContent() {
           if (!newText.endsWith('(Edited)')) {
             newText = newText + ' (Edited)';
           }
-          const { error: editErr } = await supabase
-            .from('messages')
-            .update({ text: newText })
-            .eq('id', editingMessage.id);
+          const { error: editErr } = await supabase.rpc('edit_message', {
+            p_message_id: editingMessage.id,
+            p_text: newText,
+          });
 
           if (editErr) {
             const msg = editErr.message?.includes('15 minutes')
