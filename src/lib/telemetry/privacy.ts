@@ -322,8 +322,20 @@ export const sanitizePostHogEvent: BeforeSend = (event) => {
     if (operation) properties.operation = operation;
     if (isErrorCode(source.error_code)) properties.error_code = source.error_code;
   }
-  if (event.event === 'account_created' && ['email', 'google', 'apple'].includes(source.signup_method as string)) {
-    properties.signup_method = source.signup_method as string;
+  if (event.event === 'account_created') {
+    if (['email', 'google', 'apple'].includes(source.signup_method as string)) {
+      properties.signup_method = source.signup_method as string;
+    }
+    // Keep only bounded campaign dimensions. Never forward install referrer URLs,
+    // click IDs, arbitrary query parameters, or free-form values.
+    const safeDimension = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+    for (const key of [
+      'acquisition_first_source', 'acquisition_first_medium', 'acquisition_first_campaign',
+      'acquisition_last_source', 'acquisition_last_medium', 'acquisition_last_campaign',
+    ]) {
+      const value = source[key];
+      if (typeof value === 'string' && safeDimension.test(value)) properties[key] = value;
+    }
   }
   properties.$geoip_disable = true;
   if (event.event === 'onboarding_meaningful_action' && typeof source.action_type === 'string' && ['community_post', 'business_message'].includes(source.action_type))
