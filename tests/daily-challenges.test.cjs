@@ -106,7 +106,7 @@ test('mobile admin tools expose the Admin Centre and its existing web workflows'
  const centre=fs.readFileSync('src/app/(admin)/index.tsx','utf8');
  assert.match(settings,/label="Admin Centre"/);
  assert.ok(settings.includes("router.push('/(admin)' as any)"));
- assert.match(centre,/\/admin\/daily-prompts/);
+ assert.match(centre,/\/admin\/daily-prompts/);assert.match(centre,/\/admin\/daily-engagement/);
  assert.match(centre,/\/admin\/daily-challenges/);
  assert.match(centre,/\/admin\/daily-challenges\/analytics/);
  assert.match(centre,/openBrowserAsync/);
