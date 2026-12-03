@@ -38,7 +38,7 @@ export default function CommunityTab() {
         <TextInput
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder="Search people, businesses or groups"
+          placeholder="Search people, businesses or clubs"
           placeholderTextColor={theme.colors.LABEL}
           style={[styles.searchInput, { color: theme.colors.TEXT_PRIMARY }]}
           accessibilityLabel="Search community"
