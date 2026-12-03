@@ -199,6 +199,8 @@ export function DiscoverPeopleSection({
                       ? locationError
                       : !hasNearbyLocation
                         ? 'Share your current location while using Nearby to find opted-in people around you.'
+                        : activeFilterTab === 'neighbors'
+                        ? 'Set your home area in your profile to find opted-in people from your neighbourhood within this radius.'
                         : 'No opted-in people within this radius yet.'}
               </Text>
               {discoverError ? (
