@@ -319,7 +319,7 @@ export default function MessagesTab() {
   }, []);
 
   useEffect(() => {
-    if (!showNewMessage || !user) return;
+    if ((!showNewMessage && !showCreateGroup) || !user) return;
     let active = true;
     const loadMessageableUsers = async () => {
       setLoadingMessageableUsers(true);
@@ -346,7 +346,7 @@ export default function MessagesTab() {
 
         const { data: people, error: peopleError } = await supabase
           .from('public_profiles')
-          .select('id, name, avatar_url, phone_verified')
+          .select('id, name, username, avatar_url, phone_verified')
           .in('id', userIds)
           .order('name');
         if (peopleError) throw peopleError;
@@ -365,7 +365,7 @@ export default function MessagesTab() {
     return () => {
       active = false;
     };
-  }, [showNewMessage, user]);
+  }, [showNewMessage, showCreateGroup, user]);
 
   const startDirectMessage = (participantId: string) => {
     setShowNewMessage(false);
@@ -375,6 +375,7 @@ export default function MessagesTab() {
   const filteredConversations = useMemo(() => {
     return conversations.filter((c) => {
       if (activeFilter === 'friends' && c.type !== 'friend') return false;
+      if (activeFilter === 'groups' && c.type !== 'group') return false;
       if (activeFilter === 'marketplace' && c.type !== 'marketplace') return false;
       if (activeFilter === 'business' && c.type !== 'briefcase') return false;
 
