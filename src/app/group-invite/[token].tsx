@@ -2,17 +2,23 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, SafeAreaView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase/supabase';
+import { useAuth } from '@/hooks/use-supabase-auth';
 import { useUnistyles } from 'react-native-unistyles';
 
 export default function GroupInviteRoute() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const router = useRouter();
   const { theme } = useUnistyles();
+  const { user, loading: authLoading } = useAuth();
   const started = useRef(false);
   const [message, setMessage] = useState('Joining the group…');
 
   useEffect(() => {
-    if (!token || started.current) return;
+    if (authLoading || !token || started.current) return;
+    if (!user) {
+      setMessage('Sign in to YRDLY, then open this invite link again.');
+      return;
+    }
     started.current = true;
     void (async () => {
       const { data, error } = await supabase.rpc('join_group_chat_invite', { p_token: token });
@@ -26,7 +32,7 @@ export default function GroupInviteRoute() {
       }
       router.replace(`/chat/${data}` as any);
     })();
-  }, [token, router]);
+  }, [token, router, user, authLoading]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.DARK, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
