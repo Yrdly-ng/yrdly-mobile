@@ -465,7 +465,7 @@ for (const role of ['member', 'moderator', 'admin', 'owner']) {
       .map(content);
     assert.ok(tabs.includes('Members'));
     assert.equal(tabs.includes('Reports'), role !== 'member');
-    assert.equal(tabs.includes('Settings'), ['owner', 'admin'].includes(role));
+    assert.equal(tabs.includes('Community settings'), ['owner', 'admin'].includes(role));
   });
 }
 test('a revoked admin cannot retain the settings form or private requests by keeping a selected tab', async () => {
