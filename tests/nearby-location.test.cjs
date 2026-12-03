@@ -51,3 +51,11 @@ test('discovery errors are visible and provide a retry path', () => {
   assert.match(directory, /Try again/);
   assert.match(directory, /fetchDiscover\(0, true\)/);
 });
+
+
+test('Nearby asks for explicit opt-in when discovery opens without location sharing enabled', () => {
+  assert.match(hook, /Discover people near you/);
+  assert.match(hook, /Allow YRDLY to use your location while Nearby is open/);
+  assert.match(hook, /Enable Nearby/);
+  assert.match(hook, /nearbyPromptShown\.current/);
+});
