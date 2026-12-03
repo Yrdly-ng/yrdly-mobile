@@ -404,7 +404,7 @@ export default function CommunityFeedScreen() {
         )}
         <View style={s.headerCopy}>
           <Text numberOfLines={1} style={s.headerTitle}>
-            {community?.name || 'Community'}
+            {community?.name || communityTitle}
           </Text>
           {community && (
             <Text style={s.caption}>{community.member_count.toLocaleString()} members</Text>
@@ -484,7 +484,7 @@ export default function CommunityFeedScreen() {
                       flexWrap: 'wrap',
                     }}
                   >
-                    <Text style={s.eyebrow}>ABOUT THIS COMMUNITY</Text>
+                    <Text style={s.eyebrow}>{community?.type === 'interest' ? 'ABOUT THIS CLUB' : 'ABOUT THIS COMMUNITY'}</Text>
                     <Text style={s.role}>
                       {community.privacy === 'open'
                         ? 'Open membership'
@@ -565,7 +565,7 @@ export default function CommunityFeedScreen() {
                   ) : invite ? (
                     <View>
                       <Text style={{ color: theme.colors.TEXT_PRIMARY }}>
-                        You have been invited. Join to see the community’s posts.
+                        You have been invited. Join to see the {communityLabel}’s posts.
                       </Text>
                       {button('Accept invitation', () => void run('accept_invite'))}
                       {button('Decline invitation', () => void run('decline_invite'))}
