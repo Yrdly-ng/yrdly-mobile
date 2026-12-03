@@ -472,7 +472,7 @@ test('a revoked admin cannot retain the settings form or private requests by kee
   const { screen, props } = managementFixture('admin');
   screen.render();
   await screen.runEffects();
-  clickTab(screen, 'Settings');
+  clickTab(screen, 'Community settings');
   assert.match(content(screen.render()), /Save changes/);
   props.role = 'member';
   assert.doesNotMatch(content(screen.render()), /Save changes|Community details/);
