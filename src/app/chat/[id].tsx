@@ -1935,7 +1935,7 @@ function ChatContent() {
                   maxHeight: 96,
                   padding: 0,
                 }}
-                placeholder={conversation?.type === "group" ? "Message… use @username to mention" : "Message…"}
+                placeholder={meta?.type === "group" ? "Message… use @username to mention" : "Message…"}
                 placeholderTextColor={theme.colors.LABEL}
                 value={inputText}
                 onChangeText={setInputText}
