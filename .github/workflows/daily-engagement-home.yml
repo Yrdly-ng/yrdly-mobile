@@ -5,6 +5,8 @@ on:
     paths:
       - 'src/components/daily-prompts/DailyPromptCard.tsx'
       - 'src/components/daily-challenges/DailyChallengesCard.tsx'
+      - 'src/app/daily-challenge-detail.tsx'
+      - 'src/app/create-post.tsx'
       - 'tests/daily-engagement-home.test.cjs'
       - '.github/workflows/daily-engagement-home.yml'
 permissions:
