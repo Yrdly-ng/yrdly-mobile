@@ -38,6 +38,7 @@ import { useAppTheme } from '../../context/ThemeContext';
 import { formatPrice } from '../../lib/shared/utils';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
+import { GroupChatDetailsSheet } from '../../components/messages/GroupChatDetailsSheet';
 import { setActiveConversationId } from '../../lib/offline/active-chat-tracker';
 import { useVideoEditor, discardEditedVideo } from '@/hooks/media/use-video-editor';
 import { captureAppError, trackEvent, trackOnboardingMeaningfulAction } from '@/lib/telemetry';
@@ -59,11 +60,21 @@ interface Message {
   local_asset?: MobileFile;
   delivered_by?: string[];
   read_by?: string[];
+  message_type?: 'user' | 'system';
+  system_event?: Record<string, unknown> | null;
+  deleted_for_everyone_at?: string | null;
+  deleted_for_everyone_by?: string | null;
 }
 
 interface ConversationMeta {
   id: string;
-  type: 'friend' | 'marketplace' | 'briefcase' | 'event' | 'business';
+  type: 'friend' | 'marketplace' | 'briefcase' | 'event' | 'business' | 'group';
+  title?: string | null;
+  description?: string | null;
+  avatar_url?: string | null;
+  created_by?: string | null;
+  admin_ids?: string[];
+  members_can_invite?: boolean;
   participant_ids: string[];
   item_id?: string;
   context?: { catalog_item_id?: string; catalog_item_business_id?: string; event_id?: string };
@@ -170,6 +181,8 @@ function ChatContent() {
   }, [isFocused, id]);
 
   const [meta, setMeta] = useState<ConversationMeta | null>(null);
+  const [groupRole, setGroupRole] = useState<'owner' | 'admin' | 'member' | null>(null);
+  const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [otherUser, setOtherUser] = useState<{
     name: string;
     avatar_url: string | null;
@@ -395,18 +408,8 @@ function ChatContent() {
     const { data } = await supabase.from('conversations').select('*').eq('id', id).single();
     if (context !== requestContext.current) return;
     if (data) {
-      if (data.type === 'group') {
-        setLoading(false);
-        Alert.alert(
-          'Group chats are unavailable',
-          'Use Communities to talk with people around shared interests.'
-        );
-        router.replace('/(tabs)/messages' as any);
-        return;
-      }
-
       let resolvedMeta: ConversationMeta = { ...data };
-      const otherId = data.participant_ids?.find((pid: string) => pid !== user.id);
+      const otherId = data.type === 'group' ? null : data.participant_ids?.find((pid: string) => pid !== user.id);
 
       // If business chat and missing business name/image, attempt lookup
       if ((data.type === 'business' || data.type === 'briefcase' || data.business_id) && otherId) {
