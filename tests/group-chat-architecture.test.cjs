@@ -130,7 +130,6 @@ test("group replies are swipe-triggered, persisted and quoted in the message bub
 test("group photo changes are restricted to group admins and appear in conversation avatars", () => {
   const details = read("src/components/messages/GroupChatDetailsSheet.tsx");
   const messages = read("src/app/(tabs)/messages.tsx");
-  const migration = fs.readFileSync('../yrdly-app/supabase/migrations/20261203160000_group_avatar_and_notification_type.sql', 'utf8');
   assert.match(details, /StorageService\.uploadFile\('group-avatars'/);
   assert.match(details, /rpc\('set_group_avatar'/);
   assert.match(details, /role !== 'owner' && role !== 'admin'/);
