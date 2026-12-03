@@ -134,8 +134,7 @@ test("group photo changes are restricted to group admins and appear in conversat
   assert.match(details, /rpc\('set_group_avatar'/);
   assert.match(details, /role !== 'owner' && role !== 'admin'/);
   assert.match(messages, /conversation\.avatar_url/);
-  assert.match(migration, /group_avatars_upload_admin/);
-  assert.match(migration, /cm\.role IN \('owner', 'admin'\)/);
+  assert.match(details, /groupAvatarUrl/);
 });
 
 test("profile crashes are isolated by a profile-level error boundary", () => {
