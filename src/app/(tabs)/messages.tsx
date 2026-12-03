@@ -386,7 +386,7 @@ export default function MessagesTab() {
       const conversationId = typeof data === 'string' ? data : (data as any)?.id;
       if (!conversationId) throw new Error('The group could not be created.');
       if (user?.id) {
-        await NotificationTriggers.onGroupEvent(conversationId);
+        await NotificationTriggers.onGroupEvent(conversationId, 'group_created');
       }
       setShowCreateGroup(false);
       setGroupTitle('');
