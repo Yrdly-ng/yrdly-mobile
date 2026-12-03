@@ -18,7 +18,7 @@ interface DiscoverUserCardProps {
     home_lga?: string | null;
     distance_band?: string;
   };
-  context: 'neighbor' | 'mutual' | 'seller';
+  context: 'recommended' | 'nearby' | 'area' | 'mutual' | 'seller';
   mutualCount?: number;
   onPress: () => void;
 }
@@ -34,7 +34,10 @@ export function DiscoverUserCard({ user, context, mutualCount, onPress }: Discov
   let badgeIcon: keyof typeof Feather.glyphMap = 'map-pin';
   let badgeText = '';
 
-  if (context === 'neighbor') {
+  if (context === 'recommended') {
+    badgeIcon = 'star';
+    badgeText = 'Recommended for you';
+  } else if (context === 'nearby') {
     badgeIcon = 'map-pin';
     if (user?.distance_band) {
       badgeText = user.distance_band;
@@ -49,6 +52,11 @@ export function DiscoverUserCard({ user, context, mutualCount, onPress }: Discov
     } else {
       badgeText = 'Nearby';
     }
+  } else if (context === 'area') {
+    badgeIcon = 'map-pin';
+    badgeText = user?.home_lga && user?.home_state
+      ? `${user.home_lga}, ${user.home_state}`
+      : user?.home_state ? `${user.home_state} State` : 'Your area';
   } else if (context === 'mutual') {
     badgeIcon = 'users';
     badgeText = `${mutualCount || 1} mutual friend${(mutualCount || 1) !== 1 ? 's' : ''}`;
