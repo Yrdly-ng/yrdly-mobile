@@ -37,7 +37,7 @@ jobs:
   build-android:
     name: Build Android APK
     timeout-minutes: 110
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     env:
       EXPO_PUBLIC_APP_ENV: production
       YRDLY_BUILD_NUMBER: ${{ github.run_number }}
@@ -53,7 +53,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: useblacksmith/checkout@v1
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
