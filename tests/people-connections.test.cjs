@@ -16,6 +16,9 @@ test("mobile My Connections exposes mutual, incoming and outgoing relationships"
   assert.match(screen, /SENT REQUESTS/);
   assert.match(screen, /handleCancelSentRequest\(request\.id\)/);
   assert.match(screen, /My Connections/);
+  const directory = read('src/components/people/PeopleDirectory.tsx');
+  assert.match(directory, /useState<PeopleFilter>\('recommended'\)/);
+  assert.match(directory, /supabase\.rpc\('recommended_people'/);
 });
 
 test("mobile discovery labels distinguish Nearby scope from My Area and Mutual Connections", () => {
