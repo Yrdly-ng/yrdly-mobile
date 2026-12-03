@@ -46,6 +46,7 @@ export function DiscoverPeopleSection({
   const {
     friends,
     requests,
+    sentRequests,
     discoverUsers,
     hasNearbyLocation,
     enableNearby,
@@ -60,6 +61,7 @@ export function DiscoverPeopleSection({
     fetchDiscover,
     discoverError,
     handleRequestAction,
+    handleCancelSentRequest,
     handleFriendOptions,
     handleInvite,
   } = useCommunityConnections(activeFilterTab, search, mode === 'nearby');
@@ -312,6 +314,32 @@ export function DiscoverPeopleSection({
                   </View>
                 ))}
               </ScrollView>
+            </View>
+          )}
+
+          {sentRequests.length > 0 && (
+            <View style={sStylesheet.sectionBlock}>
+              <Text style={sStylesheet.sectionHeader}>SENT REQUESTS ({sentRequests.length})</Text>
+              {sentRequests.map((request) => (
+                <View key={request.id} style={sStylesheet.friendRow}>
+                  <Image
+                    source={request.user?.avatar_url ? { uri: request.user.avatar_url } : undefined}
+                    style={sStylesheet.friendAvatar}
+                    contentFit="cover"
+                  />
+                  <View style={sStylesheet.friendInfo}>
+                    <Text style={sStylesheet.friendName}>{request.user?.name || 'YRDLY member'}</Text>
+                    <Text style={sStylesheet.friendHandle}>Request pending</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={sStylesheet.declineBtn}
+                    disabled={!!actionInProgress[request.id]}
+                    onPress={() => void handleCancelSentRequest(request.id)}
+                  >
+                    <Text style={sStylesheet.declineBtnText}>{actionInProgress[request.id] ? '…' : 'Cancel'}</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
             </View>
           )}
 
