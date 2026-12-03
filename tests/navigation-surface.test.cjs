@@ -98,7 +98,7 @@ test('Explore Discover has one Communities destination and no duplicate director
   assert.doesNotMatch(discover, /CommunitiesContent/);
   assert.match(discover, /mode === 'communities'/);
   assert.match(discover, /Nearby/);
-  assert.match(discover, /My circle/);
+  assert.match(discover, /My Connections/);
   const hub = fs.readFileSync('src/components/communities/CommunityHub.tsx', 'utf8');
   for (const label of ['People', 'Businesses', 'Groups']) assert.ok(hub.includes(label));
 });
