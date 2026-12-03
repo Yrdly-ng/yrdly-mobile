@@ -63,8 +63,8 @@ export default function CreatePostScreen() {
   },[params.dailyPrompt]);
   useEffect(()=>{
     const id=params.dailyChallenge;
-    if(!id){setActiveChallenge(null);setChallengeLoaded(true);return;}
-    let active=true;setActiveChallenge(null);setChallengeLoaded(false);
+    if(!id){setActiveChallenge(null);setChallengeAlreadySubmitted(false);setChallengeLoaded(true);return;}
+    let active=true;setActiveChallenge(null);setChallengeAlreadySubmitted(false);setChallengeLoaded(false);
     void api.get<{challenge:{id:string;title:string;prompt:string;status:string}|null;own_submission?:{id:string}|null}>('/api/daily-challenges?id='+encodeURIComponent(id))
       .then(data=>{if(active){if(data.own_submission){setChallengeAlreadySubmitted(true);setActiveChallenge(null);return;}setChallengeAlreadySubmitted(false);const challenge=data.challenge;if(challenge?.id===id&&challenge.status==='active'){setActiveChallenge({id,title:challenge.title,prompt:challenge.prompt});setVisibility('public');setCategory('General')}else setActiveChallenge(null)}})
       .catch(()=>{if(active)setActiveChallenge(null)})
