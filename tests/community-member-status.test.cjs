@@ -23,7 +23,7 @@ test('community member queries default to active memberships and support a banne
   assert.match(directory, /value === 'active'/);
   assert.match(directory, /activityLabel/);
   assert.match(directory, /'QUIET'/);
-  assert.match(communityDetail, /Kick off your group/);
+  assert.match(communityDetail, /Kick off your club/);
   assert.match(directory, /discoverSort/);
   assert.match(directory, /'Popular'/);
 });
