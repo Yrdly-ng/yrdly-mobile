@@ -2,11 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { useUnistyles } from 'react-native-unistyles';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { PeopleDirectory } from '../people/PeopleDirectory';
 import { BusinessHub } from '../businesses/BusinessHub';
 import { CommunitiesContent } from './CommunitiesContent';
 
-type CommunitySection = 'people' | 'businesses' | 'groups';
+type CommunitySection = 'businesses' | 'groups';
 
 export function CommunityHub({
   searchQuery,
@@ -20,25 +19,34 @@ export function CommunityHub({
   const params = useLocalSearchParams<{ section?: string }>();
   const requestedSection = params.section;
   const [section, setSection] = useState<CommunitySection>(
-    requestedSection === 'businesses' || requestedSection === 'groups' ? requestedSection : 'people',
+    requestedSection === 'groups' ? 'groups' : 'businesses',
   );
   useEffect(() => {
-    if (requestedSection === 'people' || requestedSection === 'businesses' || requestedSection === 'groups') {
-      setSection(requestedSection);
+    if (requestedSection === 'people') {
+      router.replace('/(tabs)/catalog?mode=discover' as any);
+      return;
     }
-  }, [requestedSection]);
+    if (requestedSection === 'businesses' || requestedSection === 'groups') setSection(requestedSection);
+  }, [requestedSection, router]);
   const selectSection = (nextSection: CommunitySection) => {
     setSection(nextSection);
     router.setParams({ section: nextSection });
   };
   const tabs: { key: CommunitySection; label: string }[] = [
-    { key: 'people', label: 'People' },
     { key: 'businesses', label: 'Businesses' },
     { key: 'groups', label: 'Groups' },
   ];
 
   return (
     <View style={{ flex: 1 }}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
+        <TouchableOpacity
+          onPress={() => router.push('/(tabs)/catalog?mode=discover' as any)}
+          style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: theme.colors.SURFACE, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER }}
+        >
+          <Text style={{ color: theme.colors.TEXT_SECONDARY, fontFamily: 'Inter-SemiBold', fontSize: 12 }}>Find people</Text>
+        </TouchableOpacity>
+      </View>
       <View
         accessibilityRole="tablist"
         accessibilityLabel="Community sections"
@@ -84,7 +92,6 @@ export function CommunityHub({
       </View>
 
       <View style={{ flex: 1 }}>
-        {section === 'people' && visible && <PeopleDirectory searchQuery={searchQuery} />}
         {section === 'businesses' && visible && <BusinessHub searchQuery={searchQuery} />}
         {section === 'groups' && (
           <CommunitiesContent embedded visible={visible} communityType="interest" searchQuery={searchQuery} hideSearch />
