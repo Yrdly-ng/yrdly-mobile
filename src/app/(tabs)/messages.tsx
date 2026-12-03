@@ -657,6 +657,7 @@ export default function MessagesTab() {
                           {item.participantName}
                         </Text>
                         {item.participantVerified && <VerifiedBadge size={14} />}
+                        {item.isGroup && <Text style={{ color: theme.colors.LABEL, fontSize: 10 }}>{item.groupMemberCount || 0} members</Text>}
                       </View>
                       <Text
                         style={[
