@@ -347,6 +347,21 @@ export function useCommunityConnections(
     }
   };
 
+  const handleCancelSentRequest = async (followingId: string) => {
+    if (!currentUser) return;
+    try {
+      const { error } = await supabase.from('followers').delete().match({
+        follower_id: currentUser.id,
+        following_id: followingId,
+      });
+      if (error) throw error;
+      setSentRequests((previous) => previous.filter((request) => request.id !== followingId));
+    } catch (error) {
+      console.error('Error cancelling sent request:', error);
+      Alert.alert('Could not cancel request', 'Please try again.');
+    }
+  };
+
   const handleRemoveFriend = (friendId: string, friendName: string) => {
     Alert.alert('Remove Friend', `Remove ${friendName} from your friends? (This unfollows them)`, [
       { text: 'Cancel', style: 'cancel' },
@@ -445,6 +460,7 @@ export function useCommunityConnections(
   return {
     friends,
     requests,
+    sentRequests,
     discoverUsers,
     discoverError,
     hasNearbyLocation: !!profile?.nearby_enabled && !!nearbyCoordinates,
@@ -462,6 +478,7 @@ export function useCommunityConnections(
     fetchDiscover,
     loadMoreDiscover,
     handleRequestAction,
+    handleCancelSentRequest,
     handleRemoveFriend,
     handleFriendMessage,
     handleFriendOptions,
