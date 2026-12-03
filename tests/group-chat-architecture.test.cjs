@@ -84,6 +84,8 @@ test("mobile group event notifications identify the exact audit action", () => {
   assert.match(service, /createGroupEventNotifications\(conversationId: string, action: string\)/);
   assert.match(triggers, /onGroupEvent\(conversationId: string, action: string\)/);
   assert.match(details, /'member_left'/);
+  assert.match(details, /onGroupEvent\(conversationId, 'members_added'\)/);
+  assert.doesNotMatch(details, /rpc === 'remove_group_member'/);
   assert.match(messages, /'group_created'/);
   assert.match(read("src/app/group-invite/[token].tsx"), /'member_joined_by_invite'/);
 });
