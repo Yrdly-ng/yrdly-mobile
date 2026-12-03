@@ -16,6 +16,7 @@ import { Image } from 'expo-image';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { supabase } from '../../lib/supabase/supabase';
+import { NotificationTriggers } from '../../lib/notifications/notification-triggers';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
@@ -384,6 +385,10 @@ export default function MessagesTab() {
       if (error) throw error;
       const conversationId = typeof data === 'string' ? data : (data as any)?.id;
       if (!conversationId) throw new Error('The group could not be created.');
+      if (user?.id) {
+        await NotificationTriggers.onGroupMembersAdded(conversationId, selectedGroupMemberIds, user.id);
+        await NotificationTriggers.onGroupEvent(conversationId, user.id);
+      }
       setShowCreateGroup(false);
       setGroupTitle('');
       setGroupDescription('');
