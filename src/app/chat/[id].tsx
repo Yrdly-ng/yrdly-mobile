@@ -409,6 +409,7 @@ function ChatContent() {
     const { data } = await supabase.from('conversations').select('*').eq('id', id).single();
     if (context !== requestContext.current) return;
     if (data) {
+      if (data.type === 'group') setOtherUser(null);
       let resolvedMeta: ConversationMeta = { ...data };
       const otherId = data.type === 'group' ? null : data.participant_ids?.find((pid: string) => pid !== user.id);
 
@@ -539,6 +540,7 @@ function ChatContent() {
   useEffect(() => {
     if (!user?.id || meta?.type !== 'group') {
       setGroupRole(null);
+      setGroupMemberNames({});
       return;
     }
     let active = true;
@@ -1125,6 +1127,7 @@ function ChatContent() {
           setInputText((item.text || item.content || '').replace(' (Edited)', ''));
         },
       });
+    }
     if (canDeleteForEveryone) {
       options.push({
         text: 'Delete for everyone',
