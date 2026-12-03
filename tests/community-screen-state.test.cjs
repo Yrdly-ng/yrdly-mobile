@@ -504,7 +504,7 @@ for (const role of ['member', 'moderator', 'admin', 'owner']) {
     const shortcut = buttons.find(
       (node) =>
         node.props.accessibilityLabel ===
-        (role === 'member' ? 'View community members' : 'Manage community and members')
+        (role === 'member' ? 'View club members' : 'Manage club and members')
     );
     assert.ok(shortcut);
     shortcut.props.onPress();
