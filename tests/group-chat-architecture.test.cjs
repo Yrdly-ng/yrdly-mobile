@@ -55,7 +55,8 @@ test("mobile triggers persisted group event notifications after group actions", 
   const service = read("src/lib/notifications/notification-service.ts");
   const routing = read("src/lib/notifications/notification-routing.ts");
   assert.match(triggers, /onGroupEvent/);
-  assert.match(triggers, /group_chat_audit_log/);
+  assert.match(triggers, /NotificationService\.createGroupEventNotifications/);
+  assert.doesNotMatch(triggers, /group_chat_audit_log/);
   assert.match(service, /createGroupEventNotifications/);
   assert.match(routing, /group_update/);
   assert.match(routing, /group_mention/);
