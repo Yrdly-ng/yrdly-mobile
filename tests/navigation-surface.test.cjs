@@ -89,20 +89,23 @@ test('the bottom navigation exposes five destinations and keeps Community as a h
   assert.match(layout, /name="community" options=\{\{ href: null \}\}/);
 });
 
-test('Explore Discover has one Communities destination and no duplicate directory banner', () => {
+test('Explore exposes one People destination with Discover and My Connections', () => {
   const catalog = fs.readFileSync('src/app/(tabs)/catalog.tsx', 'utf8');
-  const discover = fs.readFileSync('src/components/people/DiscoverPeopleSection.tsx', 'utf8');
+  const people = fs.readFileSync('src/components/people/DiscoverPeopleSection.tsx', 'utf8');
   assert.match(catalog, /return <DiscoverPeopleSection search=\{search\} initialMode=\{initialMode\} \/>/);
-  assert.doesNotMatch(catalog, /YRDLY COMMUNITY|People, businesses & groups/);
-  assert.match(discover, /<CommunityHub searchQuery=\{search\} visible=\{mode === 'communities'\} \/>/);
-  assert.doesNotMatch(discover, /CommunitiesContent/);
-  assert.match(discover, /mode === 'communities'/);
-  assert.match(discover, /Nearby/);
-  assert.match(discover, /My circle/);
+  assert.match(people, /Discover/);
+  assert.match(people, /My Connections/);
+  assert.match(people, /Recommended/);
+  assert.match(people, /Nearby/);
+  assert.match(people, /My Area/);
+  assert.match(people, /Mutual Connections/);
+  assert.match(people, /All People/);
+  assert.doesNotMatch(people, /CommunityHub|My circle|Sellers/);
   const hub = fs.readFileSync('src/components/communities/CommunityHub.tsx', 'utf8');
-  for (const label of ['People', 'Businesses', 'Groups']) assert.ok(hub.includes(label));
+  assert.match(hub, /label: 'Businesses'/);
+  assert.match(hub, /label: 'Groups'/);
+  assert.doesNotMatch(hub, /label: 'People'|PeopleDirectory/);
 });
-
 
 test('Community directory has a back path to Explore when opened from a deep link', () => {
   const community = fs.readFileSync('src/app/(tabs)/community.tsx', 'utf8');
