@@ -839,25 +839,29 @@ function ChatContent() {
           row.id === message.id ? { ...confirmed, local_status: 'sent' } : row
         )
       );
-      void supabase
-        .from('conversations')
-        .update({
-          last_message_text: message.text,
-          updated_at: confirmed.created_at,
-          deleted_by: [],
-        })
-        .eq('id', currentConvId)
-        .then();
-      const recipient = meta?.participant_ids?.find((pid) => pid !== owner) || paramParticipantId;
+      if (meta?.type !== 'group') {
+        void supabase
+          .from('conversations')
+          .update({
+            last_message_text: message.text,
+            updated_at: confirmed.created_at,
+            deleted_by: [],
+          })
+          .eq('id', currentConvId)
+          .then();
+      }
+      const recipient = meta?.type === 'group' ? null : meta?.participant_ids?.find((pid) => pid !== owner) || paramParticipantId;
       if (message.local_asset) {
         void discardEditedVideo(message.local_asset);
         void discardEditedImage(message.local_asset);
       }
-      if (recipient && result.data) {
+      if (result.data) {
         void import('../../lib/notifications/notification-triggers')
-          .then(({ NotificationTriggers }) =>
-            NotificationTriggers.onMessageSent(recipient, currentConvId)
-          )
+          .then(({ NotificationTriggers }) => meta?.type === 'group'
+            ? NotificationTriggers.onGroupMessageSent(currentConvId, owner)
+            : recipient
+              ? NotificationTriggers.onMessageSent(recipient, currentConvId)
+              : Promise.resolve())
           .catch(() => {});
       }
       if (id === 'new' && pendingMessages.current.size === 0 && inFlightMessages.current.size === 1)
