@@ -443,3 +443,13 @@ test('daily-question destinations keep the original question across typed, URL-o
  assert.equal(result.destination,expected);assert.equal(result.failed,false);
  assert.equal(r.getPushNotificationDestination({type:'daily_prompt'}),'/daily-prompts');
 });
+
+
+test('group message push notifications open the matching group conversation', () => {
+  const route = getMobileNotificationDestination({
+    type: 'group_message',
+    relatedId: 'fortnite-conversation',
+    relatedType: 'conversation',
+  });
+  assert.equal(route, '/chat/fortnite-conversation');
+});
