@@ -20,3 +20,12 @@ test('transaction fetch failures are shown as errors and can be retried', () => 
   assert.match(source, /Try again/);
   assert.match(source, /setLoadError\(/);
 });
+
+
+test('transaction detail loads the escrow row independently of optional polymorphic joins', () => {
+  const detail = fs.readFileSync('src/app/transactions/[id]/index.tsx', 'utf8');
+  assert.match(detail, /from\('escrow_transactions'\)[\s\S]*?\.eq\('id', id\)[\s\S]*?\.maybeSingle\(\)/);
+  assert.match(detail, /from\('disputes'\)/);
+  assert.match(detail, /from\('public_profiles'\)/);
+  assert.doesNotMatch(detail, /buyer:public_profiles!escrow_transactions_buyer_id_fkey|seller:public_profiles!escrow_transactions_seller_id_fkey|post_item:posts\(|catalog_item:catalog_items\(/);
+});
