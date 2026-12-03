@@ -1,0 +1,315 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator, Alert, Modal, SafeAreaView, ScrollView, Share,
+  Text, TextInput, TouchableOpacity, View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { supabase } from '@/lib/supabase/supabase';
+import { NotificationTriggers } from '@/lib/notifications/notification-triggers';
+
+type Member = {
+  user_id: string;
+  role: 'owner' | 'admin' | 'member';
+  name: string;
+  username?: string | null;
+  avatar_url?: string | null;
+  muted_until?: string | null;
+};
+type Invite = {
+  id: string;
+  created_at: string;
+  expires_at: string;
+  max_uses: number | null;
+  use_count: number;
+  revoked_at: string | null;
+};
+
+type Props = {
+  visible: boolean;
+  onClose: () => void;
+  conversationId: string;
+  currentUserId: string;
+  theme: any;
+  onUpdated?: () => void;
+  onLeave?: () => void;
+};
+
+export function GroupChatDetailsSheet({ visible, onClose, conversationId, currentUserId, theme, onUpdated, onLeave }: Props) {
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [membersCanInvite, setMembersCanInvite] = useState(false);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [friends, setFriends] = useState<Member[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [role, setRole] = useState<Member['role'] | null>(null);
+  const [mutedUntil, setMutedUntil] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!visible || !currentUserId) return;
+    setLoading(true);
+    try {
+      const [{ data: conversation, error: conversationError }, { data: memberRows, error: memberError }, { data: profile }] = await Promise.all([
+        supabase.from('conversations').select('title,description,members_can_invite').eq('id', conversationId).single(),
+        supabase.from('conversation_members').select('user_id,role,status,muted_until').eq('conversation_id', conversationId).eq('status', 'active'),
+        supabase.from('users').select('friends').eq('id', currentUserId).single(),
+      ]);
+      if (conversationError) throw conversationError;
+      if (memberError) throw memberError;
+      setTitle(conversation?.title || '');
+      setDescription(conversation?.description || '');
+      setMembersCanInvite(!!conversation?.members_can_invite);
+
+      const ids = (memberRows || []).map((row: any) => row.user_id);
+      const { data: profiles } = ids.length
+        ? await supabase.from('public_profiles').select('id,name,username,avatar_url').in('id', ids)
+        : { data: [] as any[] };
+      const profileMap = new Map((profiles || []).map((item: any) => [item.id, item]));
+      const nextMembers: Member[] = (memberRows || []).map((row: any) => ({
+        ...row,
+        name: profileMap.get(row.user_id)?.name || 'YRDLY member',
+        username: profileMap.get(row.user_id)?.username,
+        avatar_url: profileMap.get(row.user_id)?.avatar_url,
+      }));
+      setMembers(nextMembers);
+      const me = nextMembers.find((member) => member.user_id === currentUserId);
+      setRole(me?.role || null);
+      setMutedUntil(me?.muted_until || null);
+
+      const friendIds = (profile?.friends || []).filter((id: string) => !ids.includes(id));
+      const { data: friendProfiles } = friendIds.length
+        ? await supabase.from('public_profiles').select('id,name,username,avatar_url').in('id', friendIds)
+        : { data: [] as any[] };
+      setFriends((friendProfiles || []).map((item: any) => ({
+        user_id: item.id, role: 'member', name: item.name || 'YRDLY member',
+        username: item.username, avatar_url: item.avatar_url,
+      })));
+
+      if (me?.role === 'owner' || me?.role === 'admin') {
+        const { data: inviteRows } = await supabase.from('group_chat_invites')
+          .select('id,created_at,expires_at,max_uses,use_count,revoked_at')
+          .eq('conversation_id', conversationId).order('created_at', { ascending: false });
+        setInvites((inviteRows || []) as Invite[]);
+      } else setInvites([]);
+    } catch (error: any) {
+      Alert.alert('Group details', error?.message || 'Could not load group details.');
+    } finally { setLoading(false); }
+  }, [visible, currentUserId, conversationId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const runAction = async (rpc: string, args: Record<string, unknown>, success: string) => {
+    setSaving(true);
+    try {
+      const { error } = await supabase.rpc(rpc, args);
+      if (error) throw error;
+      Alert.alert('Group updated', success);
+      await load();
+      onUpdated?.();
+    } catch (error: any) {
+      Alert.alert('Could not complete action', error?.message || 'Please try again.');
+    } finally { setSaving(false); }
+  };
+
+  const saveDetails = async () => {
+    setSaving(true);
+    try {
+      const { error } = await supabase.rpc('update_group_conversation', {
+        p_conversation_id: conversationId,
+        p_title: title.trim(),
+        p_description: description.trim(),
+        p_members_can_invite: role === 'owner' ? membersCanInvite : null,
+      });
+      if (error) throw error;
+      Alert.alert('Saved', 'Group details updated.');
+      onUpdated?.();
+      await load();
+    } catch (error: any) { Alert.alert('Could not save', error?.message || 'Please try again.'); }
+    finally { setSaving(false); }
+  };
+
+  const setMute = async (hours: number | null) => {
+    const muted = hours === null ? null : new Date(Date.now() + hours * 3600000).toISOString();
+    await runAction('set_group_chat_mute', { p_conversation_id: conversationId, p_muted_until: muted }, muted ? 'Group notifications muted.' : 'Group notifications unmuted.');
+    setMutedUntil(muted);
+  };
+
+  const addMembers = async () => {
+    if (!selected.length) return;
+    setSaving(true);
+    try {
+      const { error } = await supabase.rpc('add_group_members', { p_conversation_id: conversationId, p_member_ids: selected });
+      if (error) throw error;
+      await NotificationTriggers.onGroupMembersAdded(conversationId, selected, currentUserId);
+      setSelected([]);
+      Alert.alert('Members added', 'Your selected friends have been added.');
+      await load();
+      onUpdated?.();
+    } catch (error: any) { Alert.alert('Could not add members', error?.message || 'Please try again.'); }
+    finally { setSaving(false); }
+  };
+
+  const createInvite = async () => {
+    try {
+      const { data, error } = await supabase.rpc('create_group_chat_invite', {
+        p_conversation_id: conversationId,
+        p_expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+        p_max_uses: 50,
+      });
+      if (error) throw error;
+      await Share.share({ message: `Join ${title || 'our YRDLY group'}: https://app.yrdly.ng/group-invite/${data}` });
+      await load();
+    } catch (error: any) { Alert.alert('Invite link', error?.message || 'Could not create an invite link.'); }
+  };
+
+  const revokeInvite = (inviteId: string) => Alert.alert('Revoke invite link?', 'Anyone with this link will no longer be able to join.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Revoke', style: 'destructive', onPress: () => void runAction('revoke_group_chat_invite', {
+      p_conversation_id: conversationId, p_invite_id: inviteId,
+    }, 'Invite link revoked.') },
+  ]);
+
+  const canInvite = role === 'owner' || role === 'admin' || (role === 'member' && membersCanInvite);
+  const isOwner = role === 'owner';
+  const textColor = theme?.colors?.TEXT_PRIMARY || '#fff';
+  const mutedColor = theme?.colors?.LABEL || '#aaa';
+  const surface = theme?.colors?.SURFACE_ALT || '#222';
+  const border = theme?.colors?.GLASS_BORDER || '#444';
+  const accent = theme?.colors?.G || '#b6f34a';
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme?.colors?.DARK || '#111' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 18, borderBottomWidth: 1, borderBottomColor: border }}>
+          <Text style={{ color: textColor, fontSize: 19, fontWeight: '700' }}>Group details</Text>
+          <TouchableOpacity onPress={onClose}><Ionicons name="close" size={26} color={textColor} /></TouchableOpacity>
+        </View>
+        {loading ? <ActivityIndicator color={accent} style={{ marginTop: 32 }} /> : (
+          <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 36, gap: 18 }}>
+            <View style={{ gap: 10 }}>
+              <Text style={{ color: textColor, fontWeight: '600' }}>Group name</Text>
+              <TextInput value={title} onChangeText={setTitle} maxLength={60} editable={role === 'owner' || role === 'admin'} placeholder="Group name" placeholderTextColor={mutedColor} style={{ color: textColor, borderWidth: 1, borderColor: border, borderRadius: 12, padding: 12 }} />
+              <Text style={{ color: textColor, fontWeight: '600' }}>Description</Text>
+              <TextInput value={description} onChangeText={setDescription} maxLength={300} multiline editable={role === 'owner' || role === 'admin'} placeholder="What is this group about?" placeholderTextColor={mutedColor} style={{ color: textColor, borderWidth: 1, borderColor: border, borderRadius: 12, padding: 12, minHeight: 68, textAlignVertical: 'top' }} />
+              {isOwner && (
+                <TouchableOpacity onPress={() => setMembersCanInvite((value) => !value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Ionicons name={membersCanInvite ? 'checkbox' : 'square-outline'} size={21} color={accent} />
+                  <Text style={{ color: textColor, flex: 1 }}>Allow all members to add their mutual connections</Text>
+                </TouchableOpacity>
+              )}
+              {(role === 'owner' || role === 'admin') && (
+                <TouchableOpacity disabled={saving} onPress={saveDetails} style={{ backgroundColor: accent, borderRadius: 12, padding: 13, alignItems: 'center' }}>
+                  {saving ? <ActivityIndicator color="#000" /> : <Text style={{ color: '#000', fontWeight: '700' }}>Save group details</Text>}
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <View style={{ borderTopWidth: 1, borderTopColor: border, paddingTop: 16, gap: 10 }}>
+              <Text style={{ color: textColor, fontWeight: '700', fontSize: 16 }}>Members ({members.length})</Text>
+              {members.map((member) => (
+                <View key={member.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+                  <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: surface, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: textColor, fontWeight: '700' }}>{member.name.slice(0, 1).toUpperCase()}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: textColor, fontWeight: '600' }}>{member.name}</Text>
+                    <Text style={{ color: mutedColor, fontSize: 12 }}>{member.role}</Text>
+                  </View>
+                  {isOwner && member.role !== 'owner' && (
+                    <TouchableOpacity onPress={() => Alert.alert('Member role', 'Choose a role for this member.', [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: member.role === 'admin' ? 'Make member' : 'Make admin', onPress: () => void runAction('change_group_member_role', {
+                        p_conversation_id: conversationId, p_member_id: member.user_id, p_role: member.role === 'admin' ? 'member' : 'admin',
+                      }, 'Member role updated.') },
+                      { text: 'Transfer ownership', onPress: () => void runAction('transfer_group_ownership', {
+                        p_conversation_id: conversationId, p_new_owner_id: member.user_id,
+                      }, 'Group ownership transferred.') },
+                    ])}>
+                      <Ionicons name="ellipsis-horizontal" size={20} color={mutedColor} />
+                    </TouchableOpacity>
+                  )}
+                  {(role === 'owner' || (role === 'admin' && member.role === 'member')) && member.role !== 'owner' && member.user_id !== currentUserId && (
+                    <TouchableOpacity onPress={() => Alert.alert('Remove member?', `Remove ${member.name} from this group?`, [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: 'Remove', style: 'destructive', onPress: () => void runAction('remove_group_member', {
+                        p_conversation_id: conversationId, p_member_id: member.user_id,
+                      }, 'Member removed.') },
+                    ])}>
+                      <Ionicons name="person-remove-outline" size={19} color="#e87979" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))}
+            </View>
+
+            {canInvite && friends.length > 0 && (
+              <View style={{ borderTopWidth: 1, borderTopColor: border, paddingTop: 16, gap: 10 }}>
+                <Text style={{ color: textColor, fontWeight: '700', fontSize: 16 }}>Add members</Text>
+                {friends.map((friend) => {
+                  const checked = selected.includes(friend.user_id);
+                  return (
+                    <TouchableOpacity key={friend.user_id} onPress={() => setSelected((current) => checked ? current.filter((id) => id !== friend.user_id) : [...current, friend.user_id])} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 }}>
+                      <Ionicons name={checked ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={checked ? accent : mutedColor} />
+                      <Text style={{ color: textColor, flex: 1 }}>{friend.name}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                <TouchableOpacity disabled={saving || !selected.length} onPress={addMembers} style={{ backgroundColor: accent, borderRadius: 12, padding: 13, alignItems: 'center', opacity: selected.length ? 1 : 0.5 }}>
+                  <Text style={{ color: '#000', fontWeight: '700' }}>Add selected members</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {canInvite && (
+              <View style={{ borderTopWidth: 1, borderTopColor: border, paddingTop: 16, gap: 10 }}>
+                <Text style={{ color: textColor, fontWeight: '700', fontSize: 16 }}>Invite link</Text>
+                <Text style={{ color: mutedColor, fontSize: 12 }}>Expires in 7 days · up to 50 uses</Text>
+                <TouchableOpacity onPress={createInvite} style={{ backgroundColor: surface, borderWidth: 1, borderColor: border, borderRadius: 12, padding: 13, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Ionicons name="link-outline" size={18} color={accent} />
+                  <Text style={{ color: textColor, fontWeight: '600' }}>Create and share invite link</Text>
+                </TouchableOpacity>
+                {(role === 'owner' || role === 'admin') && invites.map((invite) => (
+                  <View key={invite.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
+                    <Text style={{ color: mutedColor, fontSize: 12 }}>{invite.revoked_at ? 'Revoked' : new Date(invite.expires_at).getTime() < Date.now() ? 'Expired' : `${invite.use_count}/${invite.max_uses ?? '∞'} uses`}</Text>
+                    {!invite.revoked_at && <TouchableOpacity onPress={() => revokeInvite(invite.id)}><Text style={{ color: '#e87979', fontSize: 12 }}>Revoke</Text></TouchableOpacity>}
+                  </View>
+                ))}
+              </View>
+            )}
+
+            <View style={{ borderTopWidth: 1, borderTopColor: border, paddingTop: 16, gap: 10 }}>
+              <Text style={{ color: textColor, fontWeight: '700', fontSize: 16 }}>Notifications</Text>
+              <Text style={{ color: mutedColor, fontSize: 12 }}>{mutedUntil && new Date(mutedUntil).getTime() > Date.now() ? 'Muted' : 'Notifications are on'}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <TouchableOpacity onPress={() => void setMute(1)} style={{ backgroundColor: surface, borderRadius: 10, padding: 10 }}><Text style={{ color: textColor }}>1 hour</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => void setMute(8)} style={{ backgroundColor: surface, borderRadius: 10, padding: 10 }}><Text style={{ color: textColor }}>8 hours</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => void setMute(24 * 7)} style={{ backgroundColor: surface, borderRadius: 10, padding: 10 }}><Text style={{ color: textColor }}>1 week</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => void setMute(24 * 365)} style={{ backgroundColor: surface, borderRadius: 10, padding: 10 }}><Text style={{ color: textColor }}>Forever</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => void setMute(null)} style={{ backgroundColor: surface, borderRadius: 10, padding: 10 }}><Text style={{ color: textColor }}>Unmute</Text></TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={{ borderTopWidth: 1, borderTopColor: border, paddingTop: 16, gap: 10 }}>
+              {isOwner ? (
+                <Text style={{ color: mutedColor, fontSize: 12 }}>Transfer ownership before leaving this group.</Text>
+              ) : (
+                <TouchableOpacity onPress={() => Alert.alert('Leave group?', 'You will no longer receive group messages.', [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Leave group', style: 'destructive', onPress: async () => {
+                    const { error } = await supabase.rpc('leave_group_conversation', { p_conversation_id: conversationId });
+                    if (error) Alert.alert('Could not leave group', error.message);
+                    else { onClose(); onLeave?.(); }
+                  } },
+                ])} style={{ backgroundColor: '#7f1d1d', borderRadius: 12, padding: 13, alignItems: 'center' }}>
+                  <Text style={{ color: '#fff', fontWeight: '700' }}>Leave group</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </ScrollView>
+        )}
+      </SafeAreaView>
+    </Modal>
+  );
+}
