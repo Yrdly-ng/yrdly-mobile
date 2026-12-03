@@ -49,3 +49,22 @@ test("mobile group messages trigger the server-validated notification route", ()
   const chat = read("src/app/chat/[id].tsx");
   assert.match(chat, /onGroupMessageSent/);
 });
+
+test("mobile triggers persisted group event notifications after group actions", () => {
+  const triggers = read("src/lib/notifications/notification-triggers.ts");
+  const service = read("src/lib/notifications/notification-service.ts");
+  const routing = read("src/lib/notifications/notification-routing.ts");
+  assert.match(triggers, /onGroupEvent/);
+  assert.match(triggers, /group_chat_audit_log/);
+  assert.match(service, /createGroupEventNotifications/);
+  assert.match(routing, /group_update/);
+  assert.match(routing, /group_mention/);
+});
+
+test("mobile notifications include a Messages filter for group events", () => {
+  const screen = read("src/app/notifications.tsx");
+  assert.match(screen, /'Messages'/);
+  assert.match(screen, /'group_invite'/);
+  assert.match(screen, /'group_update'/);
+  assert.match(screen, /'group_mention'/);
+});
