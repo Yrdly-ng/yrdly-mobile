@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useUnistyles } from 'react-native-unistyles';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { api } from '../../lib/network/api';
 
 type Reward = { reward_type: string; network?: string | null; data_size_mb?: number | null; value_kobo?: number | null; winner_count: number };
@@ -81,7 +81,7 @@ export default function DailyChallengesCard() {
       <View style={{ minHeight: 190, backgroundColor: '#07583f', paddingHorizontal: 20, paddingVertical: 21, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 22 }}>
-            <Feather name="flame" size={25} color="#f7cf70" />
+            <Ionicons name="flame-outline" size={27} color="#f7cf70" />
             <Text numberOfLines={1} style={{ fontFamily: 'Inter-Bold', fontSize: 15, letterSpacing: 0.4, color: '#fff', flexShrink: 1 }}>YRDLY DAILY CHALLENGE</Text>
           </View>
           <Text style={{ color: '#c5e3d7', fontFamily: 'Inter', fontSize: 15 }}>Today's reward</Text>
