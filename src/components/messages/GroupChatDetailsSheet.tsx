@@ -115,7 +115,14 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
       const { error } = await supabase.rpc(rpc, args);
       if (error) throw error;
       if (['remove_group_member', 'change_group_member_role', 'transfer_group_ownership'].includes(rpc)) {
-        await NotificationTriggers.onGroupEvent(conversationId, 'group_updated');
+        await NotificationTriggers.onGroupEvent(
+          conversationId,
+          rpc === 'remove_group_member'
+            ? 'member_removed'
+            : rpc === 'change_group_member_role'
+              ? 'member_role_changed'
+              : 'ownership_transferred',
+        );
       }
       Alert.alert('Group updated', success);
       await load();
@@ -135,7 +142,7 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
         p_members_can_invite: role === 'owner' ? membersCanInvite : null,
       });
       if (error) throw error;
-      await NotificationTriggers.onGroupEvent(conversationId, 'members_added');
+      await NotificationTriggers.onGroupEvent(conversationId, 'group_updated');
       Alert.alert('Saved', 'Group details updated.');
       onUpdated?.();
       await load();
