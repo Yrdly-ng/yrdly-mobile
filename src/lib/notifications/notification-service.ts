@@ -24,6 +24,7 @@ export type NotificationType =
   | 'friend_request_declined'
   | 'new_follower'
   | 'message'
+  | 'group_message'
   | 'group_invite'
   | 'group_update'
   | 'group_mention'
