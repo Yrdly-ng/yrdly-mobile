@@ -27,6 +27,7 @@ function loadAuth(overrides = {}) {
     (id) => {
       if (id.includes('session-policy')) return {};
       if (id === '../telemetry') return { trackAccountCreated: (uid, method) => calls.push(['signup', uid, method]), recordAuthDiagnostic: (provider, stage) => calls.push(['auth-diagnostic', provider, stage]), captureAppError: (error, context) => calls.push(['auth-error', error?.message, context]) };
+      if (id === '../telemetry/acquisition') return { readNativeSignupAttribution: async () => ({}) };
       if (id.includes('supabase/supabase')) return { supabase: { auth } };
       if (id === 'expo-auth-session')
         return { makeRedirectUri: () => 'yrdlymobile://auth/callback' };
