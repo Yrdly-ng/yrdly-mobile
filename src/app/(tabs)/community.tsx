@@ -28,7 +28,7 @@ export default function CommunityTab() {
           <Text style={[styles.eyebrow, { color: theme.colors.G }]}>YRDLY NETWORK</Text>
           <Text style={[styles.title, { color: theme.colors.TEXT_PRIMARY }]}>Community</Text>
           <Text style={[styles.subtitle, { color: theme.colors.TEXT_SECONDARY }]}>
-            Discover people, businesses and groups across YRDLY.
+            Discover people, businesses and clubs across YRDLY.
           </Text>
         </View>
       </View>
