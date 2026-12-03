@@ -61,7 +61,7 @@ export default function GuidelinesScreen() {
           </View>
           <Text style={s.cardBody}>
             Post announcements, events, and listings that directly affect your local community. Do
-            not spam groups with external advertising, links, or off-topic discussions.
+            not spam Clubs with external advertising, links, or off-topic discussions.
           </Text>
         </View>
 
