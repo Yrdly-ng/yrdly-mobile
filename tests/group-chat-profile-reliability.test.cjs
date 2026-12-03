@@ -4,6 +4,7 @@ const fs = require('node:fs');
 
 const chat = fs.readFileSync('src/app/chat/[id].tsx', 'utf8');
 const profile = fs.readFileSync('src/app/profile/[id].tsx', 'utf8');
+const errorBoundary = fs.readFileSync('src/components/ErrorBoundary.tsx', 'utf8');
 const nearby = fs.readFileSync('src/hooks/people/use-community-connections.ts', 'utf8');
 const routing = fs.readFileSync('src/lib/notifications/notification-routing.ts', 'utf8');
 
@@ -23,6 +24,7 @@ test('messages can be replied to with swipe actions and persist the reply refere
 test('profile route is protected by a screen-level error boundary', () => {
   assert.match(profile, /<ErrorBoundary screenName="Profile">/);
   assert.match(profile, /<OtherUserProfileContent \/>/);
+  assert.match(errorBoundary, /app\.error_boundary\.\$\{screenTag\}/);
 });
 
 test('Nearby keeps explicit foreground permission and defaults to five kilometres', () => {
