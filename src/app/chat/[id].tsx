@@ -1177,12 +1177,23 @@ function ChatContent() {
       );
     }
 
+    if (item.message_type === 'system') {
+      return (
+        <View style={{ alignItems: 'center', paddingVertical: 7, paddingHorizontal: 24 }}>
+          <Text style={{ color: theme.colors.LABEL, fontSize: 11, textAlign: 'center', backgroundColor: theme.colors.SURFACE_ALT, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16 }}>
+            {item.text || 'Group update'}
+          </Text>
+        </View>
+      );
+    }
+
     // Hide message if deleted by current user
     if (item.deleted_by?.includes(user?.id || '')) {
       return null;
     }
 
     const isMine = item.sender_id === user?.id;
+    const senderName = meta?.type === 'group' && !isMine ? groupMemberNames[item.sender_id] : null;
     const msgText = item.text || item.content || '';
     const reference = item.media_url || item.image_url || item.video_url;
     const mediaType =
@@ -1199,6 +1210,9 @@ function ChatContent() {
 
     return (
       <View style={[stylesheet.msgRow, isMine ? stylesheet.msgRowRight : stylesheet.msgRowLeft]}>
+        {!isMine && senderName ? (
+          <Text style={{ color: theme.colors.LABEL, fontSize: 11, marginLeft: 8, marginBottom: 3 }}>{senderName}</Text>
+        ) : null}
         <TouchableOpacity
           activeOpacity={0.9}
           onLongPress={() => handleMessageLongPress(item)}
