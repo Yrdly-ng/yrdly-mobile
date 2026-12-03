@@ -314,7 +314,11 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
                   { text: 'Leave group', style: 'destructive', onPress: async () => {
                     const { error } = await supabase.rpc('leave_group_conversation', { p_conversation_id: conversationId });
                     if (error) Alert.alert('Could not leave group', error.message);
-                    else { onClose(); onLeave?.(); }
+                    else {
+                      await NotificationTriggers.onGroupEvent(conversationId, currentUserId);
+                      onClose();
+                      onLeave?.();
+                    }
                   } },
                 ])} style={{ backgroundColor: '#7f1d1d', borderRadius: 12, padding: 13, alignItems: 'center' }}>
                   <Text style={{ color: '#fff', fontWeight: '700' }}>Leave group</Text>
