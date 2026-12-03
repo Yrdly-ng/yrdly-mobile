@@ -5,7 +5,7 @@ import { useUnistyles } from 'react-native-unistyles';
 import { supabase } from '../../lib/supabase/supabase';
 import { DiscoverUserCard } from './DiscoverUserCard';
 
-type PeopleFilter = 'all' | 'mutuals' | 'sellers';
+type PeopleFilter = 'all' | 'neighbors' | 'mutuals';
 
 interface DiscoverablePerson {
   id: string;
@@ -82,9 +82,9 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
   }, [fetchPage, hasMore, loading, page]);
 
   const filters: { key: PeopleFilter; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'mutuals', label: 'Mutuals' },
-    { key: 'sellers', label: 'Sellers' },
+    { key: 'all', label: 'All People' },
+    { key: 'neighbors', label: 'My Area' },
+    { key: 'mutuals', label: 'Mutual Connections' },
   ];
 
   return (
@@ -152,7 +152,7 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
           renderItem={({ item }) => (
             <DiscoverUserCard
               user={item}
-              context={filter === 'mutuals' ? 'mutual' : filter === 'sellers' ? 'seller' : 'neighbor'}
+              context={filter === 'mutuals' ? 'mutual' : 'neighbor'}
               onPress={() => router.push(`/profile/${item.id}` as any)}
             />
           )}
