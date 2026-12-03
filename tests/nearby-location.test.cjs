@@ -50,6 +50,16 @@ test('My Connections exposes incoming, outgoing and accepted relationships', () 
   assert.match(directory, /handleCancelSentRequest/);
 });
 
+test('People discovery RPC implements My Area and legacy Neighbors filters using profile-level area only', () => {
+  const migration = fs.readFileSync('supabase/migrations/20261203110000_people_discovery_consolidation.sql', 'utf8');
+  assert.match(migration, /v_filter NOT IN \('all', 'neighbors', 'mutuals', 'sellers', 'recommended', 'my_area'\)/);
+  assert.match(migration, /u\.home_lga/);
+  assert.match(migration, /u\.home_state/);
+  assert.match(migration, /v_filter NOT IN \('my_area', 'neighbors'\)/);
+  assert.match(migration, /p_filter <> 'neighbors'/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.search_discoverable_people\([\s\S]*p_search text DEFAULT NULL/);
+});
+
 test('Nearby does not enable the account preference until foreground location permission is granted', () => {
   const permissionCheck = hook.indexOf('requestForegroundPermissionsAsync');
   const enablePreference = hook.indexOf('updateProfile({ nearby_enabled: true })');
