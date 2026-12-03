@@ -1232,6 +1232,7 @@ function ChatContent() {
           </TouchableOpacity>
         )}
         overshootLeft={false}
+        onSwipeableOpen={() => setReplyToMessage(item)}
         enabled={!item.isDateHeader && item.message_type !== 'system'}
       >
       <View style={[stylesheet.msgRow, isMine ? stylesheet.msgRowRight : stylesheet.msgRowLeft]}>
