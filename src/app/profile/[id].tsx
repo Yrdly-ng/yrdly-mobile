@@ -24,6 +24,7 @@ import { UserReviewService } from '../../lib/reviews/user-review-service';
 import { FontAwesome, MaterialIcons } from '@expo/vector-icons';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
 import { Avatar } from '../../components/Avatar';
+import { ErrorBoundary } from '../../components/ErrorBoundary';
 
 function timeAgo(dateString: string): string {
   try {
@@ -65,7 +66,7 @@ interface UserProfile {
   home_ward?: string | null;
 }
 
-export default function OtherUserProfileScreen() {
+function OtherUserProfileContent() {
   const { theme } = useUnistyles();
   const stylesheet = _stylesheet;
 
@@ -1091,3 +1092,12 @@ const _stylesheet = StyleSheet.create((theme) => ({
   verifiedText: { fontSize: 11, fontWeight: 'bold', marginLeft: 4 },
   reviewComment: { fontSize: 14, lineHeight: 20, marginTop: 4 },
 }));
+
+
+export default function OtherUserProfileScreen() {
+  return (
+    <ErrorBoundary screenName="Profile">
+      <OtherUserProfileContent />
+    </ErrorBoundary>
+  );
+}
