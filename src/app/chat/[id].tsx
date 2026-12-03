@@ -943,17 +943,6 @@ function ChatContent() {
             prev.map((m) => (m.id === editingMessage.id ? { ...m, text: newText } : m))
           );
 
-          // Optimistically update conversation if this was the last message
-          const isLatest =
-            messages.length > 0 && messages[messages.length - 1].id === editingMessage.id;
-          if (isLatest) {
-            supabase
-              .from('conversations')
-              .update({ last_message_text: newText })
-              .eq('id', id)
-              .then();
-          }
-
           setEditingMessage(null);
           setSending(false);
           return;
