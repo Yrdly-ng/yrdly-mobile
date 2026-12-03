@@ -76,10 +76,9 @@ export function DiscoverPeopleSection({
   }, [friends, circleSearchQuery]);
 
   const filterChips: { key: CommunityFilterTab; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'neighbors', label: 'Neighbors' },
-    { key: 'mutuals', label: 'Mutuals' },
-    { key: 'sellers', label: 'Sellers' },
+    { key: 'all', label: 'Everyone Nearby' },
+    { key: 'neighbors', label: 'My Area' },
+    { key: 'mutuals', label: 'Mutual Connections' },
   ];
 
   return (
@@ -92,7 +91,7 @@ export function DiscoverPeopleSection({
           activeOpacity={0.8}
         >
           <Text style={[sStylesheet.toggleText, mode === 'nearby' && sStylesheet.toggleTextActive]}>
-            Nearby
+            Discover
           </Text>
         </TouchableOpacity>
 
@@ -126,7 +125,7 @@ export function DiscoverPeopleSection({
             <Text
               style={[sStylesheet.toggleText, mode === 'circle' && sStylesheet.toggleTextActive]}
             >
-              My circle
+              My Connections
             </Text>
             {requests.length > 0 && <View style={sStylesheet.badgeDot} />}
           </View>
@@ -251,11 +250,7 @@ export function DiscoverPeopleSection({
                 <DiscoverUserCard
                   user={user}
                   context={
-                    activeFilterTab === 'sellers'
-                      ? 'seller'
-                      : activeFilterTab === 'mutuals'
-                        ? 'mutual'
-                        : 'neighbor'
+                    activeFilterTab === 'mutuals' ? 'mutual' : 'neighbor'
                   }
                   onPress={() => router.push(`/profile/${user.id}` as any)}
                 />
@@ -347,7 +342,7 @@ export function DiscoverPeopleSection({
                 <Text style={sStylesheet.emptyCircleText}>
                   {circleSearchQuery
                     ? 'No matching friends found'
-                    : 'No friends yet. Discover neighbors in the Nearby tab!'}
+                    : 'No connections yet. Discover people in the Discover tab!'}
                 </Text>
               </View>
             ) : (
