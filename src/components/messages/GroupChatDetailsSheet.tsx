@@ -155,7 +155,6 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
     try {
       const { error } = await supabase.rpc('add_group_members', { p_conversation_id: conversationId, p_member_ids: selected });
       if (error) throw error;
-      await NotificationTriggers.onGroupMembersAdded(conversationId, selected, currentUserId);
       await NotificationTriggers.onGroupEvent(conversationId, currentUserId);
       setSelected([]);
       Alert.alert('Members added', 'Your selected friends have been added.');
