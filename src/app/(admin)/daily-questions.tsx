@@ -27,7 +27,7 @@ export default function AdminDailyQuestionsScreen(){
     {field('Question date (YYYY-MM-DD)',date,v=>setDate(v),'2026-12-04')}
     {field('Question',question,setQuestion,'Write a question (12–300 characters)',true)}
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:7}}>{categories.map(c=><TouchableOpacity key={c} onPress={()=>setCategory(c)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,backgroundColor:category===c?theme.colors.G:theme.colors.DARK,borderWidth:1,borderColor:theme.colors.GLASS_BORDER}}><Text style={{fontSize:11,color:category===c?'#000':theme.colors.TEXT_PRIMARY}}>{c}</Text></TouchableOpacity>)}</View>
-    <View style={{flexDirection:'row',gap:8}}>{button(editing?'Save changes':'Save draft',()=>void run(editing?{action:'edit',id:editing,question,category}:{action:'create',date,question,category},editing?'Draft updated':'Draft created',),true,question.trim().length<12||(!editing&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)))}{editing?button('Cancel',()=>{setEditing(null);setQuestion('')}):null}</View>
+    <View style={{flexDirection:'row',gap:8}}>{button(editing?'Save changes':'Save draft',()=>void run(editing?{action:'edit',id:editing,question,category}:{action:'create',date,question,category},editing?'Draft updated':'Draft created',),true,question.trim().length<12||(!editing&&!/^\d{4}-\d{2}-\d{2}$/.test(date)))}{editing?button('Cancel',()=>{setEditing(null);setQuestion('')}):null}</View>
    </View>
    {!!error&&<Text accessibilityRole="alert" style={{color:'#ff7777'}}>{error}</Text>}{!!message&&<Text style={{color:theme.colors.G}}>{message}</Text>}
    <Text style={{fontFamily:'Outfit-Bold',fontSize:18,color:theme.colors.TEXT_PRIMARY}}>Editorial queue · {items.length}</Text>
