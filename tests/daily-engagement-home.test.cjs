@@ -8,6 +8,7 @@ test('mobile Daily Challenge home card only renders when challenge is selected f
  const source=fs.readFileSync('src/components/daily-challenges/DailyChallengesCard.tsx','utf8');
  assert.match(source,/api\.get<\{activityType:string\|null;challenge\?:Challenge\|null\}>\('\/api\/daily-engagement'\)/);
  assert.match(source,/if\(!scheduledToday\)return null/);
+ assert.match(source,/Already joined · View entry/);
 });
 
 test('challenge detail and composer prevent repeat participation',()=>{
