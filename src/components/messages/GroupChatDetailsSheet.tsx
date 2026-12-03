@@ -96,7 +96,7 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
         username: item.username, avatar_url: item.avatar_url,
       })));
 
-      if (me?.role === 'owner' || me?.role === 'admin') {
+      if (me?.role === 'owner' || me?.role === 'admin' || conversation?.members_can_invite) {
         const { data: inviteRows } = await supabase.from('group_chat_invites')
           .select('id,created_at,expires_at,max_uses,use_count,revoked_at')
           .eq('conversation_id', conversationId).order('created_at', { ascending: false });
