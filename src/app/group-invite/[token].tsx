@@ -31,7 +31,7 @@ export default function GroupInviteRoute() {
         setMessage('The group invite could not be completed.');
         return;
       }
-      if (user?.id) await NotificationTriggers.onGroupEvent(data);
+      if (user?.id) await NotificationTriggers.onGroupEvent(data, 'member_joined_by_invite');
       router.replace(`/chat/${data}` as any);
     })();
   }, [token, router, user, authLoading]);
