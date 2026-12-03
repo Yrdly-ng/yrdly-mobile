@@ -109,6 +109,10 @@ export class NotificationService {
     await api.post('/api/notifications/group-message', { conversationId, messageId });
   }
 
+  static async createGroupEventNotifications(conversationId: string, auditId: string): Promise<void> {
+    await api.post('/api/notifications/group-event', { conversationId, auditId });
+  }
+
   /**
    * Get notifications for a user
    */
