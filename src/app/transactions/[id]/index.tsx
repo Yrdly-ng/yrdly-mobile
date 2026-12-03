@@ -505,7 +505,7 @@ export default function TransactionDetailScreen() {
         : null;
 
   const canMarkSent = isSeller && tx.status === 'paid';
-  const canConfirmReceipt = isBuyer && (tx.status === 'shipped' || tx.status === 'delivered');
+  const canConfirmReceipt = isBuyer && ['paid', 'shipped', 'delivered'].includes(tx.status);
 
   // Claim funds: seller-only, after item is shipped and 48 hours have passed
   const shippedTime = tx.shipped_at ? new Date(tx.shipped_at).getTime() : 0;
@@ -807,11 +807,16 @@ export default function TransactionDetailScreen() {
               <>
                 <Feather name="box" size={20} color="#000" style={{ marginRight: 8 }} />
                 <Text style={[stylesheet.primaryActionText, { color: '#000' }]}>
-                  Mark Item as Sent
+                  Mark as Handed Over / Dispatched
                 </Text>
               </>
             )}
           </TouchableOpacity>
+        )}
+        {canMarkSent && (
+          <Text style={{ color: theme.colors.MUTED, fontSize: 12, textAlign: 'center', marginBottom: 12 }}>
+            For in-person orders, tap this after the buyer has the item. This starts the 48-hour buyer confirmation window.
+          </Text>
         )}
 
         {canConfirmReceipt && (
@@ -835,6 +840,11 @@ export default function TransactionDetailScreen() {
               </>
             )}
           </TouchableOpacity>
+        )}
+        {canConfirmReceipt && tx.status === 'paid' && (
+          <Text style={{ color: theme.colors.MUTED, fontSize: 12, textAlign: 'center', marginBottom: 12 }}>
+            Already received the item in person? You can confirm here even if the seller has not marked it as handed over. Only confirm after you have the item.
+          </Text>
         )}
 
         {canClaimFunds && (
