@@ -169,6 +169,34 @@ jobs:
           console.log('Firebase project: ' + root.project_info.project_id + '; package: ' + copy.client_info.android_client_info.package_name);
           NODE
 
+      - name: Configure resilient Maven Central mirror
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const root = 'android';
+          const mirror = 'https://maven-central.storage-download.googleapis.com/maven2/';
+          let changed = 0;
+          function walk(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const file = path.join(dir, entry.name);
+              if (entry.isDirectory()) walk(file);
+              else if (/\\.gradle(?:\\.kts)?$/.test(entry.name)) {
+                const kotlinDsl = entry.name.endsWith('.gradle.kts');
+                const source = fs.readFileSync(file, 'utf8');
+                const declaration = kotlinDsl
+                  ? 'maven { url = uri("' + mirror + '") }\\n        mavenCentral()'
+                  : 'maven { url "' + mirror + '" }\\n        mavenCentral()';
+                const updated = source.replace(/mavenCentral\\(\\)/g, () => declaration);
+                if (updated !== source) { fs.writeFileSync(file, updated); changed++; }
+              }
+            }
+          }
+          walk(root);
+          if (!changed) throw new Error('No generated Gradle Maven Central repositories found to mirror.');
+          console.log('Configured Google-hosted Maven Central mirror in ' + changed + ' generated Gradle file(s).');
+          NODE
+
       - name: Build Android APK
         run: |
           cd android
