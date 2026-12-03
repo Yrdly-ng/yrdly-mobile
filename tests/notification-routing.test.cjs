@@ -446,10 +446,10 @@ test('daily-question destinations keep the original question across typed, URL-o
 
 
 test('group message push notifications open the matching group conversation', () => {
-  const route = getMobileNotificationDestination({
+  const destination = route({
     type: 'group_message',
     relatedId: 'fortnite-conversation',
     relatedType: 'conversation',
   });
-  assert.equal(route, '/chat/fortnite-conversation');
+  assert.equal(destination, '/chat/fortnite-conversation');
 });
