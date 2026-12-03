@@ -17,6 +17,12 @@ const destinations = [
   },
   {
     title: 'Daily Engagement Calendar',
+    description: 'Choose which activity appears each Nigeria-local day.',
+    path: '/admin/daily-engagement',
+    icon: 'calendar' as const,
+  },
+  {
+    title: 'Daily Engagement Calendar',
     description: 'Choose whether each Nigeria-local day features a Daily Prompt or a Daily Challenge.',
     path: '/admin/daily-engagement',
     icon: 'calendar' as const,
