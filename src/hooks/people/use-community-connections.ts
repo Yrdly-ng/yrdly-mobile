@@ -282,13 +282,12 @@ export function useCommunityConnections(
   }, [isFetchingMore, hasMoreDiscover, loading, discoverPage, fetchDiscover]);
 
   useEffect(() => {
-    const init = async () => {
-      setLoading(true);
-      await fetchFriendsAndRequests();
-      await fetchDiscover(0, true);
-    };
-    init();
-  }, [activeFilterTab, debouncedSearch, isNearbyActive, profile?.nearby_enabled, nearbyCoordinates, radiusMeters]);
+    void fetchFriendsAndRequests();
+  }, [fetchFriendsAndRequests]);
+
+  useEffect(() => {
+    void fetchDiscover(0, true);
+  }, [fetchDiscover]);
 
   useEffect(() => {
     if (!currentUser) return;
