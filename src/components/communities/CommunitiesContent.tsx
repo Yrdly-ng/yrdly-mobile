@@ -392,7 +392,7 @@ export function CommunitiesContent({
       setBannerFile(null);
       setPrivacy('open');
       await load();
-      Alert.alert('Sent for review', 'Your community will appear after a moderator approves it.');
+      Alert.alert('Sent for review', 'Your club will appear after a moderator approves it.');
     } catch (error: any) {
       Alert.alert('Could not submit', error.message || 'Please try again.');
     } finally {
