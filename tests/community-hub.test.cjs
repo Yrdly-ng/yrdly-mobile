@@ -4,39 +4,29 @@ const fs = require('node:fs');
 
 const read = (file) => fs.readFileSync(file, 'utf8');
 
-test('mobile Communities destination contains People, Businesses and Groups', () => {
+test('Community directory no longer duplicates the People destination', () => {
   const hub = read('src/components/communities/CommunityHub.tsx');
-  for (const expected of [
-    "label: 'People'",
-    "label: 'Businesses'",
-    "label: 'Groups'",
-    '<PeopleDirectory searchQuery={searchQuery} />',
-    '<BusinessHub searchQuery={searchQuery} />',
-    '<CommunitiesContent embedded visible={visible} communityType="interest" searchQuery={searchQuery} hideSearch />',
-  ]) {
-    assert.ok(hub.includes(expected), `Community hub should include ${expected}`);
-  }
+  assert.match(hub, /type CommunitySection = 'businesses' \| 'groups'/);
+  assert.match(hub, /router\.push\('\/\(tabs\)\/catalog\?mode=discover'/);
+  assert.match(hub, /label: 'Businesses'/);
+  assert.match(hub, /label: 'Groups'/);
+  assert.doesNotMatch(hub, /PeopleDirectory/);
 });
 
-test('Explore Communities mode opens the unified hub, not the old directory alone', () => {
-  const discover = read('src/components/people/DiscoverPeopleSection.tsx');
-  assert.match(discover, /import \{ CommunityHub \}/);
-  assert.match(discover, /<CommunityHub searchQuery=\{search\} visible=\{mode === 'communities'\} \/>/);
-});
-
-test('People directory uses the privacy-safe discoverable-people RPC', () => {
-  const people = read('src/components/people/PeopleDirectory.tsx');
+test('People destination consolidates discovery and My Connections', () => {
+  const people = read('src/components/people/DiscoverPeopleSection.tsx');
   for (const expected of [
-    "supabase.rpc('search_discoverable_people'",
-    'p_search: query',
-    'p_filter: filter',
-    'p_limit: PAGE_SIZE',
-    'p_offset: nextPage * PAGE_SIZE',
-    "type PeopleFilter = 'all' | 'mutuals' | 'sellers'",
-    'query.length < 2',
-  ]) {
-    assert.ok(people.includes(expected), `People directory should include ${expected}`);
-  }
+    "type PeopleMode = 'discover' | 'connections'",
+    "label: 'Recommended'",
+    "label: 'Nearby'",
+    "label: 'My Area'",
+    "label: 'Mutual Connections'",
+    "label: 'All People'",
+    'My Connections',
+    "connectionTab === 'sent'",
+    'handleCancelSentRequest',
+  ]) assert.ok(people.includes(expected), `People hub should include ${expected}`);
+  assert.doesNotMatch(people, /CommunityHub|My circle|Sellers/);
 });
 
 test('mobile Groups search remains constrained to interest communities and invitation data carries its type', () => {
