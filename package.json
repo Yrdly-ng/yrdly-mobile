@@ -123,7 +123,8 @@
     "test:maps": "node --test tests/map-model.test.cjs tests/map-location.test.cjs tests/map-query.test.cjs",
     "test:directions": "node --test tests/directions.test.cjs",
     "test:payments": "node --test tests/bank-search.test.cjs tests/booking-milestone-quote.test.cjs tests/event-earnings.test.cjs tests/event-workspace-ui.test.cjs",
-    "test:location-onboarding": "node --test tests/onboarding-location-fallback.test.cjs"
+    "test:location-onboarding": "node --test tests/onboarding-location-fallback.test.cjs",
+    "test:group-chat": "node --test tests/group-chat-architecture.test.cjs"
   },
   "private": true
 }
