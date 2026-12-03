@@ -29,7 +29,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    captureAppError(error, 'app.error_boundary');
+    const screenTag = this.props.screenName?.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+    captureAppError(error, screenTag ? `app.error_boundary.${screenTag}` : 'app.error_boundary');
     if (!__DEV__) return;
     const prefix = `[ErrorBoundary${this.props.screenName ? `:${this.props.screenName}` : ''}]`;
     console.error(`${prefix} Caught:`, error.message);
