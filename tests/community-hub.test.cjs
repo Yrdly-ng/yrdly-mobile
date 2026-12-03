@@ -32,7 +32,7 @@ test('People directory uses the privacy-safe discoverable-people RPC', () => {
     'p_filter: filter',
     'p_limit: PAGE_SIZE',
     'p_offset: nextPage * PAGE_SIZE',
-    "type PeopleFilter = 'all' | 'mutuals' | 'sellers'",
+    "type PeopleFilter = 'all' | 'neighbors' | 'mutuals'",
     'query.length < 2',
   ]) {
     assert.ok(people.includes(expected), `People directory should include ${expected}`);
