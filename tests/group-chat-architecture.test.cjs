@@ -87,3 +87,11 @@ test("mobile group event notifications identify the exact audit action", () => {
   assert.match(messages, /'group_created'/);
   assert.match(read("src/app/group-invite/[token].tsx"), /'member_joined_by_invite'/);
 });
+
+test("mobile group notifications preflight conversation access", () => {
+  const routing = read("src/lib/notifications/notification-routing.ts");
+  for (const type of ["group_invite", "group_update", "group_mention"]) {
+    assert.ok(routing.includes(type), "mobile routing must include " + type);
+  }
+  assert.match(routing, /table: 'conversations'/);
+});
