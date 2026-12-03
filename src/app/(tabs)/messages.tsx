@@ -372,6 +372,31 @@ export default function MessagesTab() {
     router.push(`/chat/new?participant_id=${participantId}&type=friend` as any);
   };
 
+  const createGroupChat = async () => {
+    if (groupTitle.trim().length < 2 || selectedGroupMemberIds.length < 1 || creatingGroup) return;
+    setCreatingGroup(true);
+    try {
+      const { data, error } = await supabase.rpc('create_group_conversation', {
+        p_title: groupTitle.trim(),
+        p_description: groupDescription.trim() || null,
+        p_member_ids: selectedGroupMemberIds,
+      });
+      if (error) throw error;
+      const conversationId = typeof data === 'string' ? data : (data as any)?.id;
+      if (!conversationId) throw new Error('The group could not be created.');
+      setShowCreateGroup(false);
+      setGroupTitle('');
+      setGroupDescription('');
+      setSelectedGroupMemberIds([]);
+      await fetchConversations();
+      router.push(`/chat/${conversationId}` as any);
+    } catch (error: any) {
+      Alert.alert('Could not create group', error?.message || 'Please try again.');
+    } finally {
+      setCreatingGroup(false);
+    }
+  };
+
   const filteredConversations = useMemo(() => {
     return conversations.filter((c) => {
       if (activeFilter === 'friends' && c.type !== 'friend') return false;
