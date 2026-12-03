@@ -409,7 +409,10 @@ function ChatContent() {
     const { data } = await supabase.from('conversations').select('*').eq('id', id).single();
     if (context !== requestContext.current) return;
     if (data) {
-      if (data.type === 'group') setOtherUser(null);
+      if (data.type === 'group') {
+        setOtherUser(null);
+        void supabase.rpc('unhide_group_conversation', { p_conversation_id: data.id }).then(() => {});
+      }
       let resolvedMeta: ConversationMeta = { ...data };
       const otherId = data.type === 'group' ? null : data.participant_ids?.find((pid: string) => pid !== user.id);
 
