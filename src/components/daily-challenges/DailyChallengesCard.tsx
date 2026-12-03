@@ -33,7 +33,7 @@ function rewardCopy(reward?: Reward | null) {
 
 function challengeHashtag(challenge: Challenge) {
   const source = (challenge.slug || challenge.title).replace(/[^a-zA-Z0-9 -]/g, '').trim();
-  return '#' + source.split(/[-\\s]+/).filter(Boolean).map(word => word[0].toUpperCase() + word.slice(1)).join('');
+  return '#' + source.split(/[-\s]+/).filter(Boolean).map(word => word[0].toUpperCase() + word.slice(1)).join('');
 }
 
 export default function DailyChallengesCard() {
