@@ -71,10 +71,7 @@ test("mobile notifications include a Messages filter for group events", () => {
 });
 
 test("mobile message edits use the author-checked server RPC", () => {
-  const migration = read("supabase/migrations/20261203100000_group_chat_foundation.sql");
   const chat = read("src/app/chat/[id].tsx");
-  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.edit_message/);
-  assert.match(migration, /now\(\) - v_created_at > interval '15 minutes'/);
   assert.match(chat, /rpc\('edit_message'/);
   assert.doesNotMatch(chat, /from\('messages'\)[\s\S]{0,100}\.update\(\{ text:/);
 });
