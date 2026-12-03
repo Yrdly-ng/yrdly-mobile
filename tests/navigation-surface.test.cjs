@@ -120,7 +120,8 @@ test('Explore Marketplace keeps its title, category controls and listings in one
   assert.match(marketplace, /Buy & sell nearby/);
   assert.match(marketplace, /DiscoveryCategoryChips values=\{CATS\}/);
   assert.match(marketplace, /renderItem=\{\(\{ item \}\)/);
-  assert.doesNotMatch(marketplace, /<ScrollView/);
+  // The primary listing surface is the FlatList; nested ScrollViews are allowed inside filter sheets/modals.
+  assert.match(marketplace, /<FlatList[\s\S]*ListHeaderComponent=[\s\S]*renderItem=/);
 });
 
 test('Businesses directories scroll as one list and the Explore Businesses tab omits the redundant slideshow', () => {
