@@ -255,7 +255,6 @@ export default function TransactionDetailScreen() {
       for (const profile of (profilesResult.error ? [] : (profilesResult.data ?? []))) {
         profileMap.set(profile.id, profile);
       }
-      if (error) throw error;
 
       // item_id is polymorphic, so resolve it directly against the correct
       // source table below instead of relying on a PostgREST relationship.
