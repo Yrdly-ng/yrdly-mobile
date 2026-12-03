@@ -142,7 +142,7 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
             No people found
           </Text>
           <Text style={{ color: theme.colors.LABEL, fontSize: 13, textAlign: 'center', marginTop: 8 }}>
-            Try another name or username.
+            {filter === 'neighbors' ? 'Set your home state, LGA and ward in your profile to find people in your area.' : 'Try another name or username.'}
           </Text>
         </View>
       ) : (
