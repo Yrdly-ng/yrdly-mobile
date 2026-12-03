@@ -47,6 +47,7 @@ export function getMobileNotificationDestination(input: NotificationRouteInput):
       return profileId ? `/profile/${profileId}` : '/(tabs)/catalog?tab=Discover&mode=circle';
     }
     case 'message':
+    case 'group_message':
     case 'message_reaction':
     case 'group_invite':
     case 'group_update':
@@ -243,7 +244,7 @@ export function getNotificationTarget(data: Record<string, unknown>): {
       : { table: 'communities', id: communityId, fallback: '/communities' };
   }
   if (
-    ['message', 'message_reaction', 'marketplace_message', 'group_invite', 'group_update', 'group_mention'].includes(type) ||
+    ['message', 'group_message', 'message_reaction', 'marketplace_message', 'group_invite', 'group_update', 'group_mention'].includes(type) ||
     (type === 'catalog_item_inquiry' &&
       (data.relatedType === 'conversation' || data.conversationId || data.conversation_id))
   ) {
@@ -403,7 +404,7 @@ export function shouldSuppressForegroundNotification(
   const type = typeof data.type === 'string' ? data.type : '';
   const conversationId = firstId(data.conversationId, data.conversation_id);
   if (
-    ['message', 'message_reaction', 'marketplace_message', 'catalog_item_inquiry'].includes(type) &&
+    ['message', 'group_message', 'message_reaction', 'marketplace_message', 'catalog_item_inquiry'].includes(type) &&
     conversationId
   ) {
     return pathname === `/chat/${conversationId}`;
