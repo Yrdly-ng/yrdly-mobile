@@ -1683,6 +1683,18 @@ function ChatContent() {
         )}
       </View>
 
+      {meta?.type === 'group' && user && (
+        <GroupChatDetailsSheet
+          visible={showGroupDetails}
+          onClose={() => setShowGroupDetails(false)}
+          conversationId={meta.id}
+          currentUserId={user.id}
+          theme={theme}
+          onUpdated={() => { void fetchMeta(); }}
+          onLeave={() => router.replace('/(tabs)/messages' as any)}
+        />
+      )}
+
       {/* Item context banner */}
       {meta?.item_title && (
         <TouchableOpacity
