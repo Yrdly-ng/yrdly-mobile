@@ -55,6 +55,7 @@ export function DiscoverPeopleSection({
     radiusMeters,
     setRadiusMeters,
     loading,
+    actionInProgress,
     isFetchingMore,
     hasMoreDiscover,
     loadMoreDiscover,
