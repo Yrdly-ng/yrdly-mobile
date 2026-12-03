@@ -257,36 +257,12 @@ export default function TransactionDetailScreen() {
       }
       if (error) throw error;
 
-      const postItem = Array.isArray(data.post_item) ? data.post_item[0] : data.post_item;
-      const catalogItem = Array.isArray(data.catalog_item)
-        ? data.catalog_item[0]
-        : data.catalog_item;
-
+      // item_id is polymorphic, so resolve it directly against the correct
+      // source table below instead of relying on a PostgREST relationship.
       let itemObj: { id: string; title: string; images: string[] | null; price: number } | null =
         null;
 
-      if (postItem) {
-        const imgs = [
-          ...parseImageUrls(postItem.image_urls),
-          ...parseImageUrls(postItem.image_url),
-        ];
-        itemObj = {
-          id: postItem.id,
-          title: postItem.title || postItem.text || 'Item',
-          images: imgs.length > 0 ? imgs : null,
-          price: postItem.price,
-        };
-      } else if (catalogItem) {
-        const imgs = parseImageUrls(catalogItem.images);
-        itemObj = {
-          id: catalogItem.id,
-          title: catalogItem.title || 'Item',
-          images: imgs.length > 0 ? imgs : null,
-          price: catalogItem.price,
-        };
-      }
-
-      // Fallback: If joined relationship returned null, fetch directly using item_id
+      // Fetch the item independently using item_id
       if (!itemObj && data.item_id) {
         const isCatalog = data.item_type === 'catalog';
 
