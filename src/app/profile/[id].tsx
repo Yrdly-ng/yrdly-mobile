@@ -11,7 +11,6 @@ import {
   Share,
 } from 'react-native';
 import { Image } from 'expo-image';
-import * as Clipboard from 'expo-clipboard';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase/supabase';
@@ -279,18 +278,6 @@ export default function OtherUserProfileScreen() {
     }
   };
 
-  const handleCopyProfileLink = async () => {
-    if (!profile?.id) return;
-    const profileUrl = `https://app.yrdly.ng/profile/${encodeURIComponent(profile.id)}`;
-    try {
-      await Clipboard.setStringAsync(profileUrl);
-      Alert.alert('Link copied', 'Profile link copied to your clipboard.');
-    } catch (error) {
-      console.error('Unable to copy profile link:', error);
-      Alert.alert('Could not copy link', 'Please try sharing the profile instead.');
-    }
-  };
-
   const handleMessage = async () => {
     if (!currentUser || !currentProfile || !profile) return;
     try {
@@ -450,7 +437,6 @@ export default function OtherUserProfileScreen() {
             if (isOwnProfile) {
               Alert.alert('Profile options', '', [
                 { text: 'Share profile', onPress: handleShareProfile },
-                { text: 'Copy profile link', onPress: handleCopyProfileLink },
                 { text: 'Cancel', style: 'cancel' },
               ]);
               return;
@@ -629,29 +615,7 @@ export default function OtherUserProfileScreen() {
                 </Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[
-                  stylesheet.btnAction,
-                  {
-                    backgroundColor: theme.colors.SURFACE,
-                    borderColor: theme.colors.GLASS_BORDER,
-                    borderWidth: 1,
-                  },
-                ]}
-                onPress={handleCopyProfileLink}
-                accessibilityRole="button"
-                accessibilityLabel="Copy profile link"
-              >
-                <Ionicons
-                  name="copy-outline"
-                  size={16}
-                  color={theme.colors.TEXT_PRIMARY}
-                  style={{ marginRight: 6 }}
-                />
-                <Text style={[stylesheet.btnActionTxt, { color: theme.colors.TEXT_PRIMARY }]}>
-                  Copy link
-                </Text>
-              </TouchableOpacity>
+              
 
               {isFollowing && isFollower && (
                 <TouchableOpacity
