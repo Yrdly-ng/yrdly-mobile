@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import { captureAppError, recordAuthDiagnostic, trackAccountCreated } from '../telemetry';
+import { readNativeSignupAttribution } from '../telemetry/acquisition';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -123,7 +124,10 @@ export class AuthService {
         };
       }
 
-      if (data.user) trackAccountCreated(data.user.id, 'email');
+      if (data.user) {
+        const attribution = await readNativeSignupAttribution();
+        trackAccountCreated(data.user.id, 'email', attribution);
+      }
       return { user: data.user, session: data.session, error: null };
     } catch (error) {
       console.error('Sign up error:', error);
@@ -236,7 +240,7 @@ export class AuthService {
 
       stage = 'session_validation';
       if (!sessionResult.data.session) throw new Error('Unable to create a sign-in session.');
-      this.trackRecentProviderSignup(sessionResult.data.session.user, provider);
+      await this.trackRecentProviderSignup(sessionResult.data.session.user, provider);
       recordAuthDiagnostic(provider, 'session_validation');
       recordAuthDiagnostic(provider, 'completed');
       return { data: sessionResult.data, error: null };
@@ -254,11 +258,12 @@ export class AuthService {
     }
   }
 
-  private static trackRecentProviderSignup(user: User, provider: 'google' | 'apple'): void {
+  private static async trackRecentProviderSignup(user: User, provider: 'google' | 'apple'): Promise<void> {
     if (user.app_metadata?.provider !== provider) return;
     const createdAgo = Date.now() - Date.parse(user.created_at);
     if (!Number.isFinite(createdAgo) || createdAgo < -60_000 || createdAgo > 600_000) return;
-    trackAccountCreated(user.id, provider);
+    const attribution = await readNativeSignupAttribution();
+    trackAccountCreated(user.id, provider, attribution);
   }
 
   static signInWithGoogle() {
@@ -279,7 +284,7 @@ export class AuthService {
       const result = await supabase.auth.signInWithIdToken({provider:'apple', token:credential.identityToken, nonce});
       if (result.error) throw result.error;
       if (!result.data.session) throw new Error('Unable to create an Apple sign-in session.');
-      if (result.data.user) this.trackRecentProviderSignup(result.data.user, 'apple');
+      if (result.data.user) await this.trackRecentProviderSignup(result.data.user, 'apple');
       const name = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(' ');
       // Apple supplies the name only on first approval. Profile metadata is not authorization.
       if (name) await supabase.auth.updateUser({data:{full_name:name,name}}).catch(() => undefined);
