@@ -224,23 +224,36 @@ export default function TransactionDetailScreen() {
   const fetchTx = useCallback(async () => {
     if (!id) return;
     try {
+      // Read the escrow row independently. The legacy embedded joins below used
+      // FK names that point to public_profile_data (not public_profiles), and
+      // item_id is polymorphic rather than a declared FK. PostgREST therefore
+      // rejected the entire row and the UI incorrectly reported "not found".
       const { data, error } = await supabase
         .from('escrow_transactions')
         .select(
-          `
-          id, item_id, item_type, amount, commission, seller_amount, status,
-          payment_provider, payluk_tx_ref,
-          created_at, paid_at, shipped_at, delivered_at, completed_at,
-          buyer_id, seller_id,
-          disputes:disputes!disputes_transaction_id_fkey(id, refund_amount, seller_amount, status, resolved_at, created_at),
-          post_item:posts(id, title, text, image_urls, image_url, price),
-          catalog_item:catalog_items(id, title, images, price),
-          buyer:public_profiles!escrow_transactions_buyer_id_fkey(id, name, avatar_url),
-          seller:public_profiles!escrow_transactions_seller_id_fkey(id, name, avatar_url)
-        `
+          'id, item_id, item_type, amount, commission, seller_amount, status, payment_provider, payluk_tx_ref, created_at, paid_at, shipped_at, delivered_at, completed_at, buyer_id, seller_id'
         )
         .eq('id', id)
-        .single();
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Transaction not found');
+
+      // Resolve related records separately so a missing optional item/profile
+      // never makes a real escrow transaction disappear from its detail page.
+      const [disputesResult, profilesResult] = await Promise.all([
+        supabase
+          .from('disputes')
+          .select('id, refund_amount, seller_amount, status, resolved_at, created_at')
+          .eq('transaction_id', data.id),
+        supabase
+          .from('public_profiles')
+          .select('id, name, avatar_url')
+          .in('id', [data.buyer_id, data.seller_id]),
+      ]);
+      const disputesList = disputesResult.error ? [] : (disputesResult.data ?? []);
+      const profileMap = new Map(
+        (profilesResult.error ? [] : (profilesResult.data ?? [])).map((profile: any) => [profile.id, profile])
+      );
       if (error) throw error;
 
       const postItem = Array.isArray(data.post_item) ? data.post_item[0] : data.post_item;
@@ -350,11 +363,7 @@ export default function TransactionDetailScreen() {
         }
       }
 
-      const disputesList = Array.isArray(data.disputes)
-        ? data.disputes
-        : data.disputes
-          ? [data.disputes]
-          : [];
+      // disputesList was loaded independently above; failures here are non-fatal.
       const resolvedDispute = disputesList
         .filter((d: any) => d.status === 'resolved' || (d.refund_amount && d.refund_amount > 0))
         .sort(
@@ -369,8 +378,8 @@ export default function TransactionDetailScreen() {
         item: itemObj,
         disputes: disputesList,
         refund_amount: refundAmount,
-        buyer: Array.isArray(data.buyer) ? (data.buyer[0] ?? null) : data.buyer,
-        seller: Array.isArray(data.seller) ? (data.seller[0] ?? null) : data.seller,
+        buyer: profileMap.get(data.buyer_id) ?? null,
+        seller: profileMap.get(data.seller_id) ?? null,
       } as TxDetail;
       setTx(normalised);
       // Run entrance after data is ready
