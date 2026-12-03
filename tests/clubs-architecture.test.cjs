@@ -25,6 +25,9 @@ test("mobile Club submissions retain moderator approval and interest type", () =
   const service = read("src/lib/communities/community-service.ts");
   assert.match(service, /type: 'interest'/);
   assert.match(service, /approval_status: 'pending'/);
+  assert.match(service, /This club is already awaiting approval/);
+  const directory = read('src/components/communities/CommunitiesContent.tsx');
+  assert.match(directory, /Your club will appear after a moderator approves it/);
   assert.match(service, /static async submitCommunity/);
 });
 
