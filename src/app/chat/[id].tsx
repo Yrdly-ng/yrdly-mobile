@@ -1506,12 +1506,16 @@ function ChatContent() {
 
   const isBusinessChat =
     meta?.type === 'briefcase' || meta?.type === 'business' || !!meta?.business_id;
-  const title = isBusinessChat
-    ? meta?.business_name || meta?.item_title || otherUser?.name || 'Business'
-    : otherUser?.name || 'Chat';
-  const displayAvatar = isBusinessChat
-    ? meta?.business_image || meta?.item_image || otherUser?.avatar_url
-    : otherUser?.avatar_url;
+  const title = meta?.type === 'group'
+    ? meta.title || 'Group chat'
+    : isBusinessChat
+      ? meta?.business_name || meta?.item_title || otherUser?.name || 'Business'
+      : otherUser?.name || 'Chat';
+  const displayAvatar = meta?.type === 'group'
+    ? meta.avatar_url
+    : isBusinessChat
+      ? meta?.business_image || meta?.item_image || otherUser?.avatar_url
+      : otherUser?.avatar_url;
 
   return (
     <KeyboardAvoidingView
@@ -1565,7 +1569,9 @@ function ChatContent() {
             marginHorizontal: 8,
           }}
           onPress={() => {
-            if (isBusinessChat && meta?.business_id) {
+            if (meta?.type === 'group') {
+              setShowGroupDetails(true);
+            } else if (isBusinessChat && meta?.business_id) {
               router.push(`/businesses/${meta.business_id}` as any);
             } else {
               const otherId = meta?.participant_ids?.find((pid: string) => pid !== user?.id);
@@ -1614,7 +1620,7 @@ function ChatContent() {
               {!isBusinessChat && otherUser?.phone_verified && <VerifiedBadge size={15} />}
             </View>
             <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.LABEL }}>
-              {`@${otherUser?.username || otherUser?.name || 'user'}`}
+              {meta?.type === 'group' ? `${meta.participant_ids.length} members · Group chat` : `@${otherUser?.username || otherUser?.name || 'user'}`}
             </Text>
           </View>
         </TouchableOpacity>
@@ -1632,6 +1638,10 @@ function ChatContent() {
               alignItems: 'center',
             }}
             onPress={() => {
+              if (meta?.type === 'group') {
+                setShowGroupDetails(true);
+                return;
+              }
               Alert.alert('Options', '', [
                 { text: 'Cancel', style: 'cancel' },
                 {
