@@ -107,95 +107,111 @@ export default function MessagesTab() {
         .from('conversations')
         .select('*')
         .contains('participant_ids', [user.id])
-        .neq('type', 'group')
         .order('updated_at', { ascending: false });
 
       if (error || !data) return;
+      const conversationIds = data.map((conversation: any) => conversation.id);
+      const groupIds = data.filter((conversation: any) => conversation.type === 'group').map((conversation: any) => conversation.id);
 
-      const { data: unreadData } = await supabase
-        .from('messages')
-        .select('conversation_id')
-        .eq('is_read', false)
-        .neq('sender_id', user.id)
-        .in(
-          'conversation_id',
-          data.map((c: any) => c.id)
-        );
+      const [{ data: unreadData }, { data: groupMemberRows }] = await Promise.all([
+        conversationIds.length
+          ? supabase.from('messages')
+              .select('conversation_id, read_by, sender_id, message_type, deleted_for_everyone_at')
+              .neq('sender_id', user.id)
+              .in('conversation_id', conversationIds)
+          : Promise.resolve({ data: [] as any[] }),
+        groupIds.length
+          ? supabase.from('conversation_members')
+              .select('conversation_id, user_id')
+              .eq('status', 'active')
+              .in('conversation_id', groupIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
 
-      const unreadCounts = (unreadData || []).reduce((acc: Record<string, number>, curr: any) => {
-        acc[curr.conversation_id] = (acc[curr.conversation_id] || 0) + 1;
-        return acc;
-      }, {});
+      const unreadCounts = (unreadData || [])
+        .filter((message: any) => message.message_type !== 'system' && !message.deleted_for_everyone_at && !message.read_by?.includes(user.id))
+        .reduce((acc: Record<string, number>, message: any) => {
+          acc[message.conversation_id] = (acc[message.conversation_id] || 0) + 1;
+          return acc;
+        }, {});
 
-      const otherUserIds = Array.from(
-        new Set(
-          data
-            .map((c: any) => c.participant_ids?.find((id: string) => id !== user.id))
-            .filter(Boolean)
-        )
-      ) as string[];
+      const otherUserIds = Array.from(new Set(
+        data.filter((conversation: any) => conversation.type !== 'group')
+          .map((conversation: any) => conversation.participant_ids?.find((id: string) => id !== user.id))
+          .filter(Boolean)
+      )) as string[];
+      const groupMemberUserIds = Array.from(new Set((groupMemberRows || []).map((row: any) => row.user_id))) as string[];
+      const profileIds = Array.from(new Set([...otherUserIds, ...groupMemberUserIds]));
 
-      let usersMap = new Map();
-      if (otherUserIds.length > 0) {
+      let usersMap = new Map<string, any>();
+      if (profileIds.length > 0) {
         const { data: usersData } = await supabase
           .from('public_profiles')
           .select('id, name, username, avatar_url, is_online, last_seen, phone_verified')
-          .in('id', otherUserIds);
-
-        if (usersData) {
-          usersMap = new Map(usersData.map((u: any) => [u.id, u]));
-        }
+          .in('id', profileIds);
+        if (usersData) usersMap = new Map(usersData.map((profile: any) => [profile.id, profile]));
       }
 
-      const formatted: Conversation[] = data
-        .filter((c: any) => !c.deleted_by?.includes(user.id) || (unreadCounts[c.id] || 0) > 0)
-        .map((c: any) => {
-          const otherId = c.participant_ids?.find((id: string) => id !== user.id);
-          const otherUser = usersMap.get(otherId);
+      const groupMembersByConversation = new Map<string, any[]>();
+      (groupMemberRows || []).forEach((row: any) => {
+        const current = groupMembersByConversation.get(row.conversation_id) || [];
+        current.push(row);
+        groupMembersByConversation.set(row.conversation_id, current);
+      });
 
-          let convType: ConvType = 'friend';
-          if (
-            c.type === 'marketplace' ||
-            (c.item_id && c.type !== 'briefcase' && c.type !== 'business')
-          )
+      const formatted: Conversation[] = data
+        .filter((conversation: any) => conversation.type === 'group'
+          ? !conversation.deleted_by?.includes(user.id)
+          : !conversation.deleted_by?.includes(user.id) || (unreadCounts[conversation.id] || 0) > 0)
+        .map((conversation: any) => {
+          const isGroup = conversation.type === 'group';
+          const otherId = isGroup ? null : conversation.participant_ids?.find((id: string) => id !== user.id);
+          const otherUser = otherId ? usersMap.get(otherId) : null;
+          let convType: ConvType = isGroup ? 'group' : 'friend';
+          if (!isGroup && (conversation.type === 'marketplace' || (conversation.item_id && conversation.type !== 'briefcase' && conversation.type !== 'business')))
             convType = 'marketplace';
-          else if (c.type === 'briefcase' || c.type === 'business' || c.business_id)
+          else if (!isGroup && (conversation.type === 'briefcase' || conversation.type === 'business' || conversation.business_id))
             convType = 'briefcase';
 
-          const isBiz = convType === 'briefcase' || !!c.business_id;
-          const participantName = isBiz
-            ? c.business_name || c.item_title || otherUser?.name || 'Business'
-            : otherUser?.name || c.item_title || 'Neighbour';
-
-          const participantAvatar =
-            isBiz && (c.business_image || c.item_image)
-              ? c.business_image || c.item_image
+          const groupMembers = groupMembersByConversation.get(conversation.id) || [];
+          const groupNames = groupMembers.map((member: any) => usersMap.get(member.user_id)?.name).filter(Boolean);
+          const isBiz = !isGroup && (convType === 'briefcase' || !!conversation.business_id);
+          const participantName = isGroup
+            ? conversation.title || groupNames.slice(0, 3).join(', ') || 'Group chat'
+            : isBiz
+              ? conversation.business_name || conversation.item_title || otherUser?.name || 'Business'
+              : otherUser?.name || conversation.item_title || 'Neighbour';
+          const participantAvatar = isGroup
+            ? conversation.avatar_url || null
+            : isBiz && (conversation.business_image || conversation.item_image)
+              ? conversation.business_image || conversation.item_image
               : otherUser?.avatar_url && !otherUser.avatar_url.startsWith('file://')
                 ? otherUser.avatar_url
                 : null;
 
           return {
-            id: c.id,
+            id: conversation.id,
             type: convType,
+            isGroup,
+            groupMemberCount: isGroup ? groupMembers.length : undefined,
             participantId: otherId || '',
             participantName,
             participantAvatar,
-            participantVerified: !!otherUser?.phone_verified,
-            isOnline: isUserOnline(otherUser?.is_online, otherUser?.last_seen),
-            isAway: getUserActivityStatus(otherUser?.is_online, otherUser?.last_seen) === 'away',
-            lastSeen: otherUser?.last_seen || null,
-            lastMessage: c.last_message_text || c.last_message || 'Tap to chat',
-            timestamp: c.updated_at || c.created_at,
-            unreadCount: unreadCounts[c.id] || 0,
-            context:
-              c.item_title || c.item_id || c.business_name
-                ? {
-                    itemId: c.item_id,
-                    itemTitle: c.item_title || c.business_name,
-                    itemImage: c.item_image || c.business_image,
-                    itemPrice: c.item_price,
-                  }
-                : undefined,
+            participantVerified: !isGroup && !!otherUser?.phone_verified,
+            isOnline: !isGroup && isUserOnline(otherUser?.is_online, otherUser?.last_seen),
+            isAway: !isGroup && getUserActivityStatus(otherUser?.is_online, otherUser?.last_seen) === 'away',
+            lastSeen: !isGroup ? otherUser?.last_seen || null : null,
+            lastMessage: conversation.last_message_text || conversation.last_message || (isGroup ? 'Group chat started' : 'Tap to chat'),
+            timestamp: conversation.last_message_timestamp || conversation.updated_at || conversation.created_at,
+            unreadCount: unreadCounts[conversation.id] || 0,
+            context: !isGroup && (conversation.item_title || conversation.item_id || conversation.business_name)
+              ? {
+                  itemId: conversation.item_id,
+                  itemTitle: conversation.item_title || conversation.business_name,
+                  itemImage: conversation.item_image || conversation.business_image,
+                  itemPrice: conversation.item_price,
+                }
+              : undefined,
           };
         });
 
