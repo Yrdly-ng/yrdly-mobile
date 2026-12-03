@@ -1,0 +1,28 @@
+name: Daily Engagement mobile home checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/components/daily-prompts/DailyPromptCard.tsx'
+      - 'src/components/daily-challenges/DailyChallengesCard.tsx'
+      - 'tests/daily-engagement-home.test.cjs'
+      - '.github/workflows/daily-engagement-home.yml'
+permissions:
+  contents: read
+concurrency:
+  group: daily-engagement-mobile-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 15
+    steps:
+      - uses: useblacksmith/checkout@v1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm install --global pnpm@11.2.2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: node --test tests/daily-engagement-home.test.cjs
