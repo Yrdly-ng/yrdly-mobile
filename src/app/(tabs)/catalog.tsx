@@ -73,7 +73,9 @@ const CATS = [
 function DiscoverSection({ search }: { search: string }) {
   const params = useLocalSearchParams<{ circleMode?: string; mode?: string }>();
   const initialMode =
-    params.circleMode === 'circle' || params.mode === 'circle' ? 'circle' : 'nearby';
+    params.circleMode === 'circle' || params.mode === 'circle' || params.mode === 'connections'
+      ? 'connections'
+      : 'discover';
 
   return <DiscoverPeopleSection search={search} initialMode={initialMode} />;
 }
