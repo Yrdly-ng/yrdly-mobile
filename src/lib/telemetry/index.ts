@@ -237,7 +237,15 @@ export function trackOnboardingMeaningfulAction(actionType: 'community_post' | '
 }
 
 /** Record one account creation per user per app process, without PII. */
-export function trackAccountCreated(userId: string, signupMethod: 'email' | 'google' | 'apple'): void {
+export function trackAccountCreated(
+  userId: string,
+  signupMethod: 'email' | 'google' | 'apple',
+  attribution: Partial<Record<
+    | 'acquisition_first_source' | 'acquisition_first_medium' | 'acquisition_first_campaign'
+    | 'acquisition_last_source' | 'acquisition_last_medium' | 'acquisition_last_campaign',
+    string
+  >> = {},
+): void {
   if (!isUserId(userId) || !['email', 'google', 'apple'].includes(signupMethod) || trackedSignupIds.has(userId)) return;
   initializeTelemetry();
   if (!analytics) return;
@@ -245,6 +253,7 @@ export function trackAccountCreated(userId: string, signupMethod: 'email' | 'goo
   trackedSignupIds.add(userId);
   safely(() => analytics?.capture('account_created', {
     signup_method: signupMethod,
+    ...attribution,
     home_state: currentHomeState,
   }));
 }
