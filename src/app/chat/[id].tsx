@@ -866,7 +866,7 @@ function ChatContent() {
       if (result.data) {
         void import('../../lib/notifications/notification-triggers')
           .then(({ NotificationTriggers }) => meta?.type === 'group'
-            ? NotificationTriggers.onGroupMessageSent(currentConvId, owner)
+            ? NotificationTriggers.onGroupMessageSent(currentConvId, message.id)
             : recipient
               ? NotificationTriggers.onMessageSent(recipient, currentConvId)
               : Promise.resolve())
