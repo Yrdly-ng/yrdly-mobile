@@ -24,8 +24,8 @@ import { Swipeable } from 'react-native-gesture-handler';
 import { getUserActivityStatus, isUserOnline } from '../../lib/activity/online-status';
 import { createMessagesChannel } from '../../lib/messages/realtime';
 import { ReplayLabel } from '../../components/telemetry/ReplayLabel';
-type ConvType = 'friend' | 'marketplace' | 'briefcase';
-type FilterTab = 'all' | 'friends' | 'marketplace' | 'business';
+type ConvType = 'friend' | 'marketplace' | 'briefcase' | 'group';
+type FilterTab = 'all' | 'friends' | 'groups' | 'marketplace' | 'business';
 
 interface Conversation {
   id: string;
@@ -47,6 +47,8 @@ interface Conversation {
     itemPrice?: number;
   };
   deleted_by?: string[];
+  isGroup?: boolean;
+  groupMemberCount?: number;
 }
 
 function timeLabel(ts: string) {
@@ -78,14 +80,20 @@ export default function MessagesTab() {
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [showNewMessage, setShowNewMessage] = useState(false);
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [groupTitle, setGroupTitle] = useState('');
+  const [groupDescription, setGroupDescription] = useState('');
+  const [selectedGroupMemberIds, setSelectedGroupMemberIds] = useState<string[]>([]);
+  const [creatingGroup, setCreatingGroup] = useState(false);
   const [messageableUsers, setMessageableUsers] = useState<
-    { id: string; name: string; avatar_url: string | null; phone_verified?: boolean }[]
+    { id: string; name: string; username?: string | null; avatar_url: string | null; phone_verified?: boolean }[]
   >([]);
   const [loadingMessageableUsers, setLoadingMessageableUsers] = useState(false);
 
   const FILTERS: { key: FilterTab; label: string }[] = [
     { key: 'all', label: 'All' },
     { key: 'friends', label: 'Friends' },
+    { key: 'groups', label: 'Group chats' },
     { key: 'marketplace', label: 'Marketplace' },
     { key: 'business', label: 'Business' },
   ];
