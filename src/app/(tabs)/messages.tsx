@@ -396,46 +396,42 @@ export default function MessagesTab() {
   const handleDeleteConversation = useCallback(
     (conversationId: string) => {
       if (!user) return;
+      const target = conversations.find((conversation) => conversation.id === conversationId);
+      const isGroup = !!target?.isGroup;
       Alert.alert(
-        'Delete Conversation',
-        'Are you sure you want to delete this conversation? This action cannot be undone.',
+        isGroup ? 'Hide group chat' : 'Delete conversation',
+        isGroup ? 'Hide this group from your Messages list? You will remain a member.' : 'Remove this conversation from your Messages list?',
         [
           { text: 'Cancel', style: 'cancel' },
           {
-            text: 'Delete',
+            text: isGroup ? 'Hide' : 'Delete',
             style: 'destructive',
             onPress: async () => {
               try {
-                const { data, error } = await supabase
-                  .from('conversations')
-                  .select('deleted_by')
-                  .eq('id', conversationId)
-                  .single();
-
-                if (error) throw error;
-
-                const currentDeletedBy = data.deleted_by || [];
-                if (!currentDeletedBy.includes(user.id)) {
-                  const newDeletedBy = [...currentDeletedBy, user.id];
-                  const { error: updateError } = await supabase
-                    .from('conversations')
-                    .update({ deleted_by: newDeletedBy })
-                    .eq('id', conversationId);
-
-                  if (updateError) throw updateError;
-
-                  setConversations((prev) => prev.filter((c) => c.id !== conversationId));
+                if (isGroup) {
+                  const { error } = await supabase.rpc('hide_group_conversation', { p_conversation_id: conversationId });
+                  if (error) throw error;
+                } else {
+                  const { data, error } = await supabase.from('conversations').select('deleted_by').eq('id', conversationId).single();
+                  if (error) throw error;
+                  const currentDeletedBy = data.deleted_by || [];
+                  if (!currentDeletedBy.includes(user.id)) {
+                    const { error: updateError } = await supabase.from('conversations')
+                      .update({ deleted_by: [...currentDeletedBy, user.id] }).eq('id', conversationId);
+                    if (updateError) throw updateError;
+                  }
                 }
-              } catch (e) {
-                console.error('Failed to delete conversation', e);
-                Alert.alert('Error', 'Failed to delete conversation.');
+                setConversations((previous) => previous.filter((conversation) => conversation.id !== conversationId));
+              } catch (error: any) {
+                console.error('Failed to hide conversation', error);
+                Alert.alert('Error', error?.message || 'Failed to hide conversation.');
               }
             },
           },
         ]
       );
     },
-    [user]
+    [user, conversations]
   );
 
   const renderRightActions = useCallback(
