@@ -19,6 +19,7 @@ test("mobile interest directory is presented as Clubs with discovery filters", (
   assert.match(directory, /'Create a Club'/);
   assert.match(directory, /'Club name'/);
   assert.match(directory, /'Discover clubs or start one of your own.'/);
+  assert.match(directory, /tab === 'discover'/);
 });
 
 test("mobile Club submissions retain moderator approval and interest type", () => {
@@ -26,6 +27,11 @@ test("mobile Club submissions retain moderator approval and interest type", () =
   assert.match(service, /type: 'interest'/);
   assert.match(service, /approval_status: 'pending'/);
   assert.match(service, /This club is already awaiting approval/);
+  const policy = read('supabase/migrations/20261202004645_community_policy_consolidation.sql');
+  assert.match(policy, /CREATE POLICY communities_insert_authenticated/);
+  assert.match(policy, /type = 'interest'/);
+  assert.match(policy, /approval_status = 'pending'/);
+  assert.match(policy, /u.phone_verified = true/);
   const directory = read('src/components/communities/CommunitiesContent.tsx');
   assert.match(directory, /Your club will appear after a moderator approves it/);
   assert.match(service, /static async submitCommunity/);
