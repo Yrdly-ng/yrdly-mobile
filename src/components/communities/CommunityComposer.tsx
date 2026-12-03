@@ -16,6 +16,7 @@ import { useUnistyles } from 'react-native-unistyles';
 import ImagePicker from 'react-native-image-crop-picker';
 import {
   CommunityService,
+  Community,
   CommunityPost,
   CommunityComment,
 } from '@/lib/communities/community-service';
@@ -27,6 +28,7 @@ import { communityScreenStyles as s } from './community-screen-styles';
 
 export function CommunityComposer({
   communityId,
+  communityType,
   post,
   comment,
   replyTo,
@@ -35,6 +37,7 @@ export function CommunityComposer({
   onSaved,
 }: {
   communityId: string;
+  communityType?: Community['type'];
   post?: CommunityPost;
   comment?: CommunityComment;
   replyTo?: string;
@@ -223,7 +226,7 @@ export function CommunityComposer({
               />
               <View style={s.authorCopy}>
                 <Text style={s.authorName}>{profile?.name || 'You'}</Text>
-                <Text style={s.caption}>Posting to your community</Text>
+                <Text style={s.caption}>Posting to your {communityType === 'interest' ? 'club' : 'community'}</Text>
               </View>
             </View>
             <TextInput
@@ -376,7 +379,7 @@ export function CommunityComposer({
             <View style={[s.overview, { marginBottom: 0 }]}>
               <Text style={s.caption}>
                 Posts and replies are reviewed before publishing. You can track pending submissions
-                in the community. Videos may need a moderator’s review.
+                in the {communityType === 'interest' ? 'club' : 'community'}. Videos may need a moderator’s review.
               </Text>
             </View>
           </ScrollView>
