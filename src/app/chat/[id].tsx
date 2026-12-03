@@ -38,6 +38,7 @@ import { useAppTheme } from '../../context/ThemeContext';
 import { formatPrice } from '../../lib/shared/utils';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
+import { GroupChatDetailsSheet } from '../../components/messages/GroupChatDetailsSheet';
 import { setActiveConversationId } from '../../lib/offline/active-chat-tracker';
 import { useVideoEditor, discardEditedVideo } from '@/hooks/media/use-video-editor';
 import { captureAppError, trackEvent, trackOnboardingMeaningfulAction } from '@/lib/telemetry';
@@ -59,11 +60,21 @@ interface Message {
   local_asset?: MobileFile;
   delivered_by?: string[];
   read_by?: string[];
+  message_type?: 'user' | 'system';
+  system_event?: Record<string, unknown> | null;
+  deleted_for_everyone_at?: string | null;
+  deleted_for_everyone_by?: string | null;
 }
 
 interface ConversationMeta {
   id: string;
-  type: 'friend' | 'marketplace' | 'briefcase' | 'event' | 'business';
+  type: 'friend' | 'marketplace' | 'briefcase' | 'event' | 'business' | 'group';
+  title?: string | null;
+  description?: string | null;
+  avatar_url?: string | null;
+  created_by?: string | null;
+  admin_ids?: string[];
+  members_can_invite?: boolean;
   participant_ids: string[];
   item_id?: string;
   context?: { catalog_item_id?: string; catalog_item_business_id?: string; event_id?: string };
@@ -170,6 +181,9 @@ function ChatContent() {
   }, [isFocused, id]);
 
   const [meta, setMeta] = useState<ConversationMeta | null>(null);
+  const [groupRole, setGroupRole] = useState<'owner' | 'admin' | 'member' | null>(null);
+  const [groupMemberNames, setGroupMemberNames] = useState<Record<string, string>>({});
+  const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [otherUser, setOtherUser] = useState<{
     name: string;
     avatar_url: string | null;
@@ -396,17 +410,11 @@ function ChatContent() {
     if (context !== requestContext.current) return;
     if (data) {
       if (data.type === 'group') {
-        setLoading(false);
-        Alert.alert(
-          'Group chats are unavailable',
-          'Use Communities to talk with people around shared interests.'
-        );
-        router.replace('/(tabs)/messages' as any);
-        return;
+        setOtherUser(null);
+        void supabase.rpc('unhide_group_conversation', { p_conversation_id: data.id }).then(() => {});
       }
-
       let resolvedMeta: ConversationMeta = { ...data };
-      const otherId = data.participant_ids?.find((pid: string) => pid !== user.id);
+      const otherId = data.type === 'group' ? null : data.participant_ids?.find((pid: string) => pid !== user.id);
 
       // If business chat and missing business name/image, attempt lookup
       if ((data.type === 'business' || data.type === 'briefcase' || data.business_id) && otherId) {
@@ -533,12 +541,36 @@ function ChatContent() {
   }, [fetchMeta]);
 
   useEffect(() => {
+    if (!user?.id || meta?.type !== 'group') {
+      setGroupRole(null);
+      setGroupMemberNames({});
+      return;
+    }
+    let active = true;
+    void supabase.from('conversation_members')
+      .select('user_id,role')
+      .eq('conversation_id', meta.id)
+      .eq('status', 'active')
+      .then(async ({ data }) => {
+        if (!active) return;
+        const rows = data || [];
+        setGroupRole((rows.find((row: any) => row.user_id === user.id)?.role as 'owner' | 'admin' | 'member' | undefined) || null);
+        const ids = rows.map((row: any) => row.user_id);
+        const { data: profiles } = ids.length
+          ? await supabase.from('public_profiles').select('id,name').in('id', ids)
+          : { data: [] as any[] };
+        if (active) setGroupMemberNames(Object.fromEntries((profiles || []).map((profile: any) => [profile.id, profile.name || 'YRDLY member'])));
+      });
+    return () => { active = false; };
+  }, [meta?.id, meta?.type, user?.id]);
+
+  useEffect(() => {
     if (!id || id === 'new' || !user || !isFocused) return;
     supabase
       .from('notifications')
       .delete()
       .eq('user_id', user.id)
-      .eq('type', 'message')
+      .in('type', ['message', 'group_invite'])
       .eq('related_id', id)
       .then();
   }, [id, user, isFocused]);
@@ -818,25 +850,29 @@ function ChatContent() {
           row.id === message.id ? { ...confirmed, local_status: 'sent' } : row
         )
       );
-      void supabase
-        .from('conversations')
-        .update({
-          last_message_text: message.text,
-          updated_at: confirmed.created_at,
-          deleted_by: [],
-        })
-        .eq('id', currentConvId)
-        .then();
-      const recipient = meta?.participant_ids?.find((pid) => pid !== owner) || paramParticipantId;
+      if (meta?.type !== 'group') {
+        void supabase
+          .from('conversations')
+          .update({
+            last_message_text: message.text,
+            updated_at: confirmed.created_at,
+            deleted_by: [],
+          })
+          .eq('id', currentConvId)
+          .then();
+      }
+      const recipient = meta?.type === 'group' ? null : meta?.participant_ids?.find((pid) => pid !== owner) || paramParticipantId;
       if (message.local_asset) {
         void discardEditedVideo(message.local_asset);
         void discardEditedImage(message.local_asset);
       }
-      if (recipient && result.data) {
+      if (result.data) {
         void import('../../lib/notifications/notification-triggers')
-          .then(({ NotificationTriggers }) =>
-            NotificationTriggers.onMessageSent(recipient, currentConvId)
-          )
+          .then(({ NotificationTriggers }) => meta?.type === 'group'
+            ? NotificationTriggers.onGroupMessageSent(currentConvId, message.id)
+            : recipient
+              ? NotificationTriggers.onMessageSent(recipient, currentConvId)
+              : Promise.resolve())
           .catch(() => {});
       }
       if (id === 'new' && pendingMessages.current.size === 0 && inFlightMessages.current.size === 1)
@@ -886,10 +922,10 @@ function ChatContent() {
           if (!newText.endsWith('(Edited)')) {
             newText = newText + ' (Edited)';
           }
-          const { error: editErr } = await supabase
-            .from('messages')
-            .update({ text: newText })
-            .eq('id', editingMessage.id);
+          const { error: editErr } = await supabase.rpc('edit_message', {
+            p_message_id: editingMessage.id,
+            p_text: newText,
+          });
 
           if (editErr) {
             const msg = editErr.message?.includes('15 minutes')
@@ -906,17 +942,6 @@ function ChatContent() {
           setMessages((prev) =>
             prev.map((m) => (m.id === editingMessage.id ? { ...m, text: newText } : m))
           );
-
-          // Optimistically update conversation if this was the last message
-          const isLatest =
-            messages.length > 0 && messages[messages.length - 1].id === editingMessage.id;
-          if (isLatest) {
-            supabase
-              .from('conversations')
-              .update({ last_message_text: newText })
-              .eq('id', id)
-              .then();
-          }
 
           setEditingMessage(null);
           setSending(false);
@@ -1057,11 +1082,13 @@ function ChatContent() {
   const handleMessageLongPress = (item: Message) => {
     if (!user) return;
 
+    if (item.message_type === 'system' || item.deleted_for_everyone_at) return;
     const isMine = item.sender_id === user.id;
     const msgTime = new Date(item.created_at).getTime();
     const now = new Date().getTime();
     const diffMins = (now - msgTime) / (1000 * 60);
-    const canDeleteForEveryone = isMine && diffMins <= 15;
+    const canDeleteForEveryone = (isMine && diffMins <= 15) ||
+      (!isMine && meta?.type === 'group' && (groupRole === 'owner' || groupRole === 'admin') && diffMins <= 30);
 
     const options: import('react-native').AlertButton[] = [
       {
@@ -1069,11 +1096,7 @@ function ChatContent() {
         style: 'destructive' as const,
         onPress: async () => {
           try {
-            const newDeletedBy = [...(item.deleted_by || []), user.id];
-            const { error: delMeErr } = await supabase
-              .from('messages')
-              .update({ deleted_by: newDeletedBy })
-              .eq('id', item.id);
+            const { error: delMeErr } = await supabase.rpc('delete_message_for_me', { p_message_id: item.id });
 
             if (delMeErr) {
               Alert.alert('Error', 'Failed to delete message. Please try again.');
@@ -1088,7 +1111,7 @@ function ChatContent() {
       },
     ];
 
-    if (canDeleteForEveryone) {
+    if (isMine && diffMins <= 15 && !item.deleted_for_everyone_at) {
       options.push({
         text: 'Edit',
         onPress: () => {
@@ -1096,57 +1119,27 @@ function ChatContent() {
           setInputText((item.text || item.content || '').replace(' (Edited)', ''));
         },
       });
+    }
+    if (canDeleteForEveryone) {
       options.push({
         text: 'Delete for everyone',
         style: 'destructive' as const,
         onPress: async () => {
           try {
-            const { error: delErr } = await supabase
-              .from('messages')
-              .update({
-                text: 'This message was deleted',
-                media_url: null,
-                media_type: null,
-                image_url: null,
-                video_url: null,
-              })
-              .eq('id', item.id);
-
-            if (delErr) {
-              const msg = delErr.message?.includes('15 minutes')
-                ? 'You can only delete messages within 15 minutes of sending.'
-                : delErr.message?.includes('sender')
-                  ? 'You can only delete your own messages.'
-                  : 'Failed to delete message. Please try again.';
-              Alert.alert('Cannot Delete', msg);
-              return;
-            }
-
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === item.id
-                  ? {
-                      ...m,
-                      text: 'This message was deleted',
-                      media_url: undefined,
-                      image_url: undefined,
-                      video_url: undefined,
-                      media_type: undefined,
-                    }
-                  : m
-              )
-            );
-
-            const isLatest = messages.length > 0 && messages[messages.length - 1].id === item.id;
-            if (isLatest) {
-              supabase
-                .from('conversations')
-                .update({ last_message_text: 'This message was deleted' })
-                .eq('id', id)
-                .then();
-            }
-          } catch (e) {
-            console.error('Failed to delete message for everyone:', e);
+            const { error: delErr } = await supabase.rpc('delete_message_for_everyone', { p_message_id: item.id });
+            if (delErr) throw delErr;
+            setMessages((prev) => prev.map((message) => message.id === item.id ? {
+              ...message,
+              text: 'This message was deleted',
+              media_url: undefined,
+              image_url: undefined,
+              video_url: undefined,
+              media_type: undefined,
+              deleted_for_everyone_at: new Date().toISOString(),
+              deleted_for_everyone_by: user.id,
+            } : message));
+          } catch (error: any) {
+            Alert.alert('Cannot delete message', error?.message || 'The message could not be deleted.');
           }
         },
       });
@@ -1179,12 +1172,23 @@ function ChatContent() {
       );
     }
 
+    if (item.message_type === 'system') {
+      return (
+        <View style={{ alignItems: 'center', paddingVertical: 7, paddingHorizontal: 24 }}>
+          <Text style={{ color: theme.colors.LABEL, fontSize: 11, textAlign: 'center', backgroundColor: theme.colors.SURFACE_ALT, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16 }}>
+            {item.text || 'Group update'}
+          </Text>
+        </View>
+      );
+    }
+
     // Hide message if deleted by current user
     if (item.deleted_by?.includes(user?.id || '')) {
       return null;
     }
 
     const isMine = item.sender_id === user?.id;
+    const senderName = meta?.type === 'group' && !isMine ? groupMemberNames[item.sender_id] : null;
     const msgText = item.text || item.content || '';
     const reference = item.media_url || item.image_url || item.video_url;
     const mediaType =
@@ -1201,6 +1205,9 @@ function ChatContent() {
 
     return (
       <View style={[stylesheet.msgRow, isMine ? stylesheet.msgRowRight : stylesheet.msgRowLeft]}>
+        {!isMine && senderName ? (
+          <Text style={{ color: theme.colors.LABEL, fontSize: 11, marginLeft: 8, marginBottom: 3 }}>{senderName}</Text>
+        ) : null}
         <TouchableOpacity
           activeOpacity={0.9}
           onLongPress={() => handleMessageLongPress(item)}
@@ -1494,12 +1501,16 @@ function ChatContent() {
 
   const isBusinessChat =
     meta?.type === 'briefcase' || meta?.type === 'business' || !!meta?.business_id;
-  const title = isBusinessChat
-    ? meta?.business_name || meta?.item_title || otherUser?.name || 'Business'
-    : otherUser?.name || 'Chat';
-  const displayAvatar = isBusinessChat
-    ? meta?.business_image || meta?.item_image || otherUser?.avatar_url
-    : otherUser?.avatar_url;
+  const title = meta?.type === 'group'
+    ? meta.title || 'Group chat'
+    : isBusinessChat
+      ? meta?.business_name || meta?.item_title || otherUser?.name || 'Business'
+      : otherUser?.name || 'Chat';
+  const displayAvatar = meta?.type === 'group'
+    ? meta.avatar_url
+    : isBusinessChat
+      ? meta?.business_image || meta?.item_image || otherUser?.avatar_url
+      : otherUser?.avatar_url;
 
   return (
     <KeyboardAvoidingView
@@ -1553,7 +1564,9 @@ function ChatContent() {
             marginHorizontal: 8,
           }}
           onPress={() => {
-            if (isBusinessChat && meta?.business_id) {
+            if (meta?.type === 'group') {
+              setShowGroupDetails(true);
+            } else if (isBusinessChat && meta?.business_id) {
               router.push(`/businesses/${meta.business_id}` as any);
             } else {
               const otherId = meta?.participant_ids?.find((pid: string) => pid !== user?.id);
@@ -1602,7 +1615,7 @@ function ChatContent() {
               {!isBusinessChat && otherUser?.phone_verified && <VerifiedBadge size={15} />}
             </View>
             <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.LABEL }}>
-              {`@${otherUser?.username || otherUser?.name || 'user'}`}
+              {meta?.type === 'group' ? `${meta.participant_ids.length} members · Group chat` : `@${otherUser?.username || otherUser?.name || 'user'}`}
             </Text>
           </View>
         </TouchableOpacity>
@@ -1620,6 +1633,10 @@ function ChatContent() {
               alignItems: 'center',
             }}
             onPress={() => {
+              if (meta?.type === 'group') {
+                setShowGroupDetails(true);
+                return;
+              }
               Alert.alert('Options', '', [
                 { text: 'Cancel', style: 'cancel' },
                 {
@@ -1660,6 +1677,18 @@ function ChatContent() {
           </TouchableOpacity>
         )}
       </View>
+
+      {meta?.type === 'group' && user && (
+        <GroupChatDetailsSheet
+          visible={showGroupDetails}
+          onClose={() => setShowGroupDetails(false)}
+          conversationId={meta.id}
+          currentUserId={user.id}
+          theme={theme}
+          onUpdated={() => { void fetchMeta(); }}
+          onLeave={() => router.replace('/(tabs)/messages' as any)}
+        />
+      )}
 
       {/* Item context banner */}
       {meta?.item_title && (
@@ -1906,7 +1935,7 @@ function ChatContent() {
                   maxHeight: 96,
                   padding: 0,
                 }}
-                placeholder="Message…"
+                placeholder={meta?.type === "group" ? "Message… use @username to mention" : "Message…"}
                 placeholderTextColor={theme.colors.LABEL}
                 value={inputText}
                 onChangeText={setInputText}

@@ -85,6 +85,8 @@ export default function CommunityFeedScreen() {
           ? membership!.role
           : '';
   const leader = ['staff', 'owner', 'admin', 'moderator'].includes(role);
+  const communityLabel = community?.type === 'interest' ? 'club' : 'community';
+  const communityTitle = community?.type === 'interest' ? 'Club' : 'Community';
   useNotificationRouteAcknowledgement(!loading && !!community);
   const load = useCallback(
     async (resetPages = false) => {
@@ -298,12 +300,12 @@ export default function CommunityFeedScreen() {
     const options: CommunityActionOption[] = [];
     if (active || role === 'staff')
       options.push({
-        label: leader ? 'Manage community' : 'Members',
+        label: leader ? `Manage ${communityLabel}` : 'Members',
         run: () => setManaging(true),
       });
     if (community?.privacy !== 'invite')
       options.push({
-        label: 'Share community',
+        label: `Share ${communityLabel}`,
         run: () => {
           void Share.share({
             message: `Join ${community?.name} on YRDLY: https://app.yrdly.ng/communities/${id}`,
@@ -312,20 +314,20 @@ export default function CommunityFeedScreen() {
       });
     if (active)
       options.push({
-        label: 'Leave community',
+        label: `Leave ${communityLabel}`,
         destructive: true,
         run: () => {
           if (role === 'owner') {
             Alert.alert(
               'Transfer ownership first',
-              'Offer ownership to another active member in Manage community. You can leave after they accept.'
+              `Offer ownership to another active member in Manage ${communityLabel}. You can leave after they accept.`
             );
             setManaging(true);
             return;
           }
           Alert.alert(
-            'Leave community?',
-            'Your existing contributions will remain. You can rejoin under the community’s admission rules.',
+            `Leave this ${communityLabel}?`,
+            `Your existing contributions will remain. You can rejoin under the ${communityLabel}’s admission rules.`,
             [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Leave', style: 'destructive', onPress: () => void run('leave') },
@@ -333,7 +335,7 @@ export default function CommunityFeedScreen() {
           );
         },
       });
-    setMenu({ title: community?.name || 'Community', options });
+    setMenu({ title: community?.name || communityTitle, options });
   };
   const more = async () => {
     if (!hasMore || loadingMore || revalidating.current || !user || !active) return;
@@ -402,7 +404,7 @@ export default function CommunityFeedScreen() {
         )}
         <View style={s.headerCopy}>
           <Text numberOfLines={1} style={s.headerTitle}>
-            {community?.name || 'Community'}
+            {community?.name || communityTitle}
           </Text>
           {community && (
             <Text style={s.caption}>{community.member_count.toLocaleString()} members</Text>
@@ -412,7 +414,7 @@ export default function CommunityFeedScreen() {
           <TouchableOpacity
             disabled={busy}
             accessibilityRole="button"
-            accessibilityLabel={membership?.is_muted ? 'Unmute community' : 'Mute community'}
+            accessibilityLabel={membership?.is_muted ? `Unmute ${communityLabel}` : `Mute ${communityLabel}`}
             onPress={() => void run('mute', { muted: !membership?.is_muted })}
             style={s.iconButton}
           >
@@ -426,7 +428,7 @@ export default function CommunityFeedScreen() {
         {community && (
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Community options"
+            accessibilityLabel={`${communityTitle} options`}
             onPress={openMenu}
             style={s.iconButton}
           >
@@ -465,7 +467,7 @@ export default function CommunityFeedScreen() {
               )}
               {!community && !error && (
                 <Text style={{ color: theme.colors.LABEL }}>
-                  This community is unavailable, or your invitation has expired.
+                  This {communityLabel} is unavailable, or your invitation has expired.
                 </Text>
               )}
               {community?.banner_url && (
@@ -482,7 +484,7 @@ export default function CommunityFeedScreen() {
                       flexWrap: 'wrap',
                     }}
                   >
-                    <Text style={s.eyebrow}>ABOUT THIS COMMUNITY</Text>
+                    <Text style={s.eyebrow}>{community?.type === 'interest' ? 'ABOUT THIS CLUB' : 'ABOUT THIS COMMUNITY'}</Text>
                     <Text style={s.role}>
                       {community.privacy === 'open'
                         ? 'Open membership'
@@ -497,8 +499,8 @@ export default function CommunityFeedScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={
                         ['owner', 'admin', 'moderator', 'staff'].includes(role)
-                          ? 'Manage community and members'
-                          : 'View community members'
+                          ? `Manage ${communityLabel} and members`
+                          : `View ${communityLabel} members`
                       }
                       style={[s.postAction, { gap: 8 }]}
                       onPress={() => setManaging(true)}
@@ -506,7 +508,7 @@ export default function CommunityFeedScreen() {
                       <UsersThree size={20} color={theme.colors.G} />
                       <Text style={s.buttonLabel}>
                         {['owner', 'admin', 'moderator', 'staff'].includes(role)
-                          ? 'Manage community'
+                          ? `Manage ${communityLabel}`
                           : 'View members'}
                       </Text>
                     </TouchableOpacity>
@@ -519,7 +521,7 @@ export default function CommunityFeedScreen() {
                         onPress={() => setRulesExpanded((value) => !value)}
                         style={[s.postAction, { justifyContent: 'space-between' }]}
                       >
-                        <Text style={s.authorName}>Community rules · {community.rules.length}</Text>
+                        <Text style={s.authorName}>{communityTitle} rules · {community.rules.length}</Text>
                         <CaretDown
                           size={16}
                           color={theme.colors.TEXT_SECONDARY}
@@ -540,7 +542,7 @@ export default function CommunityFeedScreen() {
                 <View>
                   <Text style={{ color: theme.colors.TEXT_PRIMARY }}>
                     {offer.recipient_id === user?.id
-                      ? 'You have been offered ownership. Accepting makes you responsible for this community.'
+                      ? `You have been offered ownership. Accepting makes you responsible for this ${communityLabel}.`
                       : 'Ownership offer awaiting acceptance.'}
                   </Text>
                   {offer.recipient_id === user?.id ? (
@@ -557,19 +559,19 @@ export default function CommunityFeedScreen() {
                 <View>
                   {membership?.status === 'banned' ? (
                     <Text style={{ color: '#ef4444' }}>
-                      You are banned from this community. A community leader must lift the ban
+                      You are banned from this {communityLabel}. A {communityLabel} leader must lift the ban
                       before you can join.
                     </Text>
                   ) : invite ? (
                     <View>
                       <Text style={{ color: theme.colors.TEXT_PRIMARY }}>
-                        You have been invited. Join to see the community’s posts.
+                        You have been invited. Join to see the {communityLabel}’s posts.
                       </Text>
                       {button('Accept invitation', () => void run('accept_invite'))}
                       {button('Decline invitation', () => void run('decline_invite'))}
                     </View>
                   ) : community.privacy === 'open' ? (
-                    button('Join community', () => void run('join'))
+                    button(`Join ${communityLabel}`, () => void run('join'))
                   ) : community.privacy === 'request' ? (
                     request?.status === 'pending' ? (
                       <View>
@@ -601,7 +603,7 @@ export default function CommunityFeedScreen() {
                   <TouchableOpacity
                     style={s.composer}
                     accessibilityRole="button"
-                    accessibilityLabel="Write a post in this community"
+                    accessibilityLabel={`Write a post in this ${communityLabel}`}
                     onPress={() => {
                       setEditing(undefined);
                       setComposing(true);
@@ -634,14 +636,14 @@ export default function CommunityFeedScreen() {
                   {error
                     ? 'Posts couldn’t refresh'
                     : community?.type === 'interest'
-                      ? 'Kick off your group'
+                      ? 'Kick off your club'
                       : 'Start the conversation'}
                 </Text>
                 <Text style={s.emptyBody}>
                   {error
                     ? 'Pull down to try again.'
                     : community?.type === 'interest'
-                      ? 'Introduce yourself, share an idea or ask a question to get your group talking.'
+                      ? 'Introduce yourself, share an idea or ask a question to get your club talking.'
                       : 'Share a useful local update, ask a question or recommend something nearby.'}
                 </Text>
               </View>
@@ -765,6 +767,7 @@ export default function CommunityFeedScreen() {
       {composing && (
         <CommunityComposer
           communityId={id}
+          communityType={community?.type}
           post={editing}
           canAnnounce={['staff', 'owner', 'admin'].includes(role)}
           onClose={() => setComposing(false)}

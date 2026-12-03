@@ -57,7 +57,10 @@ jobs:
       - run: pnpm test:telemetry
       - run: pnpm test:directions
 
+  # Draft PRs run source, type and regression checks without creating native bundles.
+  # Android/iOS bundle compilation is reserved for ready-for-review or manual release validation.
   native-bundles:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:

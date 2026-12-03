@@ -6,7 +6,7 @@ import { PeopleDirectory } from '../people/PeopleDirectory';
 import { BusinessHub } from '../businesses/BusinessHub';
 import { CommunitiesContent } from './CommunitiesContent';
 
-type CommunitySection = 'people' | 'businesses' | 'groups';
+type CommunitySection = 'people' | 'businesses' | 'clubs';
 
 export function CommunityHub({
   searchQuery,
@@ -20,11 +20,11 @@ export function CommunityHub({
   const params = useLocalSearchParams<{ section?: string }>();
   const requestedSection = params.section;
   const [section, setSection] = useState<CommunitySection>(
-    requestedSection === 'businesses' || requestedSection === 'groups' ? requestedSection : 'people',
+    requestedSection === 'businesses' ? 'businesses' : requestedSection === 'clubs' || requestedSection === 'groups' ? 'clubs' : 'people',
   );
   useEffect(() => {
-    if (requestedSection === 'people' || requestedSection === 'businesses' || requestedSection === 'groups') {
-      setSection(requestedSection);
+    if (requestedSection === 'people' || requestedSection === 'businesses' || requestedSection === 'clubs' || requestedSection === 'groups') {
+      setSection(requestedSection === 'groups' ? 'clubs' : requestedSection);
     }
   }, [requestedSection]);
   const selectSection = (nextSection: CommunitySection) => {
@@ -34,7 +34,7 @@ export function CommunityHub({
   const tabs: { key: CommunitySection; label: string }[] = [
     { key: 'people', label: 'People' },
     { key: 'businesses', label: 'Businesses' },
-    { key: 'groups', label: 'Groups' },
+    { key: 'clubs', label: 'Clubs' },
   ];
 
   return (
@@ -86,7 +86,7 @@ export function CommunityHub({
       <View style={{ flex: 1 }}>
         {section === 'people' && visible && <PeopleDirectory searchQuery={searchQuery} />}
         {section === 'businesses' && visible && <BusinessHub searchQuery={searchQuery} />}
-        {section === 'groups' && (
+        {section === 'clubs' && (
           <CommunitiesContent embedded visible={visible} communityType="interest" searchQuery={searchQuery} hideSearch />
         )}
       </View>

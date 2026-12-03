@@ -5,7 +5,7 @@ import { useUnistyles } from 'react-native-unistyles';
 import { supabase } from '../../lib/supabase/supabase';
 import { DiscoverUserCard } from './DiscoverUserCard';
 
-type PeopleFilter = 'all' | 'mutuals' | 'sellers';
+type PeopleFilter = 'recommended' | 'all' | 'neighbors' | 'mutuals';
 
 interface DiscoverablePerson {
   id: string;
@@ -21,7 +21,7 @@ const PAGE_SIZE = 20;
 export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
   const { theme } = useUnistyles();
   const router = useRouter();
-  const [filter, setFilter] = useState<PeopleFilter>('all');
+  const [filter, setFilter] = useState<PeopleFilter>('recommended');
   const [people, setPeople] = useState<DiscoverablePerson[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -31,17 +31,23 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
   const query = searchQuery.trim();
 
   const fetchPage = useCallback(async (nextPage: number, append: boolean) => {
-    if (query.length < 2) return;
+    if (query.length < 2 && filter !== 'recommended') return;
     const request = ++requestId.current;
     setLoading(true);
     setError('');
     try {
-      const { data, error: searchError } = await supabase.rpc('search_discoverable_people', {
-        p_search: query,
-        p_filter: filter,
-        p_limit: PAGE_SIZE,
-        p_offset: nextPage * PAGE_SIZE,
-      });
+      const { data, error: searchError } = filter === 'recommended'
+        ? await supabase.rpc('recommended_people', {
+            p_search: query.length >= 2 ? query : null,
+            p_limit: PAGE_SIZE,
+            p_offset: nextPage * PAGE_SIZE,
+          })
+        : await supabase.rpc('search_discoverable_people', {
+            p_search: query,
+            p_filter: filter,
+            p_limit: PAGE_SIZE,
+            p_offset: nextPage * PAGE_SIZE,
+          });
       if (request !== requestId.current) return;
       if (searchError) throw searchError;
       const rows = ((data || []) as Array<DiscoverablePerson & { avatar_url?: string | null }>).map((person) => ({
@@ -63,7 +69,7 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
 
   useEffect(() => {
     requestId.current += 1;
-    if (query.length < 2) {
+    if (query.length < 2 && filter !== 'recommended') {
       setPeople([]);
       setHasMore(false);
       setLoading(false);
@@ -82,9 +88,10 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
   }, [fetchPage, hasMore, loading, page]);
 
   const filters: { key: PeopleFilter; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'mutuals', label: 'Mutuals' },
-    { key: 'sellers', label: 'Sellers' },
+    { key: 'recommended', label: 'Recommended' },
+    { key: 'all', label: 'All People' },
+    { key: 'neighbors', label: 'My Area' },
+    { key: 'mutuals', label: 'Mutual Connections' },
   ];
 
   return (
@@ -120,7 +127,7 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
         <View style={{ padding: 32, alignItems: 'center' }}>
           <ActivityIndicator color={theme.colors.G} size="large" />
         </View>
-      ) : query.length < 2 ? (
+      ) : query.length < 2 && filter !== 'recommended' ? (
         <View style={{ paddingHorizontal: 24, paddingVertical: 42, alignItems: 'center' }}>
           <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold', fontSize: 16 }}>
             Find people on YRDLY
@@ -142,7 +149,7 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
             No people found
           </Text>
           <Text style={{ color: theme.colors.LABEL, fontSize: 13, textAlign: 'center', marginTop: 8 }}>
-            Try another name or username.
+            {filter === 'neighbors' ? 'Set your home state, LGA and ward in your profile to find people in your area.' : 'Try another name or username.'}
           </Text>
         </View>
       ) : (
@@ -152,7 +159,7 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
           renderItem={({ item }) => (
             <DiscoverUserCard
               user={item}
-              context={filter === 'mutuals' ? 'mutual' : filter === 'sellers' ? 'seller' : 'neighbor'}
+              context={filter === 'mutuals' ? 'mutual' : 'neighbor'}
               onPress={() => router.push(`/profile/${item.id}` as any)}
             />
           )}

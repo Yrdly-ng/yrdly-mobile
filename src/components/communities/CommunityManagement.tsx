@@ -36,6 +36,8 @@ export function CommunityManagement({
 }) {
   const { theme } = useUnistyles();
   const { user } = useAuth();
+  const communityLabel = community.type === 'interest' ? 'club' : 'community';
+  const communityTitle = community.type === 'interest' ? 'Club' : 'Community';
   const router = useRouter();
   const leader = ['owner', 'admin', 'moderator', 'staff'].includes(role);
   const settingsAllowed = ['owner', 'admin', 'staff'].includes(role);
@@ -269,18 +271,18 @@ export function CommunityManagement({
     members: {
       label: 'Members',
       description: leader
-        ? 'The people in your community. Tap a member to see available actions.'
-        : 'Get to know the people in your community.',
+        ? `The people in your ${communityLabel}. Tap a member to see available actions.`
+        : `Get to know the people in your ${communityLabel}.`,
       empty: query.trim() ? 'No members match your search.' : 'No members to show yet.',
     },
     banned: {
       label: 'Banned members',
-      description: 'Review people who are currently blocked from this community and lift bans when appropriate.',
+      description: `Review people who are currently blocked from this ${communityLabel} and lift bans when appropriate.`,
       empty: 'No banned members.',
     },
     requests: {
       label: 'Join requests',
-      description: 'Review who wants to become part of your community.',
+      description: `Review who wants to become part of your ${communityLabel}.`,
       empty: 'You’re all caught up. No join requests to review.',
     },
     invites: {
@@ -290,17 +292,17 @@ export function CommunityManagement({
     },
     review: {
       label: 'Post review',
-      description: 'Check posts and edits before they appear in the community.',
+      description: `Check posts and edits before they appear in the ${communityLabel}.`,
       empty: 'You’re all caught up. Nothing is awaiting review.',
     },
     reports: {
       label: 'Reports',
-      description: 'Review reported content and help keep this space welcoming.',
+      description: `Review reported content and help keep this ${communityLabel} welcoming.`,
       empty: 'No reports to review.',
     },
     settings: {
-      label: 'Settings',
-      description: 'Update your community’s identity, membership and rules.',
+      label: `${communityTitle} settings`,
+      description: `Update your ${communityLabel}’s identity, membership and rules.`,
       empty: '',
     },
   };
@@ -310,7 +312,7 @@ export function CommunityManagement({
         <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1 }}>
           <View style={s.managementHeader}>
             <View style={s.headerCopy}>
-              <Text style={s.managementTitle}>{leader ? 'Manage community' : 'Members'}</Text>
+              <Text style={s.managementTitle}>{leader ? `Manage ${communityLabel}` : 'Members'}</Text>
               <Text style={s.caption} numberOfLines={1}>
                 {community.name}
               </Text>
@@ -381,10 +383,10 @@ export function CommunityManagement({
               <ActivityIndicator color={theme.colors.G} />
             ) : tab === 'settings' ? (
               <View>
-                {title('Community details')}
+                {title(`${communityTitle} details`)}
                 <TextInput
-                  accessibilityLabel="Community name"
-                  placeholder="Community name"
+                  accessibilityLabel={`${communityTitle} name`}
+                  placeholder={community.type === 'interest' ? 'Club name' : 'Community name'}
                   placeholderTextColor={theme.colors.LABEL}
                   style={inputStyle}
                   value={name}
@@ -393,7 +395,7 @@ export function CommunityManagement({
                 />
                 <TextInput
                   accessibilityLabel="Description"
-                  placeholder="Tell people what this community is about"
+                  placeholder={`Tell people what this ${communityLabel} is about`}
                   placeholderTextColor={theme.colors.LABEL}
                   style={inputStyle}
                   value={description}
@@ -410,7 +412,7 @@ export function CommunityManagement({
                 )}
                 {title('Rules (one per line)')}
                 <TextInput
-                  accessibilityLabel="Community rules"
+                  accessibilityLabel={`${communityTitle} rules`}
                   multiline
                   style={inputStyle}
                   value={rules}
@@ -544,7 +546,7 @@ export function CommunityManagement({
                               void run('review_content', {
                                 reviewId: row.id,
                                 decision: 'rejected',
-                                reason: 'Does not meet community rules.',
+                                reason: `Does not meet ${communityLabel} rules.`,
                               }),
                             true
                           )}
@@ -580,7 +582,7 @@ export function CommunityManagement({
                           () =>
                             Alert.alert(
                               'Remove reported content?',
-                              'This permanently removes the content from the community.',
+                              `This permanently removes the content from this ${communityLabel}.`,
                               [
                                 { text: 'Cancel', style: 'cancel' },
                                 {

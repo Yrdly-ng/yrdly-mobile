@@ -48,6 +48,9 @@ export function getMobileNotificationDestination(input: NotificationRouteInput):
     }
     case 'message':
     case 'message_reaction':
+    case 'group_invite':
+    case 'group_update':
+    case 'group_mention':
     case 'marketplace_message': {
       const conversationId = firstId(data?.conversationId, data?.conversation_id, relatedId);
       return conversationId ? `/chat/${conversationId}` : '/(tabs)/messages';
@@ -240,7 +243,7 @@ export function getNotificationTarget(data: Record<string, unknown>): {
       : { table: 'communities', id: communityId, fallback: '/communities' };
   }
   if (
-    ['message', 'message_reaction', 'marketplace_message'].includes(type) ||
+    ['message', 'message_reaction', 'marketplace_message', 'group_invite', 'group_update', 'group_mention'].includes(type) ||
     (type === 'catalog_item_inquiry' &&
       (data.relatedType === 'conversation' || data.conversationId || data.conversation_id))
   ) {

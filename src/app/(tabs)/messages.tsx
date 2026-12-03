@@ -16,6 +16,7 @@ import { Image } from 'expo-image';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { supabase } from '../../lib/supabase/supabase';
+import { NotificationTriggers } from '../../lib/notifications/notification-triggers';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
@@ -24,8 +25,8 @@ import { Swipeable } from 'react-native-gesture-handler';
 import { getUserActivityStatus, isUserOnline } from '../../lib/activity/online-status';
 import { createMessagesChannel } from '../../lib/messages/realtime';
 import { ReplayLabel } from '../../components/telemetry/ReplayLabel';
-type ConvType = 'friend' | 'marketplace' | 'briefcase';
-type FilterTab = 'all' | 'friends' | 'marketplace' | 'business';
+type ConvType = 'friend' | 'marketplace' | 'briefcase' | 'group';
+type FilterTab = 'all' | 'friends' | 'groups' | 'marketplace' | 'business';
 
 interface Conversation {
   id: string;
@@ -47,6 +48,8 @@ interface Conversation {
     itemPrice?: number;
   };
   deleted_by?: string[];
+  isGroup?: boolean;
+  groupMemberCount?: number;
 }
 
 function timeLabel(ts: string) {
@@ -78,14 +81,20 @@ export default function MessagesTab() {
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [showNewMessage, setShowNewMessage] = useState(false);
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [groupTitle, setGroupTitle] = useState('');
+  const [groupDescription, setGroupDescription] = useState('');
+  const [selectedGroupMemberIds, setSelectedGroupMemberIds] = useState<string[]>([]);
+  const [creatingGroup, setCreatingGroup] = useState(false);
   const [messageableUsers, setMessageableUsers] = useState<
-    { id: string; name: string; avatar_url: string | null; phone_verified?: boolean }[]
+    { id: string; name: string; username?: string | null; avatar_url: string | null; phone_verified?: boolean }[]
   >([]);
   const [loadingMessageableUsers, setLoadingMessageableUsers] = useState(false);
 
   const FILTERS: { key: FilterTab; label: string }[] = [
     { key: 'all', label: 'All' },
     { key: 'friends', label: 'Friends' },
+    { key: 'groups', label: 'Group chats' },
     { key: 'marketplace', label: 'Marketplace' },
     { key: 'business', label: 'Business' },
   ];
@@ -99,95 +108,111 @@ export default function MessagesTab() {
         .from('conversations')
         .select('*')
         .contains('participant_ids', [user.id])
-        .neq('type', 'group')
         .order('updated_at', { ascending: false });
 
       if (error || !data) return;
+      const conversationIds = data.map((conversation: any) => conversation.id);
+      const groupIds = data.filter((conversation: any) => conversation.type === 'group').map((conversation: any) => conversation.id);
 
-      const { data: unreadData } = await supabase
-        .from('messages')
-        .select('conversation_id')
-        .eq('is_read', false)
-        .neq('sender_id', user.id)
-        .in(
-          'conversation_id',
-          data.map((c: any) => c.id)
-        );
+      const [{ data: unreadData }, { data: groupMemberRows }] = await Promise.all([
+        conversationIds.length
+          ? supabase.from('messages')
+              .select('conversation_id, read_by, sender_id, message_type, deleted_for_everyone_at')
+              .neq('sender_id', user.id)
+              .in('conversation_id', conversationIds)
+          : Promise.resolve({ data: [] as any[] }),
+        groupIds.length
+          ? supabase.from('conversation_members')
+              .select('conversation_id, user_id')
+              .eq('status', 'active')
+              .in('conversation_id', groupIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
 
-      const unreadCounts = (unreadData || []).reduce((acc: Record<string, number>, curr: any) => {
-        acc[curr.conversation_id] = (acc[curr.conversation_id] || 0) + 1;
-        return acc;
-      }, {});
+      const unreadCounts = (unreadData || [])
+        .filter((message: any) => message.message_type !== 'system' && !message.deleted_for_everyone_at && !message.read_by?.includes(user.id))
+        .reduce((acc: Record<string, number>, message: any) => {
+          acc[message.conversation_id] = (acc[message.conversation_id] || 0) + 1;
+          return acc;
+        }, {});
 
-      const otherUserIds = Array.from(
-        new Set(
-          data
-            .map((c: any) => c.participant_ids?.find((id: string) => id !== user.id))
-            .filter(Boolean)
-        )
-      ) as string[];
+      const otherUserIds = Array.from(new Set(
+        data.filter((conversation: any) => conversation.type !== 'group')
+          .map((conversation: any) => conversation.participant_ids?.find((id: string) => id !== user.id))
+          .filter(Boolean)
+      )) as string[];
+      const groupMemberUserIds = Array.from(new Set((groupMemberRows || []).map((row: any) => row.user_id))) as string[];
+      const profileIds = Array.from(new Set([...otherUserIds, ...groupMemberUserIds]));
 
-      let usersMap = new Map();
-      if (otherUserIds.length > 0) {
+      let usersMap = new Map<string, any>();
+      if (profileIds.length > 0) {
         const { data: usersData } = await supabase
           .from('public_profiles')
           .select('id, name, username, avatar_url, is_online, last_seen, phone_verified')
-          .in('id', otherUserIds);
-
-        if (usersData) {
-          usersMap = new Map(usersData.map((u: any) => [u.id, u]));
-        }
+          .in('id', profileIds);
+        if (usersData) usersMap = new Map(usersData.map((profile: any) => [profile.id, profile]));
       }
 
-      const formatted: Conversation[] = data
-        .filter((c: any) => !c.deleted_by?.includes(user.id) || (unreadCounts[c.id] || 0) > 0)
-        .map((c: any) => {
-          const otherId = c.participant_ids?.find((id: string) => id !== user.id);
-          const otherUser = usersMap.get(otherId);
+      const groupMembersByConversation = new Map<string, any[]>();
+      (groupMemberRows || []).forEach((row: any) => {
+        const current = groupMembersByConversation.get(row.conversation_id) || [];
+        current.push(row);
+        groupMembersByConversation.set(row.conversation_id, current);
+      });
 
-          let convType: ConvType = 'friend';
-          if (
-            c.type === 'marketplace' ||
-            (c.item_id && c.type !== 'briefcase' && c.type !== 'business')
-          )
+      const formatted: Conversation[] = data
+        .filter((conversation: any) => conversation.type === 'group'
+          ? !conversation.deleted_by?.includes(user.id)
+          : !conversation.deleted_by?.includes(user.id) || (unreadCounts[conversation.id] || 0) > 0)
+        .map((conversation: any) => {
+          const isGroup = conversation.type === 'group';
+          const otherId = isGroup ? null : conversation.participant_ids?.find((id: string) => id !== user.id);
+          const otherUser = otherId ? usersMap.get(otherId) : null;
+          let convType: ConvType = isGroup ? 'group' : 'friend';
+          if (!isGroup && (conversation.type === 'marketplace' || (conversation.item_id && conversation.type !== 'briefcase' && conversation.type !== 'business')))
             convType = 'marketplace';
-          else if (c.type === 'briefcase' || c.type === 'business' || c.business_id)
+          else if (!isGroup && (conversation.type === 'briefcase' || conversation.type === 'business' || conversation.business_id))
             convType = 'briefcase';
 
-          const isBiz = convType === 'briefcase' || !!c.business_id;
-          const participantName = isBiz
-            ? c.business_name || c.item_title || otherUser?.name || 'Business'
-            : otherUser?.name || c.item_title || 'Neighbour';
-
-          const participantAvatar =
-            isBiz && (c.business_image || c.item_image)
-              ? c.business_image || c.item_image
+          const groupMembers = groupMembersByConversation.get(conversation.id) || [];
+          const groupNames = groupMembers.map((member: any) => usersMap.get(member.user_id)?.name).filter(Boolean);
+          const isBiz = !isGroup && (convType === 'briefcase' || !!conversation.business_id);
+          const participantName = isGroup
+            ? conversation.title || groupNames.slice(0, 3).join(', ') || 'Group chat'
+            : isBiz
+              ? conversation.business_name || conversation.item_title || otherUser?.name || 'Business'
+              : otherUser?.name || conversation.item_title || 'Neighbour';
+          const participantAvatar = isGroup
+            ? conversation.avatar_url || null
+            : isBiz && (conversation.business_image || conversation.item_image)
+              ? conversation.business_image || conversation.item_image
               : otherUser?.avatar_url && !otherUser.avatar_url.startsWith('file://')
                 ? otherUser.avatar_url
                 : null;
 
           return {
-            id: c.id,
+            id: conversation.id,
             type: convType,
+            isGroup,
+            groupMemberCount: isGroup ? groupMembers.length : undefined,
             participantId: otherId || '',
             participantName,
             participantAvatar,
-            participantVerified: !!otherUser?.phone_verified,
-            isOnline: isUserOnline(otherUser?.is_online, otherUser?.last_seen),
-            isAway: getUserActivityStatus(otherUser?.is_online, otherUser?.last_seen) === 'away',
-            lastSeen: otherUser?.last_seen || null,
-            lastMessage: c.last_message_text || c.last_message || 'Tap to chat',
-            timestamp: c.updated_at || c.created_at,
-            unreadCount: unreadCounts[c.id] || 0,
-            context:
-              c.item_title || c.item_id || c.business_name
-                ? {
-                    itemId: c.item_id,
-                    itemTitle: c.item_title || c.business_name,
-                    itemImage: c.item_image || c.business_image,
-                    itemPrice: c.item_price,
-                  }
-                : undefined,
+            participantVerified: !isGroup && !!otherUser?.phone_verified,
+            isOnline: !isGroup && isUserOnline(otherUser?.is_online, otherUser?.last_seen),
+            isAway: !isGroup && getUserActivityStatus(otherUser?.is_online, otherUser?.last_seen) === 'away',
+            lastSeen: !isGroup ? otherUser?.last_seen || null : null,
+            lastMessage: conversation.last_message_text || conversation.last_message || (isGroup ? 'Group chat started' : 'Tap to chat'),
+            timestamp: conversation.last_message_timestamp || conversation.updated_at || conversation.created_at,
+            unreadCount: unreadCounts[conversation.id] || 0,
+            context: !isGroup && (conversation.item_title || conversation.item_id || conversation.business_name)
+              ? {
+                  itemId: conversation.item_id,
+                  itemTitle: conversation.item_title || conversation.business_name,
+                  itemImage: conversation.item_image || conversation.business_image,
+                  itemPrice: conversation.item_price,
+                }
+              : undefined,
           };
         });
 
@@ -295,7 +320,7 @@ export default function MessagesTab() {
   }, []);
 
   useEffect(() => {
-    if (!showNewMessage || !user) return;
+    if ((!showNewMessage && !showCreateGroup) || !user) return;
     let active = true;
     const loadMessageableUsers = async () => {
       setLoadingMessageableUsers(true);
@@ -322,7 +347,7 @@ export default function MessagesTab() {
 
         const { data: people, error: peopleError } = await supabase
           .from('public_profiles')
-          .select('id, name, avatar_url, phone_verified')
+          .select('id, name, username, avatar_url, phone_verified')
           .in('id', userIds)
           .order('name');
         if (peopleError) throw peopleError;
@@ -341,16 +366,45 @@ export default function MessagesTab() {
     return () => {
       active = false;
     };
-  }, [showNewMessage, user]);
+  }, [showNewMessage, showCreateGroup, user]);
 
   const startDirectMessage = (participantId: string) => {
     setShowNewMessage(false);
     router.push(`/chat/new?participant_id=${participantId}&type=friend` as any);
   };
 
+  const createGroupChat = async () => {
+    if (groupTitle.trim().length < 2 || selectedGroupMemberIds.length < 1 || creatingGroup) return;
+    setCreatingGroup(true);
+    try {
+      const { data, error } = await supabase.rpc('create_group_conversation', {
+        p_title: groupTitle.trim(),
+        p_description: groupDescription.trim() || null,
+        p_member_ids: selectedGroupMemberIds,
+      });
+      if (error) throw error;
+      const conversationId = typeof data === 'string' ? data : (data as any)?.id;
+      if (!conversationId) throw new Error('The group could not be created.');
+      if (user?.id) {
+        await NotificationTriggers.onGroupEvent(conversationId, 'group_created');
+      }
+      setShowCreateGroup(false);
+      setGroupTitle('');
+      setGroupDescription('');
+      setSelectedGroupMemberIds([]);
+      await fetchConversations();
+      router.push(`/chat/${conversationId}` as any);
+    } catch (error: any) {
+      Alert.alert('Could not create group', error?.message || 'Please try again.');
+    } finally {
+      setCreatingGroup(false);
+    }
+  };
+
   const filteredConversations = useMemo(() => {
     return conversations.filter((c) => {
       if (activeFilter === 'friends' && c.type !== 'friend') return false;
+      if (activeFilter === 'groups' && c.type !== 'group') return false;
       if (activeFilter === 'marketplace' && c.type !== 'marketplace') return false;
       if (activeFilter === 'business' && c.type !== 'briefcase') return false;
 
@@ -371,46 +425,42 @@ export default function MessagesTab() {
   const handleDeleteConversation = useCallback(
     (conversationId: string) => {
       if (!user) return;
+      const target = conversations.find((conversation) => conversation.id === conversationId);
+      const isGroup = !!target?.isGroup;
       Alert.alert(
-        'Delete Conversation',
-        'Are you sure you want to delete this conversation? This action cannot be undone.',
+        isGroup ? 'Hide group chat' : 'Delete conversation',
+        isGroup ? 'Hide this group from your Messages list? You will remain a member.' : 'Remove this conversation from your Messages list?',
         [
           { text: 'Cancel', style: 'cancel' },
           {
-            text: 'Delete',
+            text: isGroup ? 'Hide' : 'Delete',
             style: 'destructive',
             onPress: async () => {
               try {
-                const { data, error } = await supabase
-                  .from('conversations')
-                  .select('deleted_by')
-                  .eq('id', conversationId)
-                  .single();
-
-                if (error) throw error;
-
-                const currentDeletedBy = data.deleted_by || [];
-                if (!currentDeletedBy.includes(user.id)) {
-                  const newDeletedBy = [...currentDeletedBy, user.id];
-                  const { error: updateError } = await supabase
-                    .from('conversations')
-                    .update({ deleted_by: newDeletedBy })
-                    .eq('id', conversationId);
-
-                  if (updateError) throw updateError;
-
-                  setConversations((prev) => prev.filter((c) => c.id !== conversationId));
+                if (isGroup) {
+                  const { error } = await supabase.rpc('hide_group_conversation', { p_conversation_id: conversationId });
+                  if (error) throw error;
+                } else {
+                  const { data, error } = await supabase.from('conversations').select('deleted_by').eq('id', conversationId).single();
+                  if (error) throw error;
+                  const currentDeletedBy = data.deleted_by || [];
+                  if (!currentDeletedBy.includes(user.id)) {
+                    const { error: updateError } = await supabase.from('conversations')
+                      .update({ deleted_by: [...currentDeletedBy, user.id] }).eq('id', conversationId);
+                    if (updateError) throw updateError;
+                  }
                 }
-              } catch (e) {
-                console.error('Failed to delete conversation', e);
-                Alert.alert('Error', 'Failed to delete conversation.');
+                setConversations((previous) => previous.filter((conversation) => conversation.id !== conversationId));
+              } catch (error: any) {
+                console.error('Failed to hide conversation', error);
+                Alert.alert('Error', error?.message || 'Failed to hide conversation.');
               }
             },
           },
         ]
       );
     },
-    [user]
+    [user, conversations]
   );
 
   const renderRightActions = useCallback(
@@ -485,6 +535,13 @@ export default function MessagesTab() {
                 onPress={() => setShowNewMessage(true)}
               >
                 <Ionicons name="person-add-outline" size={18} color={theme.colors.G} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={stylesheet.headerIconBtn}
+                onPress={() => setShowCreateGroup(true)}
+                accessibilityLabel="Create group chat"
+              >
+                <Ionicons name="people-outline" size={18} color={theme.colors.TEXT_PRIMARY} />
               </TouchableOpacity>
               <TouchableOpacity
                 style={[
@@ -604,6 +661,7 @@ export default function MessagesTab() {
                           {item.participantName}
                         </Text>
                         {item.participantVerified && <VerifiedBadge size={14} />}
+                        {item.isGroup && <Text style={{ color: theme.colors.LABEL, fontSize: 10 }}>{item.groupMemberCount || 0} members</Text>}
                       </View>
                       <Text
                         style={[
@@ -718,6 +776,91 @@ export default function MessagesTab() {
                 )}
               />
             )}
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={showCreateGroup}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowCreateGroup(false)}
+      >
+        <View style={stylesheet.modalBackdrop}>
+          <View
+            style={[
+              stylesheet.newMessageSheet,
+              {
+                backgroundColor: theme.colors.DARK,
+                borderColor: theme.colors.GLASS_BORDER,
+                paddingBottom: Math.max(insets.bottom, 18),
+              },
+            ]}
+          >
+            <View style={stylesheet.newMessageHeader}>
+              <ReplayLabel style={stylesheet.newMessageTitle}>Create group chat</ReplayLabel>
+              <TouchableOpacity onPress={() => setShowCreateGroup(false)} accessibilityLabel="Close">
+                <Ionicons name="close" size={24} color={theme.colors.TEXT_PRIMARY} />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              value={groupTitle}
+              onChangeText={setGroupTitle}
+              placeholder="Group name"
+              placeholderTextColor={theme.colors.MUTED}
+              maxLength={60}
+              style={[stylesheet.searchInput, { height: 46, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER, borderRadius: 12, paddingHorizontal: 12, marginBottom: 10, color: theme.colors.TEXT_PRIMARY }]}
+            />
+            <TextInput
+              value={groupDescription}
+              onChangeText={setGroupDescription}
+              placeholder="Description (optional)"
+              placeholderTextColor={theme.colors.MUTED}
+              maxLength={300}
+              multiline
+              style={[stylesheet.searchInput, { minHeight: 64, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER, borderRadius: 12, paddingHorizontal: 12, paddingTop: 10, marginBottom: 10, color: theme.colors.TEXT_PRIMARY }]}
+            />
+            <Text style={stylesheet.emptySubtitle}>Select mutual friends ({selectedGroupMemberIds.length} selected)</Text>
+            {loadingMessageableUsers ? (
+              <ActivityIndicator style={{ marginVertical: 20 }} color={theme.colors.G} />
+            ) : messageableUsers.length === 0 ? (
+              <Text style={stylesheet.emptySubtitle}>You need mutual friends to start a group chat.</Text>
+            ) : (
+              <FlatList
+                style={stylesheet.messageableList}
+                data={messageableUsers}
+                keyExtractor={(item) => item.id}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item }) => {
+                  const selected = selectedGroupMemberIds.includes(item.id);
+                  return (
+                    <TouchableOpacity
+                      style={stylesheet.messageableUser}
+                      onPress={() => setSelectedGroupMemberIds((current) => selected ? current.filter((id) => id !== item.id) : [...current, item.id])}
+                    >
+                      {item.avatar_url ? (
+                        <Image source={{ uri: item.avatar_url }} style={stylesheet.messageableAvatar} contentFit="cover" />
+                      ) : (
+                        <View style={stylesheet.messageableAvatarPlaceholder}>
+                          <Text style={stylesheet.avatarInitial}>{item.name?.charAt(0).toUpperCase() || '?'}</Text>
+                        </View>
+                      )}
+                      <View style={{ flex: 1 }}>
+                        <Text style={stylesheet.name} numberOfLines={1}>{item.name || 'YRDLY member'}</Text>
+                        {item.username ? <Text style={stylesheet.emptySubtitle}>@{item.username}</Text> : null}
+                      </View>
+                      <Ionicons name={selected ? "checkmark-circle" : "ellipse-outline"} size={22} color={selected ? theme.colors.G : theme.colors.LABEL} />
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            )}
+            <TouchableOpacity
+              style={[stylesheet.headerIconBtn, { width: '100%', height: 46, borderRadius: 12, backgroundColor: theme.colors.G, borderWidth: 0, marginTop: 12, opacity: groupTitle.trim().length < 2 || selectedGroupMemberIds.length < 1 || creatingGroup ? 0.5 : 1 }]}
+              disabled={groupTitle.trim().length < 2 || selectedGroupMemberIds.length < 1 || creatingGroup}
+              onPress={createGroupChat}
+            >
+              {creatingGroup ? <ActivityIndicator color="#000" /> : <Text style={{ color: '#000', fontFamily: 'Inter-SemiBold' }}>Create group</Text>}
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>

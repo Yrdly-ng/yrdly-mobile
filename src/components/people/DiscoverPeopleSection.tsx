@@ -46,6 +46,7 @@ export function DiscoverPeopleSection({
   const {
     friends,
     requests,
+    sentRequests,
     discoverUsers,
     hasNearbyLocation,
     enableNearby,
@@ -54,12 +55,14 @@ export function DiscoverPeopleSection({
     radiusMeters,
     setRadiusMeters,
     loading,
+    actionInProgress,
     isFetchingMore,
     hasMoreDiscover,
     loadMoreDiscover,
     fetchDiscover,
     discoverError,
     handleRequestAction,
+    handleCancelSentRequest,
     handleFriendOptions,
     handleInvite,
   } = useCommunityConnections(activeFilterTab, search, mode === 'nearby');
@@ -76,10 +79,9 @@ export function DiscoverPeopleSection({
   }, [friends, circleSearchQuery]);
 
   const filterChips: { key: CommunityFilterTab; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'neighbors', label: 'Neighbors' },
-    { key: 'mutuals', label: 'Mutuals' },
-    { key: 'sellers', label: 'Sellers' },
+    { key: 'all', label: 'Everyone Nearby' },
+    { key: 'neighbors', label: 'My Area' },
+    { key: 'mutuals', label: 'Mutual Connections' },
   ];
 
   return (
@@ -92,7 +94,7 @@ export function DiscoverPeopleSection({
           activeOpacity={0.8}
         >
           <Text style={[sStylesheet.toggleText, mode === 'nearby' && sStylesheet.toggleTextActive]}>
-            Nearby
+            Discover
           </Text>
         </TouchableOpacity>
 
@@ -126,7 +128,7 @@ export function DiscoverPeopleSection({
             <Text
               style={[sStylesheet.toggleText, mode === 'circle' && sStylesheet.toggleTextActive]}
             >
-              My circle
+              My Connections
             </Text>
             {requests.length > 0 && <View style={sStylesheet.badgeDot} />}
           </View>
@@ -197,6 +199,8 @@ export function DiscoverPeopleSection({
                       ? locationError
                       : !hasNearbyLocation
                         ? 'Share your current location while using Nearby to find opted-in people around you.'
+                        : activeFilterTab === 'neighbors'
+                        ? 'Set your home area in your profile to find opted-in people from your neighbourhood within this radius.'
                         : 'No opted-in people within this radius yet.'}
               </Text>
               {discoverError ? (
@@ -251,11 +255,7 @@ export function DiscoverPeopleSection({
                 <DiscoverUserCard
                   user={user}
                   context={
-                    activeFilterTab === 'sellers'
-                      ? 'seller'
-                      : activeFilterTab === 'mutuals'
-                        ? 'mutual'
-                        : 'neighbor'
+                    activeFilterTab === 'mutuals' ? 'mutual' : 'neighbor'
                   }
                   onPress={() => router.push(`/profile/${user.id}` as any)}
                 />
@@ -320,6 +320,32 @@ export function DiscoverPeopleSection({
             </View>
           )}
 
+          {sentRequests.length > 0 && (
+            <View style={sStylesheet.sectionBlock}>
+              <Text style={sStylesheet.sectionHeader}>SENT REQUESTS ({sentRequests.length})</Text>
+              {sentRequests.map((request) => (
+                <View key={request.id} style={sStylesheet.friendRow}>
+                  <Image
+                    source={request.user?.avatar_url ? { uri: request.user.avatar_url } : undefined}
+                    style={sStylesheet.friendAvatar}
+                    contentFit="cover"
+                  />
+                  <View style={sStylesheet.friendInfo}>
+                    <Text style={sStylesheet.friendName}>{request.user?.name || 'YRDLY member'}</Text>
+                    <Text style={sStylesheet.friendHandle}>Request pending</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={sStylesheet.declineBtn}
+                    disabled={!!actionInProgress[request.id]}
+                    onPress={() => void handleCancelSentRequest(request.id)}
+                  >
+                    <Text style={sStylesheet.declineBtnText}>{actionInProgress[request.id] ? '…' : 'Cancel'}</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          )}
+
           {/* Friends Section */}
           <View style={sStylesheet.sectionBlock}>
             <View style={sStylesheet.sectionHeaderRow}>
@@ -347,7 +373,7 @@ export function DiscoverPeopleSection({
                 <Text style={sStylesheet.emptyCircleText}>
                   {circleSearchQuery
                     ? 'No matching friends found'
-                    : 'No friends yet. Discover neighbors in the Nearby tab!'}
+                    : 'No connections yet. Discover people in the Discover tab!'}
                 </Text>
               </View>
             ) : (

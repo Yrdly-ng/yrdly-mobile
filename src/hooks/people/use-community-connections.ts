@@ -30,6 +30,7 @@ export function useCommunityConnections(
   // Friends & Requests State
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [requests, setRequests] = useState<RequestItem[]>([]);
+  const [sentRequests, setSentRequests] = useState<{ id: string; user: any }[]>([]);
 
   // Debounced Search State
   const [debouncedSearch, setDebouncedSearch] = useState(search);
@@ -176,8 +177,13 @@ export function useCommunityConnections(
         }
       });
 
+      const outgoingRequests = followingList
+        .filter((f) => !followerIds.has(f.following_id) && f.following)
+        .map((f) => ({ id: f.following_id, user: f.following }));
+
       setFriends(mutualFriends);
       setRequests(incomingRequests);
+      setSentRequests(outgoingRequests);
     } catch (e) {
       console.error('Error fetching friends & requests:', e);
     }
@@ -315,6 +321,23 @@ export function useCommunityConnections(
     };
   }, [currentUser, fetchFriendsAndRequests]);
 
+  const handleCancelSentRequest = async (targetUserId: string) => {
+    if (!currentUser) return;
+    setActionInProgress((prev) => ({ ...prev, [targetUserId]: true }));
+    try {
+      const { error } = await supabase.from('followers').delete().match({
+        follower_id: currentUser.id,
+        following_id: targetUserId,
+      });
+      if (error) throw error;
+      await fetchFriendsAndRequests();
+    } catch (error) {
+      Alert.alert('Could not cancel request', error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      setActionInProgress((prev) => ({ ...prev, [targetUserId]: false }));
+    }
+  };
+
   const handleRequestAction = async (followerId: string, action: 'accepted' | 'declined') => {
     try {
       if (action === 'accepted') {
@@ -433,6 +456,7 @@ export function useCommunityConnections(
   return {
     friends,
     requests,
+    sentRequests,
     discoverUsers,
     discoverError,
     hasNearbyLocation: !!profile?.nearby_enabled && !!nearbyCoordinates,
@@ -450,6 +474,7 @@ export function useCommunityConnections(
     fetchDiscover,
     loadMoreDiscover,
     handleRequestAction,
+    handleCancelSentRequest,
     handleRemoveFriend,
     handleFriendMessage,
     handleFriendOptions,

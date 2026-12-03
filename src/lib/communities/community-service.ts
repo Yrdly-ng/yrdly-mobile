@@ -226,7 +226,7 @@ export class CommunityService {
     if (
       pending?.some((row) => row.name.trim().replace(/\s+/g, ' ').toLowerCase() === normalizedName)
     ) {
-      throw new Error('This community is already awaiting approval.');
+      throw new Error('This club is already awaiting approval.');
     }
     const submissionId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const avatarUrl = input.avatarFile

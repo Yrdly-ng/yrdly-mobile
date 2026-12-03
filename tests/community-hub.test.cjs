@@ -4,12 +4,12 @@ const fs = require('node:fs');
 
 const read = (file) => fs.readFileSync(file, 'utf8');
 
-test('mobile Communities destination contains People, Businesses and Groups', () => {
+test('mobile Communities destination contains People, Businesses and Clubs', () => {
   const hub = read('src/components/communities/CommunityHub.tsx');
   for (const expected of [
     "label: 'People'",
     "label: 'Businesses'",
-    "label: 'Groups'",
+    "label: 'Clubs'",
     '<PeopleDirectory searchQuery={searchQuery} />',
     '<BusinessHub searchQuery={searchQuery} />',
     '<CommunitiesContent embedded visible={visible} communityType="interest" searchQuery={searchQuery} hideSearch />',
@@ -32,20 +32,20 @@ test('People directory uses the privacy-safe discoverable-people RPC', () => {
     'p_filter: filter',
     'p_limit: PAGE_SIZE',
     'p_offset: nextPage * PAGE_SIZE',
-    "type PeopleFilter = 'all' | 'mutuals' | 'sellers'",
+    "type PeopleFilter = 'recommended' | 'all' | 'neighbors' | 'mutuals'",
     'query.length < 2',
   ]) {
     assert.ok(people.includes(expected), `People directory should include ${expected}`);
   }
 });
 
-test('mobile Groups search remains constrained to interest communities and invitation data carries its type', () => {
+test('mobile Clubs search remains constrained to interest communities and invitation data carries its type', () => {
   const service = read('src/lib/communities/community-service.ts');
   assert.match(service, /if \(opts\.type\) \{\s*q = q\.eq\('type', opts\.type\);/s);
   assert.match(service, /community:communities\(id,name,description,avatar_url,type\)/);
 });
 
-test('Groups directory filters joined groups, search results, invitations and submissions to interest communities', () => {
+test('Clubs directory filters joined clubs, search results, invitations and submissions to interest communities', () => {
   const groups = read('src/components/communities/CommunitiesContent.tsx');
   assert.match(groups, /communityType\?: CommunityType/);
   assert.match(groups, /type: communityType/);
