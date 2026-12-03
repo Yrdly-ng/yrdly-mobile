@@ -109,8 +109,8 @@ export class NotificationService {
     await api.post('/api/notifications/group-message', { conversationId, messageId });
   }
 
-  static async createGroupEventNotifications(conversationId: string): Promise<void> {
-    await api.post('/api/notifications/group-event', { conversationId });
+  static async createGroupEventNotifications(conversationId: string, action: string): Promise<void> {
+    await api.post('/api/notifications/group-event', { conversationId, action });
   }
 
   /**
