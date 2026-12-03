@@ -536,6 +536,24 @@ function ChatContent() {
   }, [fetchMeta]);
 
   useEffect(() => {
+    if (!user?.id || meta?.type !== 'group') {
+      setGroupRole(null);
+      return;
+    }
+    let active = true;
+    void supabase.from('conversation_members')
+      .select('role')
+      .eq('conversation_id', meta.id)
+      .eq('user_id', user.id)
+      .eq('status', 'active')
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active) setGroupRole((data?.role as 'owner' | 'admin' | 'member' | undefined) || null);
+      });
+    return () => { active = false; };
+  }, [meta?.id, meta?.type, user?.id]);
+
+  useEffect(() => {
     if (!id || id === 'new' || !user || !isFocused) return;
     supabase
       .from('notifications')
