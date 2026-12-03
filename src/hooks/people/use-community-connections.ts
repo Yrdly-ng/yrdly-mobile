@@ -48,7 +48,7 @@ export function useCommunityConnections(
   const [nearbyCoordinates, setNearbyCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationBusy, setLocationBusy] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const [radiusMeters, setRadiusMeters] = useState(10000);
+  const [radiusMeters, setRadiusMeters] = useState(5000);
   const nearbyRequestInProgress = useRef(false);
   const [discoverPage, setDiscoverPage] = useState(0);
   const [hasMoreDiscover, setHasMoreDiscover] = useState(true);
