@@ -26,6 +26,20 @@ type EscrowStatus =
   'pending' | 'creating_escrow' | 'processing' | 'reconciling' | 'reconciliation_required' |
   'paid' | 'funds_held' | 'shipped' | 'delivered' | 'completed' | 'disputed' | 'cancelled' | 'failed' | 'refunded';
 
+type TxItem = {
+  id: string;
+  title: string;
+  images: string[] | null;
+  price: number;
+  order_items?: Array<{
+    id: string;
+    product_title: string;
+    quantity: number;
+    unit_price: number;
+    line_total: number;
+  }>;
+};
+
 interface TxDetail {
   id: string;
   amount: number;
@@ -43,7 +57,7 @@ interface TxDetail {
   seller_id: string;
   refund_amount?: number | null;
   disputes?: { id: string; status: string; created_at?: string }[];
-  item: { id: string; title: string; images: string[] | null; price: number; order_items?: Array<{ id: string; product_title: string; quantity: number; unit_price: number; line_total: number }> } | null;
+  item: TxItem | null;
   buyer: { id: string; name: string; avatar_url: string | null } | null;
   seller: { id: string; name: string; avatar_url: string | null } | null;
 }
@@ -248,8 +262,7 @@ export default function TransactionDetailScreen() {
         ? data.catalog_item[0]
         : data.catalog_item;
 
-      let itemObj: { id: string; title: string; images: string[] | null; price: number } | null =
-        null;
+      let itemObj: TxItem | null = null;
 
       if (postItem) {
         const imgs = [
