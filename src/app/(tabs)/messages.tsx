@@ -533,6 +533,13 @@ export default function MessagesTab() {
                 <Ionicons name="person-add-outline" size={18} color={theme.colors.G} />
               </TouchableOpacity>
               <TouchableOpacity
+                style={stylesheet.headerIconBtn}
+                onPress={() => setShowCreateGroup(true)}
+                accessibilityLabel="Create group chat"
+              >
+                <Ionicons name="people-outline" size={18} color={theme.colors.TEXT_PRIMARY} />
+              </TouchableOpacity>
+              <TouchableOpacity
                 style={[
                   stylesheet.headerIconBtn,
                   { backgroundColor: theme.colors.G, borderWidth: 0 },
@@ -764,6 +771,91 @@ export default function MessagesTab() {
                 )}
               />
             )}
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={showCreateGroup}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowCreateGroup(false)}
+      >
+        <View style={stylesheet.modalBackdrop}>
+          <View
+            style={[
+              stylesheet.newMessageSheet,
+              {
+                backgroundColor: theme.colors.DARK,
+                borderColor: theme.colors.GLASS_BORDER,
+                paddingBottom: Math.max(insets.bottom, 18),
+              },
+            ]}
+          >
+            <View style={stylesheet.newMessageHeader}>
+              <ReplayLabel style={stylesheet.newMessageTitle}>Create group chat</ReplayLabel>
+              <TouchableOpacity onPress={() => setShowCreateGroup(false)} accessibilityLabel="Close">
+                <Ionicons name="close" size={24} color={theme.colors.TEXT_PRIMARY} />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              value={groupTitle}
+              onChangeText={setGroupTitle}
+              placeholder="Group name"
+              placeholderTextColor={theme.colors.MUTED}
+              maxLength={60}
+              style={[stylesheet.searchInput, { height: 46, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER, borderRadius: 12, paddingHorizontal: 12, marginBottom: 10, color: theme.colors.TEXT_PRIMARY }]}
+            />
+            <TextInput
+              value={groupDescription}
+              onChangeText={setGroupDescription}
+              placeholder="Description (optional)"
+              placeholderTextColor={theme.colors.MUTED}
+              maxLength={300}
+              multiline
+              style={[stylesheet.searchInput, { minHeight: 64, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER, borderRadius: 12, paddingHorizontal: 12, paddingTop: 10, marginBottom: 10, color: theme.colors.TEXT_PRIMARY }]}
+            />
+            <Text style={stylesheet.emptySubtitle}>Select mutual friends ({selectedGroupMemberIds.length} selected)</Text>
+            {loadingMessageableUsers ? (
+              <ActivityIndicator style={{ marginVertical: 20 }} color={theme.colors.G} />
+            ) : messageableUsers.length === 0 ? (
+              <Text style={stylesheet.emptySubtitle}>You need mutual friends to start a group chat.</Text>
+            ) : (
+              <FlatList
+                style={stylesheet.messageableList}
+                data={messageableUsers}
+                keyExtractor={(item) => item.id}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item }) => {
+                  const selected = selectedGroupMemberIds.includes(item.id);
+                  return (
+                    <TouchableOpacity
+                      style={stylesheet.messageableUser}
+                      onPress={() => setSelectedGroupMemberIds((current) => selected ? current.filter((id) => id !== item.id) : [...current, item.id])}
+                    >
+                      {item.avatar_url ? (
+                        <Image source={{ uri: item.avatar_url }} style={stylesheet.messageableAvatar} contentFit="cover" />
+                      ) : (
+                        <View style={stylesheet.messageableAvatarPlaceholder}>
+                          <Text style={stylesheet.avatarInitial}>{item.name?.charAt(0).toUpperCase() || '?'}</Text>
+                        </View>
+                      )}
+                      <View style={{ flex: 1 }}>
+                        <Text style={stylesheet.name} numberOfLines={1}>{item.name || 'YRDLY member'}</Text>
+                        {item.username ? <Text style={stylesheet.emptySubtitle}>@{item.username}</Text> : null}
+                      </View>
+                      <Ionicons name={selected ? "checkmark-circle" : "ellipse-outline"} size={22} color={selected ? theme.colors.G : theme.colors.LABEL} />
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            )}
+            <TouchableOpacity
+              style={[stylesheet.headerIconBtn, { width: '100%', height: 46, borderRadius: 12, backgroundColor: theme.colors.G, borderWidth: 0, marginTop: 12, opacity: groupTitle.trim().length < 2 || selectedGroupMemberIds.length < 1 || creatingGroup ? 0.5 : 1 }]}
+              disabled={groupTitle.trim().length < 2 || selectedGroupMemberIds.length < 1 || creatingGroup}
+              onPress={createGroupChat}
+            >
+              {creatingGroup ? <ActivityIndicator color="#000" /> : <Text style={{ color: '#000', fontFamily: 'Inter-SemiBold' }}>Create group</Text>}
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
