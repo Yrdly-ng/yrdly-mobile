@@ -81,7 +81,7 @@ export default function DailyChallengesCard() {
       <View style={{ minHeight: 190, backgroundColor: '#07583f', paddingHorizontal: 20, paddingVertical: 21, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 22 }}>
-            <Feather name="zap" size={25} color="#f7cf70" />
+            <Feather name="flame" size={25} color="#f7cf70" />
             <Text numberOfLines={1} style={{ fontFamily: 'Inter-Bold', fontSize: 15, letterSpacing: 0.4, color: '#fff', flexShrink: 1 }}>YRDLY DAILY CHALLENGE</Text>
           </View>
           <Text style={{ color: '#c5e3d7', fontFamily: 'Inter', fontSize: 15 }}>Today's reward</Text>
@@ -115,7 +115,7 @@ export default function DailyChallengesCard() {
         <TouchableOpacity accessibilityRole="button" onPress={() => router.push({ pathname: '/daily-challenge-detail', params: { id: challenge.id } } as any)} style={{ minHeight: 55, borderRadius: 30, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 15 }}>
           <Text style={{ color: '#171717', fontFamily: 'Outfit-Bold', fontSize: 16 }}>{open ? "Join today's challenge" : upcoming ? 'View upcoming challenge' : 'View challenge'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" onPress={() => router.push({ pathname: '/daily-challenge-detail', params: { id: challenge.id } } as any)} style={{ minHeight: 34, alignItems: 'center', justifyContent: 'center' }}>
+        <TouchableOpacity accessibilityRole="button" onPress={() => router.push({ pathname: '/daily-challenge-detail', params: { id: challenge.id, section: 'entries' } } as any)} style={{ minHeight: 34, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: '#fff', fontFamily: 'Inter-SemiBold', fontSize: 15 }}>View challenge entries</Text>
         </TouchableOpacity>
       </View>
