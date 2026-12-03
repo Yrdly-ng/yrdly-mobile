@@ -10,8 +10,9 @@ test('cold-start profile deep links have a safe back destination', () => {
   assert.match(source, /onPress=\\{handleProfileBack\\}/);
 });
 
-test('own-profile overflow menu exposes working share and copy actions', () => {
+test('own-profile overflow menu exposes share without a duplicate copy action', () => {
   assert.match(source, /text: 'Share profile', onPress: handleShareProfile/);
-  assert.match(source, /text: 'Copy profile link', onPress: handleCopyProfileLink/);
+  assert.doesNotMatch(source, /text: 'Copy profile link', onPress: handleCopyProfileLink/);
+  assert.doesNotMatch(source, /accessibilityLabel="Copy profile link"/);
   assert.doesNotMatch(source, /if \\(isOwnProfile\\) return;/);
 });
