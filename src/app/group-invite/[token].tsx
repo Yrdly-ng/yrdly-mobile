@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, SafeAreaView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase/supabase';
-import { useTheme } from '@/hooks/useTheme';
+import { useUnistyles } from 'react-native-unistyles';
 
 export default function GroupInviteRoute() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const router = useRouter();
-  const theme = useTheme();
+  const { theme } = useUnistyles();
   const started = useRef(false);
   const [message, setMessage] = useState('Joining the group…');
 
