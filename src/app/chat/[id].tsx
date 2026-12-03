@@ -182,6 +182,7 @@ function ChatContent() {
 
   const [meta, setMeta] = useState<ConversationMeta | null>(null);
   const [groupRole, setGroupRole] = useState<'owner' | 'admin' | 'member' | null>(null);
+  const [groupMemberNames, setGroupMemberNames] = useState<Record<string, string>>({});
   const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [otherUser, setOtherUser] = useState<{
     name: string;
@@ -542,13 +543,18 @@ function ChatContent() {
     }
     let active = true;
     void supabase.from('conversation_members')
-      .select('role')
+      .select('user_id,role')
       .eq('conversation_id', meta.id)
-      .eq('user_id', user.id)
       .eq('status', 'active')
-      .maybeSingle()
-      .then(({ data }) => {
-        if (active) setGroupRole((data?.role as 'owner' | 'admin' | 'member' | undefined) || null);
+      .then(async ({ data }) => {
+        if (!active) return;
+        const rows = data || [];
+        setGroupRole((rows.find((row: any) => row.user_id === user.id)?.role as 'owner' | 'admin' | 'member' | undefined) || null);
+        const ids = rows.map((row: any) => row.user_id);
+        const { data: profiles } = ids.length
+          ? await supabase.from('public_profiles').select('id,name').in('id', ids)
+          : { data: [] as any[] };
+        if (active) setGroupMemberNames(Object.fromEntries((profiles || []).map((profile: any) => [profile.id, profile.name || 'YRDLY member'])));
       });
     return () => { active = false; };
   }, [meta?.id, meta?.type, user?.id]);
