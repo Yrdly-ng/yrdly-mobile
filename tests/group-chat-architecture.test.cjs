@@ -75,3 +75,15 @@ test("mobile message edits use the author-checked server RPC", () => {
   assert.match(chat, /rpc\('edit_message'/);
   assert.doesNotMatch(chat, /from\('messages'\)[\s\S]{0,100}\.update\(\{ text:/);
 });
+
+test("mobile group event notifications identify the exact audit action", () => {
+  const service = read("src/lib/notifications/notification-service.ts");
+  const triggers = read("src/lib/notifications/notification-triggers.ts");
+  const details = read("src/components/messages/GroupChatDetailsSheet.tsx");
+  const messages = read("src/app/(tabs)/messages.tsx");
+  assert.match(service, /createGroupEventNotifications\(conversationId: string, action: string\)/);
+  assert.match(triggers, /onGroupEvent\(conversationId: string, action: string\)/);
+  assert.match(details, /'member_left'/);
+  assert.match(messages, /'group_created'/);
+  assert.match(read("src/app/group-invite/[token].tsx"), /'member_joined_by_invite'/);
+});
