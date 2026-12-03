@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, SafeAreaView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase/supabase';
+import { NotificationTriggers } from '@/lib/notifications/notification-triggers';
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { useUnistyles } from 'react-native-unistyles';
 
@@ -30,6 +31,7 @@ export default function GroupInviteRoute() {
         setMessage('The group invite could not be completed.');
         return;
       }
+      if (user?.id) await NotificationTriggers.onGroupEvent(data, user.id);
       router.replace(`/chat/${data}` as any);
     })();
   }, [token, router, user, authLoading]);
