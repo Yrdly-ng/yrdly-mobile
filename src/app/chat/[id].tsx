@@ -206,7 +206,7 @@ function ChatContent() {
   const [loading, setLoading] = useState(true);
   useNotificationRouteAcknowledgement(!loading && !!meta && id !== 'new');
   const [inputText, setInputText] = useState('');
-  const mentionMatch = inputText.match(/(?:^|\\s)@([a-zA-Z0-9_.-]*)$/);
+  const mentionMatch = inputText.match(/(?:^|\s)@([a-zA-Z0-9_.-]*)$/);
   const mentionSuggestions = meta?.type === 'group' && mentionMatch
     ? groupMembers.filter((member) => member.username.toLowerCase().startsWith(mentionMatch[1].toLowerCase())).slice(0, 6)
     : [];
@@ -1945,7 +1945,7 @@ function ChatContent() {
               <View style={{ marginBottom: 6, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER, backgroundColor: theme.colors.SURFACE, overflow: 'hidden' }}>
                 {mentionSuggestions.map((member) => (
                   <TouchableOpacity key={member.id} onPress={() => {
-                    const match = inputText.match(/(?:^|\\s)@([a-zA-Z0-9_.-]*)$/);
+                    const match = inputText.match(/(?:^|\s)@([a-zA-Z0-9_.-]*)$/);
                     if (!match) return;
                     const tokenStart = inputText.lastIndexOf('@');
                     setInputText(inputText.slice(0, tokenStart) + '@' + member.username + ' ');
