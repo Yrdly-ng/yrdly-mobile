@@ -251,9 +251,10 @@ export default function TransactionDetailScreen() {
           .in('id', [data.buyer_id, data.seller_id]),
       ]);
       const disputesList = disputesResult.error ? [] : (disputesResult.data ?? []);
-      const profileMap = new Map(
-        (profilesResult.error ? [] : (profilesResult.data ?? [])).map((profile: any) => [profile.id, profile])
-      );
+      const profileMap = new Map<string, any>();
+      for (const profile of (profilesResult.error ? [] : (profilesResult.data ?? []))) {
+        profileMap.set(profile.id, profile);
+      }
       if (error) throw error;
 
       const postItem = Array.isArray(data.post_item) ? data.post_item[0] : data.post_item;
