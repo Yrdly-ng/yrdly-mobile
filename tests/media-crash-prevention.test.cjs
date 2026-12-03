@@ -149,8 +149,10 @@ test('community previews allocate a decoder only on tap and release it on backgr
   assert.ok([...listeners.values()].every((set) => set.size === 0));
 });
 
-test('profile grids cannot allocate native video decoders for thumbnails', () => {
+test('profile grids extract still-frame thumbnails without mounting video players', () => {
   const source = fs.readFileSync('src/components/profile/ProfilePostGridItem.tsx', 'utf8');
+  assert.match(source, /MediaToolkit\.getThumbnail/);
+  assert.match(source, /video_thumbnail_url/);
   assert.doesNotMatch(source, /from ['"]expo-video['"]|useVideoPlayer|<VideoView/);
 });
 
