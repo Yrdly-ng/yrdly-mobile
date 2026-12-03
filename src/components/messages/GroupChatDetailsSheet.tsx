@@ -114,6 +114,9 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
     try {
       const { error } = await supabase.rpc(rpc, args);
       if (error) throw error;
+      if (['remove_group_member', 'change_group_member_role', 'transfer_group_ownership'].includes(rpc)) {
+        await NotificationTriggers.onGroupEvent(conversationId, currentUserId);
+      }
       Alert.alert('Group updated', success);
       await load();
       onUpdated?.();
@@ -132,6 +135,7 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
         p_members_can_invite: role === 'owner' ? membersCanInvite : null,
       });
       if (error) throw error;
+      await NotificationTriggers.onGroupEvent(conversationId, currentUserId);
       Alert.alert('Saved', 'Group details updated.');
       onUpdated?.();
       await load();
@@ -152,6 +156,7 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
       const { error } = await supabase.rpc('add_group_members', { p_conversation_id: conversationId, p_member_ids: selected });
       if (error) throw error;
       await NotificationTriggers.onGroupMembersAdded(conversationId, selected, currentUserId);
+      await NotificationTriggers.onGroupEvent(conversationId, currentUserId);
       setSelected([]);
       Alert.alert('Members added', 'Your selected friends have been added.');
       await load();
