@@ -59,7 +59,7 @@ export function DiscoverUserCard({ user, context, mutualCount, onPress }: Discov
       : user?.home_state ? `${user.home_state} State` : 'Your area';
   } else if (context === 'mutual') {
     badgeIcon = 'users';
-    badgeText = `${mutualCount || 1} mutual friend${(mutualCount || 1) !== 1 ? 's' : ''}`;
+    badgeText = mutualCount ? `${mutualCount} mutual connection${mutualCount !== 1 ? 's' : ''}` : 'Mutual connection';
   } else if (context === 'seller') {
     badgeIcon = 'shopping-bag';
     badgeText = 'Active Seller';
