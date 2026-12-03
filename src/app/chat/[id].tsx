@@ -1082,11 +1082,13 @@ function ChatContent() {
   const handleMessageLongPress = (item: Message) => {
     if (!user) return;
 
+    if (item.message_type === 'system' || item.deleted_for_everyone_at) return;
     const isMine = item.sender_id === user.id;
     const msgTime = new Date(item.created_at).getTime();
     const now = new Date().getTime();
     const diffMins = (now - msgTime) / (1000 * 60);
-    const canDeleteForEveryone = isMine && diffMins <= 15;
+    const canDeleteForEveryone = (isMine && diffMins <= 15) ||
+      (!isMine && meta?.type === 'group' && (groupRole === 'owner' || groupRole === 'admin') && diffMins <= 30);
 
     const options: import('react-native').AlertButton[] = [
       {
@@ -1094,11 +1096,7 @@ function ChatContent() {
         style: 'destructive' as const,
         onPress: async () => {
           try {
-            const newDeletedBy = [...(item.deleted_by || []), user.id];
-            const { error: delMeErr } = await supabase
-              .from('messages')
-              .update({ deleted_by: newDeletedBy })
-              .eq('id', item.id);
+            const { error: delMeErr } = await supabase.rpc('delete_message_for_me', { p_message_id: item.id });
 
             if (delMeErr) {
               Alert.alert('Error', 'Failed to delete message. Please try again.');
@@ -1113,7 +1111,7 @@ function ChatContent() {
       },
     ];
 
-    if (canDeleteForEveryone) {
+    if (isMine && diffMins <= 15 && !item.deleted_for_everyone_at) {
       options.push({
         text: 'Edit',
         onPress: () => {
@@ -1121,57 +1119,26 @@ function ChatContent() {
           setInputText((item.text || item.content || '').replace(' (Edited)', ''));
         },
       });
+    if (canDeleteForEveryone) {
       options.push({
         text: 'Delete for everyone',
         style: 'destructive' as const,
         onPress: async () => {
           try {
-            const { error: delErr } = await supabase
-              .from('messages')
-              .update({
-                text: 'This message was deleted',
-                media_url: null,
-                media_type: null,
-                image_url: null,
-                video_url: null,
-              })
-              .eq('id', item.id);
-
-            if (delErr) {
-              const msg = delErr.message?.includes('15 minutes')
-                ? 'You can only delete messages within 15 minutes of sending.'
-                : delErr.message?.includes('sender')
-                  ? 'You can only delete your own messages.'
-                  : 'Failed to delete message. Please try again.';
-              Alert.alert('Cannot Delete', msg);
-              return;
-            }
-
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === item.id
-                  ? {
-                      ...m,
-                      text: 'This message was deleted',
-                      media_url: undefined,
-                      image_url: undefined,
-                      video_url: undefined,
-                      media_type: undefined,
-                    }
-                  : m
-              )
-            );
-
-            const isLatest = messages.length > 0 && messages[messages.length - 1].id === item.id;
-            if (isLatest) {
-              supabase
-                .from('conversations')
-                .update({ last_message_text: 'This message was deleted' })
-                .eq('id', id)
-                .then();
-            }
-          } catch (e) {
-            console.error('Failed to delete message for everyone:', e);
+            const { error: delErr } = await supabase.rpc('delete_message_for_everyone', { p_message_id: item.id });
+            if (delErr) throw delErr;
+            setMessages((prev) => prev.map((message) => message.id === item.id ? {
+              ...message,
+              text: 'This message was deleted',
+              media_url: undefined,
+              image_url: undefined,
+              video_url: undefined,
+              media_type: undefined,
+              deleted_for_everyone_at: new Date().toISOString(),
+              deleted_for_everyone_by: user.id,
+            } : message));
+          } catch (error: any) {
+            Alert.alert('Cannot delete message', error?.message || 'The message could not be deleted.');
           }
         },
       });
