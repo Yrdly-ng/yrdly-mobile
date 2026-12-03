@@ -27,14 +27,27 @@ test('turning off Nearby clears the short-lived presence', () => {
 });
 
 
-test('People name and username search uses the discoverable directory independently of GPS', () => {
+test('People discovery supports all five destinations without requiring GPS outside Nearby', () => {
+  assert.match(hook, /CommunityFilterTab = 'recommended' \| 'nearby' \| 'my_area' \| 'mutuals' \| 'all'/);
   assert.match(hook, /rpc\('search_discoverable_people'/);
-  assert.match(hook, /searchTrim\.length >= 2/);
-  assert.match(hook, /p_search: searchTrim/);
-  assert.match(hook, /p_search: null/);
-  assert.match(directory, /Enter at least 2 characters/);
-  assert.match(communityScreen, /Search people, businesses or groups/);
-  assert.match(communityScreen, /<CommunityHub searchQuery=\{searchQuery\} \/>/);
+  assert.match(hook, /p_filter: activeFilterTab/);
+  assert.match(hook, /p_search: searchTrim\.length >= 2 \? searchTrim : null/);
+  assert.match(hook, /if \(activeFilterTab === 'nearby'\)/);
+  assert.match(directory, /Recommended/);
+  assert.match(directory, /Nearby/);
+  assert.match(directory, /My Area/);
+  assert.match(directory, /Mutual Connections/);
+  assert.match(directory, /All People/);
+  assert.doesNotMatch(directory, /Sellers|Neighbors|My circle/);
+});
+
+test('My Connections exposes incoming, outgoing and accepted relationships', () => {
+  assert.match(hook, /setRequests\(incomingRequests\)/);
+  assert.match(hook, /setSentRequests\(outgoingRequests\)/);
+  assert.match(hook, /handleCancelSentRequest/);
+  assert.match(directory, /connectionTab === 'requests'/);
+  assert.match(directory, /connectionTab === 'sent'/);
+  assert.match(directory, /handleCancelSentRequest/);
 });
 
 test('Nearby does not enable the account preference until foreground location permission is granted', () => {
