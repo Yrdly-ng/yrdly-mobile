@@ -670,8 +670,7 @@ function OtherUserProfileContent() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: '100%' }}>
               {mediaPosts.length > 0 ? (
                 mediaPosts.map((post) => {
-                  const TARGET_TILE_WIDTH = 120;
-                  const numColumns = Math.max(3, Math.floor(windowWidth / TARGET_TILE_WIDTH));
+                  const numColumns = 3;
                   return (
                     <ProfilePostGridItem
                       key={post.id}
