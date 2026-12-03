@@ -144,19 +144,39 @@ test('missing configuration, development default, and kill switch do not initial
 
 test('signup telemetry identifies without email, deduplicates in-process, and keeps only a validated method', () => {
   const runtime = loadTelemetry();
-  runtime.api.trackAccountCreated(USER_A, 'google');
-  runtime.api.trackAccountCreated(USER_A, 'google');
+  const attribution = {
+    acquisition_first_source: 'instagram',
+    acquisition_first_medium: 'paid_social',
+    acquisition_first_campaign: 'december_launch',
+    acquisition_last_source: 'google',
+    acquisition_last_medium: 'cpc',
+  };
+  runtime.api.trackAccountCreated(USER_A, 'google', attribution);
+  runtime.api.trackAccountCreated(USER_A, 'google', attribution);
   assert.equal(runtime.capturedEvents.filter(({ event }) => event === 'account_created').length, 1);
   const captured = runtime.capturedEvents.find(({ event }) => event === 'account_created');
   assert.equal(captured.properties.signup_method, 'google');
+  assert.equal(captured.properties.acquisition_first_source, 'instagram');
+  assert.equal(captured.properties.acquisition_last_medium, 'cpc');
   assert.equal(captured.properties.email, undefined);
   const sanitized = runtime.posthogOptions.before_send({
     event: 'account_created', uuid: 'event-id', timestamp: '2026-11-27T00:00:00.000Z',
-    properties: { signup_method: 'google', app_platform: 'android', email: 'private@example.test', home_state: 'Lagos', $is_identified: true },
+    properties: {
+      signup_method: 'google', app_platform: 'android', email: 'private@example.test',
+      home_state: 'Lagos', $is_identified: true, ...attribution,
+      acquisition_last_campaign: 'invalid campaign with spaces',
+      raw_referrer: 'https://private.example/?gclid=secret', gclid: 'secret',
+    },
   });
   assert.equal(sanitized.properties.signup_method, 'google');
   assert.equal(sanitized.properties.app_platform, 'android');
   assert.equal(sanitized.properties.home_state, 'Lagos');
+  assert.equal(sanitized.properties.acquisition_first_source, 'instagram');
+  assert.equal(sanitized.properties.acquisition_first_campaign, 'december_launch');
+  assert.equal(sanitized.properties.acquisition_last_medium, 'cpc');
+  assert.equal(sanitized.properties.acquisition_last_campaign, undefined);
+  assert.equal(sanitized.properties.raw_referrer, undefined);
+  assert.equal(sanitized.properties.gclid, undefined);
   assert.equal(sanitized.properties.email, undefined);
 });
 
