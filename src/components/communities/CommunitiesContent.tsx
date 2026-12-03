@@ -93,7 +93,7 @@ function CommunityDirectoryCard({
               ? 'WARD COMMUNITY'
               : community.type === 'lga'
                 ? 'LOCAL COMMUNITY'
-                : 'SHARED INTEREST'}
+                : 'CLUB'}
             {activityLabel ? ` · ${activityLabel}` : ''}
           </Text>
           <Text style={s.commName} numberOfLines={2}>
@@ -408,7 +408,7 @@ export function CommunitiesContent({
         community.name.toLowerCase().includes(query.trim().toLowerCase())
       );
       return privateOwner === user?.id && matching.length > 0
-        ? [{ title: communityType === 'interest' ? 'Your groups' : 'Your communities', data: matching }]
+        ? [{ title: communityType === 'interest' ? 'Your Clubs' : 'Your communities', data: matching }]
         : [];
     }
     if (query.trim()) {
@@ -420,7 +420,7 @@ export function CommunitiesContent({
 
     const res = [];
     if (interests.length > 0) {
-      res.push({ title: communityType === 'interest' ? 'Groups' : 'Shared interests', data: interests });
+      res.push({ title: communityType === 'interest' ? 'Clubs' : 'Shared interests', data: interests });
     }
     if (local.length > 0) {
       res.push({
@@ -438,8 +438,8 @@ export function CommunitiesContent({
       {/* Header */}
       <View style={s.header}>
         <View style={{ flex: 1 }}>
-          <Text style={s.eyebrow}>{communityType === 'interest' ? 'SHARED INTERESTS' : 'YOUR PEOPLE, YOUR PLACE'}</Text>
-          <Text style={s.title}>{communityType === 'interest' ? 'Groups' : 'Communities'}</Text>
+          <Text style={s.eyebrow}>{communityType === 'interest' ? 'CLUBS & INTERESTS' : 'YOUR PEOPLE, YOUR PLACE'}</Text>
+          <Text style={s.title}>{communityType === 'interest' ? 'Clubs' : 'Communities'}</Text>
         </View>
         <TouchableOpacity
           style={[
@@ -452,8 +452,8 @@ export function CommunitiesContent({
           accessibilityRole="button"
           accessibilityLabel={
             profile?.phone_verified
-              ? (communityType === 'interest' ? 'Create a group' : 'Create a community')
-              : 'Verify your phone to create a community'
+              ? (communityType === 'interest' ? 'Create a club' : 'Create a community')
+              : communityType === 'interest' ? 'Verify your phone to create a club' : 'Verify your phone to create a community'
           }
           onPress={() =>
             profile?.phone_verified ? setShowCreate(true) : router.push('/verify-phone' as any)
@@ -623,12 +623,12 @@ export function CommunitiesContent({
         >
           <MagnifyingGlass size={18} color={theme.colors.LABEL} />
           <TextInput
-            accessibilityLabel={communityType === 'interest' ? 'Search groups' : 'Search communities'}
+            accessibilityLabel={communityType === 'interest' ? 'Search clubs' : 'Search communities'}
             style={[s.searchInput, { color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-Regular' }]}
             value={query}
             onChangeText={onSearch}
             returnKeyType="search"
-            placeholder={tab === 'mine' ? (communityType === 'interest' ? 'Search your groups' : 'Search your communities') : (communityType === 'interest' ? 'Search groups' : 'Search communities nationwide')}
+            placeholder={tab === 'mine' ? (communityType === 'interest' ? 'Search your clubs' : 'Search your communities') : (communityType === 'interest' ? 'Search clubs' : 'Search communities nationwide')}
             placeholderTextColor={theme.colors.LABEL}
             autoCorrect={false}
             autoCapitalize="none"
@@ -665,7 +665,7 @@ export function CommunitiesContent({
                 },
               ]}
             >
-              {t === 'mine' ? 'My communities' : 'Explore'}
+              {t === 'mine' ? (communityType === 'interest' ? 'My Clubs' : 'My communities') : (communityType === 'interest' ? 'Discover Clubs' : 'Explore')}
             </Text>
           </TouchableOpacity>
         ))}
@@ -738,7 +738,7 @@ export function CommunitiesContent({
                   : query.trim()
                     ? 'No matches yet'
                     : tab === 'mine'
-                      ? (communityType === 'interest' ? 'Your first group is waiting' : 'Your circle starts here')
+                      ? (communityType === 'interest' ? 'Your first club is waiting' : 'Your circle starts here')
                       : 'More connections ahead'}
               </Text>
               <Text style={s.emptyText}>
@@ -747,8 +747,8 @@ export function CommunitiesContent({
                   : query.trim()
                     ? 'Try another name or clear your search.'
                     : tab === 'mine'
-                      ? (communityType === 'interest' ? 'Join a group to meet people who share your interests.' : 'Join a community to swap ideas, ask questions and meet people around you.')
-                      : (communityType === 'interest' ? 'Search groups or start one of your own.' : 'Search nationwide or start a community of your own.')}
+                      ? (communityType === 'interest' ? 'Join a club to meet people who share your interests.' : 'Join a community to swap ideas, ask questions and meet people around you.')
+                      : (communityType === 'interest' ? 'Discover clubs or start one of your own.' : 'Search nationwide or start a community of your own.')}
               </Text>
               <TouchableOpacity
                 accessibilityRole="button"
@@ -776,8 +776,8 @@ export function CommunitiesContent({
                     : query.trim()
                       ? 'Clear search'
                       : tab === 'mine'
-                        ? (communityType === 'interest' ? 'Explore groups' : 'Explore communities')
-                        : (communityType === 'interest' ? 'Start a group' : 'Start a community')}
+                        ? (communityType === 'interest' ? 'Discover Clubs' : 'Explore communities')
+                        : (communityType === 'interest' ? 'Start a Club' : 'Start a community')}
                 </Text>
                 <ArrowRight size={18} color="#000" />
               </TouchableOpacity>
@@ -824,7 +824,7 @@ export function CommunitiesContent({
             <Text
               style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-Bold', fontSize: 19 }}
             >
-              {communityType === 'interest' ? 'Create a group' : 'Create a community'}
+              {communityType === 'interest' ? 'Create a Club' : 'Create a community'}
             </Text>
             <Text
               style={{ color: theme.colors.LABEL, fontSize: 12, marginTop: 4, marginBottom: 12 }}
@@ -836,7 +836,7 @@ export function CommunitiesContent({
                 value={name}
                 onChangeText={setName}
                 maxLength={60}
-                placeholder={communityType === 'interest' ? 'Group name' : 'Community name'}
+                placeholder={communityType === 'interest' ? 'Club name' : 'Community name'}
                 placeholderTextColor={theme.colors.LABEL}
                 style={[
                   s.formInput,
