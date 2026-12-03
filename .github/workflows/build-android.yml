@@ -10,6 +10,10 @@ on:
       - '.github/workflows/build-android.yml'
       - 'scripts/verify-firebase-installations.cjs'
       - 'config/firebase/android-client.json'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-android.yml'
   workflow_dispatch:
     inputs:
       note:
@@ -24,6 +28,14 @@ on:
         options:
           - arm64
           - universal
+      runner:
+        description: 'Runner used for manual speed comparisons'
+        required: true
+        type: choice
+        default: blacksmith
+        options:
+          - blacksmith
+          - github
 
 permissions:
   contents: read
@@ -37,7 +49,7 @@ jobs:
   build-android:
     name: Build Android APK
     timeout-minutes: 110
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ (github.event_name == 'pull_request' || inputs.runner == 'github') && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     env:
       EXPO_PUBLIC_APP_ENV: production
       YRDLY_BUILD_NUMBER: ${{ github.run_number }}
@@ -181,13 +193,13 @@ jobs:
             for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
               const file = path.join(dir, entry.name);
               if (entry.isDirectory()) walk(file);
-              else if (/\\.gradle(?:\\.kts)?$/.test(entry.name)) {
+              else if (/\.gradle(?:\.kts)?$/.test(entry.name)) {
                 const kotlinDsl = entry.name.endsWith('.gradle.kts');
                 const source = fs.readFileSync(file, 'utf8');
                 const declaration = kotlinDsl
-                  ? 'maven { url = uri("' + mirror + '") }\\n        mavenCentral()'
-                  : 'maven { url "' + mirror + '" }\\n        mavenCentral()';
-                const updated = source.replace(/mavenCentral\\(\\)/g, () => declaration);
+                  ? 'maven { url = uri("' + mirror + '") }\n        mavenCentral()'
+                  : 'maven { url "' + mirror + '" }\n        mavenCentral()';
+                const updated = source.replace(/mavenCentral\(\)/g, () => declaration);
                 if (updated !== source) { fs.writeFileSync(file, updated); changed++; }
               }
             }
@@ -238,7 +250,7 @@ jobs:
           const mib = (bytes / 1024 / 1024).toFixed(2);
           console.log('APK size: ' + bytes + ' bytes (' + mib + ' MiB); ABIs: ' + abis.join(', '));
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            '### Android QA APK size\\n\\n' + mib + ' MiB (' + bytes + ' bytes)\\n\\nArchitectures: ' + abis.join(', ') + '\\n');
+            '### Android QA APK size\n\n' + mib + ' MiB (' + bytes + ' bytes)\n\nArchitectures: ' + abis.join(', ') + '\n');
           NODE
 
       - name: Verify built APK does not request broad gallery access
@@ -266,7 +278,7 @@ jobs:
           }
           console.log('PASS: signed APK does not request broad photo/video or legacy storage access.');
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            '\\nAndroid media permissions: PASS (no broad library or legacy storage access).\\n');
+            '\nAndroid media permissions: PASS (no broad library or legacy storage access).\n');
           NODE
 
       - name: Verify Firebase resources inside built APK
