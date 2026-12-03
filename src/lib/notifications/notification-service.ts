@@ -25,6 +25,8 @@ export type NotificationType =
   | 'new_follower'
   | 'message'
   | 'group_invite'
+  | 'group_update'
+  | 'group_mention'
   | 'message_reaction'
   | 'post_like'
   | 'post_comment'
