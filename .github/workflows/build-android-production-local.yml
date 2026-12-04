@@ -1,6 +1,11 @@
 name: Android Production AAB (self-hosted EAS local build)
 
 on:
+  push:
+    branches:
+      - ops/trigger-android-aab-23
+    paths:
+      - .github/workflows/build-android-production-local.yml
   workflow_dispatch:
     inputs:
       build_number:
