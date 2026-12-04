@@ -1241,11 +1241,13 @@ function ChatContent() {
       <View style={[stylesheet.msgRow, isMine ? stylesheet.msgRowRight : stylesheet.msgRowLeft]}>
         {!isMine && meta?.type === 'group' ? (
           <View style={{ width: 30, alignItems: 'center', marginRight: 6 }}>
-            <Image
-              source={groupMemberAvatars[item.sender_id] ? { uri: groupMemberAvatars[item.sender_id]! } : require('../../assets/images/default-avatar.png')}
-              style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: theme.colors.SURFACE_ALT }}
-              contentFit="cover"
-            />
+            {groupMemberAvatars[item.sender_id] ? (
+              <Image source={{ uri: groupMemberAvatars[item.sender_id]! }} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: theme.colors.SURFACE_ALT }} contentFit="cover" />
+            ) : (
+              <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: theme.colors.SURFACE_ALT, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 11, fontWeight: '700' }}>{senderName?.slice(0, 1).toUpperCase() || '?'}</Text>
+              </View>
+            )}
           </View>
         ) : null}
         <View style={{ maxWidth: '82%', alignItems: isMine ? 'flex-end' : 'flex-start' }}>
@@ -2273,7 +2275,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
   contextPrice: { fontSize: 14, fontWeight: 'bold', marginTop: 2 },
   msgListContent: { padding: 16, paddingBottom: 8, flexGrow: 1, justifyContent: 'flex-start' },
   msgRow: { marginVertical: 4 },
-  msgRowLeft: { alignItems: 'flex-start' },
+  msgRowLeft: { alignItems: 'flex-end', flexDirection: 'row' },
   msgRowRight: { alignItems: 'flex-end' },
   bubble: {
     maxWidth: '78%',
