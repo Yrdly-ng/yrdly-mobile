@@ -290,8 +290,12 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
               <Text style={{ color: textColor, fontWeight: '700', fontSize: 16 }}>Members ({members.length})</Text>
               {members.map((member) => (
                 <View key={member.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
-                  <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: surface, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: textColor, fontWeight: '700' }}>{member.name.slice(0, 1).toUpperCase()}</Text>
+                  <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                    {member.avatar_url ? (
+                      <Image source={{ uri: member.avatar_url }} style={{ width: 38, height: 38, borderRadius: 19 }} contentFit="cover" />
+                    ) : (
+                      <Text style={{ color: textColor, fontWeight: '700' }}>{member.name.slice(0, 1).toUpperCase()}</Text>
+                    )}
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: textColor, fontWeight: '600' }}>{member.name}</Text>
