@@ -49,7 +49,7 @@ export default function ProfileQuickAccess({ onManageStore }: ProfileQuickAccess
   const items = [
     {
       key: 'bookings',
-      label: 'My Bookings',
+      label: 'Bookings',
       sub: 'Your appointments',
       icon: (color: string) => <Ionicons name="calendar-outline" size={18} color={color} />,
       onPress: () => router.push('/bookings' as any),
@@ -65,21 +65,21 @@ export default function ProfileQuickAccess({ onManageStore }: ProfileQuickAccess
     },
     {
       key: 'events',
-      label: 'My Events',
+      label: 'Events',
       sub: 'Events you run',
       icon: (color: string) => <Ionicons name="calendar-outline" size={18} color={color} />,
       onPress: () => router.push('/my-events' as any),
     },
     {
       key: 'business',
-      label: 'My Business',
+      label: 'Business',
       sub: 'Business presence',
       icon: (color: string) => <Ionicons name="storefront-outline" size={18} color={color} />,
       onPress: onManageStore,
     },
     {
       key: 'listings',
-      label: 'My Listings',
+      label: 'Listings',
       sub: 'Manage items',
       icon: (color: string) => <Feather name="shopping-bag" size={18} color={color} />,
       onPress: () => router.push('/my-listings' as any),
@@ -107,7 +107,7 @@ export default function ProfileQuickAccess({ onManageStore }: ProfileQuickAccess
               </View>
             )}
             <View style={styles.circleIcon}>{item.icon(theme.colors.G)}</View>
-            <Text style={styles.label}>{item.label}</Text>
+            <Text style={styles.label} numberOfLines={1} ellipsizeMode="tail">{item.label}</Text>
           </TouchableOpacity>
         );
       })}
@@ -143,6 +143,8 @@ const _stylesheet = StyleSheet.create((theme) => ({
     textAlign: 'center',
     marginTop: 6,
     lineHeight: 14,
+    height: 20,
+    width: '100%',
   },
   tooltip: {
     position: 'absolute',

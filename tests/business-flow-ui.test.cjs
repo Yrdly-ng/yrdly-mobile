@@ -591,9 +591,9 @@ test('staff blackout carries selected professional identity', async () => {
   assert.equal(app.calls[0].args[0].staff_id, 'staff-1');
 });
 
-test('profile My Bookings shortcut opens customer bookings', () => {
+test('profile Bookings shortcut opens customer bookings', () => {
   const app = mount('src/components/profile/ProfileQuickAccess.tsx');
-  app.button('My Bookings').onPress();
+  app.button('Bookings').onPress();
   assert.deepEqual(app.routes, ['/bookings']);
 });
 
