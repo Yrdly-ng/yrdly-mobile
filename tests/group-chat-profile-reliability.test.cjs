@@ -38,3 +38,9 @@ test('group message notifications route to the matching conversation', () => {
   assert.match(routing, /case 'group_message':/);
   assert.match(routing, /'group_message'/);
 });
+
+test('own and public profile media grids remain three columns', () => {
+  const ownProfile = fs.readFileSync('src/app/(tabs)/profile.tsx', 'utf8');
+  assert.match(ownProfile, /const numColumns = 3/);
+  assert.match(profile, /const numColumns = 3/);
+});
