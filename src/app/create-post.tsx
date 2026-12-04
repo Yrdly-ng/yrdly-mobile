@@ -47,6 +47,7 @@ export default function CreatePostScreen() {
   const [promptLoaded,setPromptLoaded] = useState(false);
   const [activeChallenge,setActiveChallenge] = useState<{id:string;title:string;prompt:string}|null>(null);
   const [challengeLoaded,setChallengeLoaded] = useState(false);
+  const [challengeAlreadySubmitted,setChallengeAlreadySubmitted] = useState(false);
   useEffect(()=>{
     const id = params.dailyPrompt;
     if (!id) {setActivePrompt(null);setPromptLoaded(true);return;}
@@ -62,10 +63,10 @@ export default function CreatePostScreen() {
   },[params.dailyPrompt]);
   useEffect(()=>{
     const id=params.dailyChallenge;
-    if(!id){setActiveChallenge(null);setChallengeLoaded(true);return;}
-    let active=true;setActiveChallenge(null);setChallengeLoaded(false);
-    void api.get<{challenge:{id:string;title:string;prompt:string;status:string}|null}>('/api/daily-challenges?id='+encodeURIComponent(id))
-      .then(data=>{if(active){const challenge=data.challenge;if(challenge?.id===id&&challenge.status==='active'){setActiveChallenge({id,title:challenge.title,prompt:challenge.prompt});setVisibility('public');setCategory('General')}else setActiveChallenge(null)}})
+    if(!id){setActiveChallenge(null);setChallengeAlreadySubmitted(false);setChallengeLoaded(true);return;}
+    let active=true;setActiveChallenge(null);setChallengeAlreadySubmitted(false);setChallengeLoaded(false);
+    void api.get<{challenge:{id:string;title:string;prompt:string;status:string}|null;own_submission?:{id:string}|null}>('/api/daily-challenges?id='+encodeURIComponent(id))
+      .then(data=>{if(active){if(data.own_submission){setChallengeAlreadySubmitted(true);setActiveChallenge(null);return;}setChallengeAlreadySubmitted(false);const challenge=data.challenge;if(challenge?.id===id&&challenge.status==='active'){setActiveChallenge({id,title:challenge.title,prompt:challenge.prompt});setVisibility('public');setCategory('General')}else setActiveChallenge(null)}})
       .catch(()=>{if(active)setActiveChallenge(null)})
       .finally(()=>{if(active)setChallengeLoaded(true)});
     return()=>{active=false};
@@ -280,6 +281,11 @@ export default function CreatePostScreen() {
     if (postLock.current || pickingMedia.current || isEditingVideo || isEditingImage) return;
     if (params.dailyPrompt && (!promptLoaded || !activePrompt)) {
       Alert.alert('Question unavailable', 'This question has expired. Return Home to see the current question.');
+      return;
+    }
+    if (params.dailyChallenge && challengeAlreadySubmitted) {
+      Alert.alert('Already joined', 'You have already submitted an entry for this challenge. Your first entry is locked and cannot be submitted again.');
+      router.replace({pathname:'/daily-challenge-detail',params:{id:params.dailyChallenge}} as any);
       return;
     }
     if (params.dailyChallenge && (!challengeLoaded || !activeChallenge)) {
@@ -533,6 +539,12 @@ export default function CreatePostScreen() {
             {challengeLoaded ? 'This challenge is not accepting entries.' : 'Checking challenge…'}
           </Text>
         )}
+        {challengeAlreadySubmitted && (
+          <View style={{borderRadius:16,borderWidth:1,borderColor:'rgba(130,219,126,0.35)',backgroundColor:'rgba(130,219,126,0.06)',padding:14,marginBottom:12}}>
+            <Text style={{fontFamily:'Inter-SemiBold',fontSize:13,color:theme.colors.G}}>You’ve already joined this challenge</Text>
+            <Text style={{fontSize:12,color:theme.colors.MUTED,marginTop:5}}>Your first entry is locked. You cannot submit another answer.</Text>
+          </View>
+        )}
         {activeChallenge && (
           <View style={{borderRadius:16,borderWidth:1,borderColor:'rgba(130,219,126,0.35)',backgroundColor:'rgba(130,219,126,0.06)',padding:14,marginBottom:12}}>
             <Text style={{fontFamily:'Inter-SemiBold',fontSize:11,color:theme.colors.G}}>YRDLY CHALLENGE ENTRY</Text>
@@ -561,7 +573,7 @@ export default function CreatePostScreen() {
           placeholderTextColor={theme.colors.MUTED}
           value={text}
           onChangeText={setText}
-          editable={!posting && !publishUncertain}
+          editable={!posting && !publishUncertain && !challengeAlreadySubmitted}
           multiline
           textAlignVertical="top"
           selectionColor={theme.colors.G}

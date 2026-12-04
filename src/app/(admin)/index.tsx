@@ -16,6 +16,12 @@ const destinations = [
     icon: 'message-circle' as const,
   },
   {
+    title: 'Daily Engagement Calendar',
+    description: 'Choose whether each Nigeria-local day features a Daily Prompt or a Daily Challenge.',
+    path: '/admin/daily-engagement',
+    icon: 'calendar' as const,
+  },
+  {
     title: 'Daily Challenges, Giveaways & Prizes',
     description: 'Create challenges, approve YRDLY-funded rewards, select winners and track fulfilment.',
     path: '/admin/daily-challenges',

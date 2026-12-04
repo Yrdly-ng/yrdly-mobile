@@ -123,7 +123,7 @@ test('native keeps the past question readable when no new question has been publ
 });
 
 test('home prompt becomes a compact community-responses entry after answering', async () => {
-  const f = fixture('src/components/daily-prompts/DailyPromptCard.tsx', () => ({ prompt: question, hasAnswered: true }));
+  const f = fixture('src/components/daily-prompts/DailyPromptCard.tsx', url => url === '/api/daily-engagement' ? { activityType: 'prompt' } : ({ prompt: question, hasAnswered: true }));
   let screen;
   await act(async () => { screen = create(React.createElement(f.component)); });
   assert.match(text(screen.root), /You’ve answered today’s question/);
@@ -136,7 +136,7 @@ test('home prompt becomes a compact community-responses entry after answering', 
 });
 
 test('home prompt keeps the full answer invitation for viewers who have not answered', async () => {
-  const f = fixture('src/components/daily-prompts/DailyPromptCard.tsx', () => ({ prompt: question, hasAnswered: false }));
+  const f = fixture('src/components/daily-prompts/DailyPromptCard.tsx', url => url === '/api/daily-engagement' ? { activityType: 'prompt' } : ({ prompt: question, hasAnswered: false }));
   let screen;
   await act(async () => { screen = create(React.createElement(f.component)); });
   assert.match(text(screen.root), /TODAY'S NEIGHBOURHOOD QUESTION/);
