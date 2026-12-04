@@ -185,6 +185,7 @@ function ChatContent() {
   const [meta, setMeta] = useState<ConversationMeta | null>(null);
   const [groupRole, setGroupRole] = useState<'owner' | 'admin' | 'member' | null>(null);
   const [groupMemberNames, setGroupMemberNames] = useState<Record<string, string>>({});
+  const [groupMemberAvatars, setGroupMemberAvatars] = useState<Record<string, string | null>>({});
   const [groupMembers, setGroupMembers] = useState<Array<{ id: string; name: string; username: string }>>([]);
   const [replyToMessage, setReplyToMessage] = useState<Message | null>(null);
   const [showGroupDetails, setShowGroupDetails] = useState(false);
@@ -552,6 +553,7 @@ function ChatContent() {
     if (!user?.id || meta?.type !== 'group') {
       setGroupRole(null);
       setGroupMemberNames({});
+      setGroupMemberAvatars({});
       setGroupMembers([]);
       return;
     }
@@ -566,10 +568,11 @@ function ChatContent() {
         setGroupRole((rows.find((row: any) => row.user_id === user.id)?.role as 'owner' | 'admin' | 'member' | undefined) || null);
         const ids = rows.map((row: any) => row.user_id);
         const { data: profiles } = ids.length
-          ? await supabase.from('public_profiles').select('id,name,username').in('id', ids)
+          ? await supabase.from('public_profiles').select('id,name,username,avatar_url').in('id', ids)
           : { data: [] as any[] };
         if (active) {
           setGroupMemberNames(Object.fromEntries((profiles || []).map((profile: any) => [profile.id, profile.name || 'YRDLY member'])));
+          setGroupMemberAvatars(Object.fromEntries((profiles || []).map((profile: any) => [profile.id, profile.avatar_url || null])));
           setGroupMembers((profiles || []).filter((profile: any) => typeof profile.username === 'string' && profile.username.trim()).map((profile: any) => ({ id: profile.id, name: profile.name || 'YRDLY member', username: profile.username })));
         }
       });
@@ -1236,9 +1239,19 @@ function ChatContent() {
         enabled={!item.isDateHeader && item.message_type !== 'system'}
       >
       <View style={[stylesheet.msgRow, isMine ? stylesheet.msgRowRight : stylesheet.msgRowLeft]}>
-        {!isMine && senderName ? (
-          <Text style={{ color: theme.colors.LABEL, fontSize: 11, marginLeft: 8, marginBottom: 3 }}>{senderName}</Text>
+        {!isMine && meta?.type === 'group' ? (
+          <View style={{ width: 30, alignItems: 'center', marginRight: 6 }}>
+            <Image
+              source={groupMemberAvatars[item.sender_id] ? { uri: groupMemberAvatars[item.sender_id]! } : require('../../assets/images/default-avatar.png')}
+              style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: theme.colors.SURFACE_ALT }}
+              contentFit="cover"
+            />
+          </View>
         ) : null}
+        <View style={{ maxWidth: '82%', alignItems: isMine ? 'flex-end' : 'flex-start' }}>
+          {!isMine && senderName ? (
+            <Text style={{ color: theme.colors.LABEL, fontSize: 11, marginLeft: 8, marginBottom: 3 }}>{senderName}</Text>
+          ) : null}
         <TouchableOpacity
           activeOpacity={0.9}
           onLongPress={() => handleMessageLongPress(item)}
@@ -1396,6 +1409,7 @@ function ChatContent() {
             </View>
           )}
         </TouchableOpacity>
+        </View>
       </View>
       </Swipeable>
     );
