@@ -582,7 +582,7 @@ function ChatContent() {
       .from('notifications')
       .delete()
       .eq('user_id', user.id)
-      .in('type', ['message', 'group_message', 'group_invite'])
+      .in('type', ['message', 'group_message', 'group_invite', 'group_mention'])
       .eq('related_id', id)
       .then();
   }, [id, user, isFocused]);
