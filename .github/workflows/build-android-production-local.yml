@@ -1,10 +1,6 @@
 name: Android Production AAB (self-hosted EAS local build)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/build-android-production-local.yml
   workflow_dispatch:
     inputs:
       build_number:
@@ -18,11 +14,10 @@ permissions:
 
 concurrency:
   group: yrdly-android-production-aab
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  cancel-in-progress: false
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-aab]')
     name: Build signed Android production AAB
     runs-on: ubuntu-24.04
     timeout-minutes: 120
