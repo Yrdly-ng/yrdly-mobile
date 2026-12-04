@@ -185,7 +185,7 @@ function ChatContent() {
   const [meta, setMeta] = useState<ConversationMeta | null>(null);
   const [groupRole, setGroupRole] = useState<'owner' | 'admin' | 'member' | null>(null);
   const [groupMemberNames, setGroupMemberNames] = useState<Record<string, string>>({});
-  const [groupMembers, setGroupMembers] = useState<Array<{ id: string; name: string; username: string }>>([]);
+  const [groupMembers, setGroupMembers] = useState<Array<{ id: string; name: string; username?: string | null; avatar_url?: string | null }>>([]);
   const [replyToMessage, setReplyToMessage] = useState<Message | null>(null);
   const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [otherUser, setOtherUser] = useState<{
@@ -208,7 +208,7 @@ function ChatContent() {
   const [inputText, setInputText] = useState('');
   const mentionMatch = inputText.match(/(?:^|\s)@([a-zA-Z0-9_.-]*)$/);
   const mentionSuggestions = meta?.type === 'group' && mentionMatch
-    ? groupMembers.filter((member) => member.username.toLowerCase().startsWith(mentionMatch[1].toLowerCase())).slice(0, 6)
+    ? groupMembers.filter((member) => !!member.username && member.id !== user?.id && member.username.toLowerCase().startsWith(mentionMatch[1].toLowerCase())).slice(0, 6)
     : [];
   const [sending, setSending] = useState(false);
   const pendingMessages = useRef(new Map<string, Message>());
@@ -566,11 +566,11 @@ function ChatContent() {
         setGroupRole((rows.find((row: any) => row.user_id === user.id)?.role as 'owner' | 'admin' | 'member' | undefined) || null);
         const ids = rows.map((row: any) => row.user_id);
         const { data: profiles } = ids.length
-          ? await supabase.from('public_profiles').select('id,name,username').in('id', ids)
+          ? await supabase.from('public_profiles').select('id,name,username,avatar_url').in('id', ids)
           : { data: [] as any[] };
         if (active) {
           setGroupMemberNames(Object.fromEntries((profiles || []).map((profile: any) => [profile.id, profile.name || 'YRDLY member'])));
-          setGroupMembers((profiles || []).filter((profile: any) => typeof profile.username === 'string' && profile.username.trim()).map((profile: any) => ({ id: profile.id, name: profile.name || 'YRDLY member', username: profile.username })));
+          setGroupMembers((profiles || []).map((profile: any) => ({ id: profile.id, name: profile.name || 'YRDLY member', username: profile.username || null, avatar_url: profile.avatar_url || null })));
         }
       });
     return () => { active = false; };
@@ -582,7 +582,7 @@ function ChatContent() {
       .from('notifications')
       .delete()
       .eq('user_id', user.id)
-      .in('type', ['message', 'group_message', 'group_invite'])
+      .in('type', ['message', 'group_message', 'group_invite', 'group_mention'])
       .eq('related_id', id)
       .then();
   }, [id, user, isFocused]);
@@ -886,7 +886,7 @@ function ChatContent() {
             : recipient
               ? NotificationTriggers.onMessageSent(recipient, currentConvId)
               : Promise.resolve())
-          .catch(() => {});
+          .catch((error) => captureAppError(error, 'chat.group_notification_delivery'));
       }
       if (id === 'new' && pendingMessages.current.size === 0 && inFlightMessages.current.size === 1)
         router.replace({ pathname: '/chat/[id]', params: { id: currentConvId } });
@@ -1203,7 +1203,8 @@ function ChatContent() {
     }
 
     const isMine = item.sender_id === user?.id;
-    const senderName = meta?.type === 'group' && !isMine ? groupMemberNames[item.sender_id] : null;
+    const senderName = meta?.type === 'group' && !isMine ? groupMemberNames[item.sender_id] || 'YRDLY member' : null;
+    const senderAvatar = meta?.type === 'group' && !isMine ? groupMembers.find((member) => member.id === item.sender_id)?.avatar_url : null;
     const msgText = item.text || item.content || '';
     const reference = item.media_url || item.image_url || item.video_url;
     const mediaType =
@@ -1236,6 +1237,21 @@ function ChatContent() {
         enabled={!item.isDateHeader && item.message_type !== 'system'}
       >
       <View style={[stylesheet.msgRow, isMine ? stylesheet.msgRowRight : stylesheet.msgRowLeft]}>
+        <View style={!isMine && senderName ? { flexDirection: 'row', alignItems: 'flex-end', gap: 7, maxWidth: '100%' } : undefined}>
+        {!isMine && senderName ? (
+          senderAvatar ? (
+            <Image
+              source={{ uri: senderAvatar }}
+              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.colors.SURFACE_ALT, marginBottom: 4 }}
+              contentFit="cover"
+            />
+          ) : (
+            <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.colors.SURFACE_ALT, marginBottom: 4, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 12, fontWeight: '700' }}>{senderName.charAt(0).toUpperCase()}</Text>
+            </View>
+          )
+        ) : null}
+        <View style={!isMine && senderName ? { flex: 1, alignItems: 'flex-start' } : undefined}>
         {!isMine && senderName ? (
           <Text style={{ color: theme.colors.LABEL, fontSize: 11, marginLeft: 8, marginBottom: 3 }}>{senderName}</Text>
         ) : null}
@@ -1396,6 +1412,8 @@ function ChatContent() {
             </View>
           )}
         </TouchableOpacity>
+        </View>
+        </View>
       </View>
       </Swipeable>
     );
