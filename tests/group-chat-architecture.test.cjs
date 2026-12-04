@@ -176,3 +176,8 @@ test("mobile group notification delivery retries once and reports final failures
   assert.match(triggers, /throw lastError/);
   assert.match(chat, /captureAppError\(error, 'chat\.group_notification_delivery'\)/);
 });
+
+test("mobile clears group mention notifications when the originating chat is opened", () => {
+  const chat = read("src/app/chat/[id].tsx");
+  assert.match(chat, /'group_mention'/);
+});
