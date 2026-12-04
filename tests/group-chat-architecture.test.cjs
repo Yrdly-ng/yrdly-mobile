@@ -113,7 +113,7 @@ test("group messages route as group notifications and open their originating con
 
 test("group chat supports username autocomplete and server-backed mentions", () => {
   const chat = read("src/app/chat/[id].tsx");
-  assert.match(chat, /select\('id,name,username'\)/);
+  assert.match(chat, /select\('id,name,username,avatar_url'\)/);
   assert.match(chat, /mentionSuggestions/);
   assert.match(chat, /@' \+ member\.username/);
   assert.match(chat, /onGroupMessageSent/);
