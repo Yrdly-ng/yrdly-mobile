@@ -1239,11 +1239,17 @@ function ChatContent() {
       <View style={[stylesheet.msgRow, isMine ? stylesheet.msgRowRight : stylesheet.msgRowLeft]}>
         <View style={!isMine && senderName ? { flexDirection: 'row', alignItems: 'flex-end', gap: 7, maxWidth: '100%' } : undefined}>
         {!isMine && senderName ? (
-          <Image
-            source={senderAvatar ? { uri: senderAvatar } : undefined}
-            style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.colors.SURFACE_ALT, marginBottom: 4 }}
-            contentFit="cover"
-          />
+          senderAvatar ? (
+            <Image
+              source={{ uri: senderAvatar }}
+              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.colors.SURFACE_ALT, marginBottom: 4 }}
+              contentFit="cover"
+            />
+          ) : (
+            <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.colors.SURFACE_ALT, marginBottom: 4, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 12, fontWeight: '700' }}>{senderName.charAt(0).toUpperCase()}</Text>
+            </View>
+          )
         ) : null}
         <View style={!isMine && senderName ? { flex: 1, alignItems: 'flex-start' } : undefined}>
         {!isMine && senderName ? (
