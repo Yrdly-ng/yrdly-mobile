@@ -886,7 +886,7 @@ function ChatContent() {
             : recipient
               ? NotificationTriggers.onMessageSent(recipient, currentConvId)
               : Promise.resolve())
-          .catch(() => {});
+          .catch((error) => captureAppError(error, 'chat.group_notification_delivery'));
       }
       if (id === 'new' && pendingMessages.current.size === 0 && inFlightMessages.current.size === 1)
         router.replace({ pathname: '/chat/[id]', params: { id: currentConvId } });
