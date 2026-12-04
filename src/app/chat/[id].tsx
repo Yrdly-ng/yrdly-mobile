@@ -2,6 +2,7 @@ import { getGiphyMediaUrl, type GiphyGif } from '@/lib/messages/giphy';
 import { privateMediaReference } from '@/lib/media/private-media';
 import { usePrivateMedia } from '@/hooks/media/use-private-media';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { Swipeable } from 'react-native-gesture-handler';
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import {
   View,
@@ -64,6 +65,7 @@ interface Message {
   system_event?: Record<string, unknown> | null;
   deleted_for_everyone_at?: string | null;
   deleted_for_everyone_by?: string | null;
+  reply_to_message_id?: string | null;
 }
 
 interface ConversationMeta {
@@ -183,6 +185,8 @@ function ChatContent() {
   const [meta, setMeta] = useState<ConversationMeta | null>(null);
   const [groupRole, setGroupRole] = useState<'owner' | 'admin' | 'member' | null>(null);
   const [groupMemberNames, setGroupMemberNames] = useState<Record<string, string>>({});
+  const [groupMembers, setGroupMembers] = useState<Array<{ id: string; name: string; username: string }>>([]);
+  const [replyToMessage, setReplyToMessage] = useState<Message | null>(null);
   const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [otherUser, setOtherUser] = useState<{
     name: string;
@@ -202,6 +206,10 @@ function ChatContent() {
   const [loading, setLoading] = useState(true);
   useNotificationRouteAcknowledgement(!loading && !!meta && id !== 'new');
   const [inputText, setInputText] = useState('');
+  const mentionMatch = inputText.match(/(?:^|\s)@([a-zA-Z0-9_.-]*)$/);
+  const mentionSuggestions = meta?.type === 'group' && mentionMatch
+    ? groupMembers.filter((member) => member.username.toLowerCase().startsWith(mentionMatch[1].toLowerCase())).slice(0, 6)
+    : [];
   const [sending, setSending] = useState(false);
   const pendingMessages = useRef(new Map<string, Message>());
   const inFlightMessages = useRef(new Set<string>());
@@ -544,6 +552,7 @@ function ChatContent() {
     if (!user?.id || meta?.type !== 'group') {
       setGroupRole(null);
       setGroupMemberNames({});
+      setGroupMembers([]);
       return;
     }
     let active = true;
@@ -557,9 +566,12 @@ function ChatContent() {
         setGroupRole((rows.find((row: any) => row.user_id === user.id)?.role as 'owner' | 'admin' | 'member' | undefined) || null);
         const ids = rows.map((row: any) => row.user_id);
         const { data: profiles } = ids.length
-          ? await supabase.from('public_profiles').select('id,name').in('id', ids)
+          ? await supabase.from('public_profiles').select('id,name,username').in('id', ids)
           : { data: [] as any[] };
-        if (active) setGroupMemberNames(Object.fromEntries((profiles || []).map((profile: any) => [profile.id, profile.name || 'YRDLY member'])));
+        if (active) {
+          setGroupMemberNames(Object.fromEntries((profiles || []).map((profile: any) => [profile.id, profile.name || 'YRDLY member'])));
+          setGroupMembers((profiles || []).filter((profile: any) => typeof profile.username === 'string' && profile.username.trim()).map((profile: any) => ({ id: profile.id, name: profile.name || 'YRDLY member', username: profile.username })));
+        }
       });
     return () => { active = false; };
   }, [meta?.id, meta?.type, user?.id]);
@@ -570,7 +582,7 @@ function ChatContent() {
       .from('notifications')
       .delete()
       .eq('user_id', user.id)
-      .in('type', ['message', 'group_invite'])
+      .in('type', ['message', 'group_message', 'group_invite'])
       .eq('related_id', id)
       .then();
   }, [id, user, isFocused]);
@@ -809,6 +821,7 @@ function ChatContent() {
         text: message.text || '',
         created_at: message.created_at,
         conversation_id: currentConvId,
+        ...(message.reply_to_message_id ? { reply_to_message_id: message.reply_to_message_id } : {}),
         ...(mediaReference ? { media_url: mediaReference, media_type: message.media_type } : {}),
       };
       const result = await supabase
@@ -961,8 +974,10 @@ function ChatContent() {
       text: body,
       created_at: new Date().toISOString(),
       conversation_id: id,
+      ...(replyToMessage ? { reply_to_message_id: replyToMessage.id } : {}),
       local_status: 'sending',
     };
+    setReplyToMessage(null);
     pendingMessages.current.set(message.id, message);
     persistOutbox();
     autoScroll.current = true;
@@ -1204,6 +1219,22 @@ function ChatContent() {
     const hasMedia = !!reference || !!item.local_asset;
 
     return (
+      <Swipeable
+        renderLeftActions={() => (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Reply to message"
+            onPress={() => setReplyToMessage(item)}
+            style={{ justifyContent: 'center', paddingHorizontal: 18, marginVertical: 6, borderRadius: 14, backgroundColor: theme.colors.SURFACE_ALT }}
+          >
+            <Ionicons name="arrow-undo" size={20} color={theme.colors.G} />
+            <Text style={{ color: theme.colors.G, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>Reply</Text>
+          </TouchableOpacity>
+        )}
+        overshootLeft={false}
+        onSwipeableOpen={() => setReplyToMessage(item)}
+        enabled={!item.isDateHeader && item.message_type !== 'system'}
+      >
       <View style={[stylesheet.msgRow, isMine ? stylesheet.msgRowRight : stylesheet.msgRowLeft]}>
         {!isMine && senderName ? (
           <Text style={{ color: theme.colors.LABEL, fontSize: 11, marginLeft: 8, marginBottom: 3 }}>{senderName}</Text>
@@ -1231,6 +1262,15 @@ function ChatContent() {
             hasMedia && msgText && { paddingHorizontal: 4, paddingVertical: 4, paddingBottom: 6 },
           ]}
         >
+          {item.reply_to_message_id && (() => {
+            const original = messages.find((candidate) => candidate.id === item.reply_to_message_id);
+            return original ? (
+              <View style={{ borderLeftWidth: 3, borderLeftColor: isMine ? 'rgba(0,0,0,0.45)' : theme.colors.G, paddingLeft: 8, paddingVertical: 4, marginBottom: 6, backgroundColor: isMine ? 'rgba(0,0,0,0.06)' : theme.colors.SURFACE_ALT, borderRadius: 6 }}>
+                <Text numberOfLines={1} style={{ color: isMine ? theme.colors.DARK : theme.colors.G, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>{groupMemberNames[original.sender_id] || (original.sender_id === user?.id ? 'You' : 'Reply')}</Text>
+                <Text numberOfLines={2} style={{ color: isMine ? theme.colors.DARK : theme.colors.TEXT_PRIMARY, fontSize: 12 }}>{original.text || 'Attachment'}</Text>
+              </View>
+            ) : null;
+          })()}
           {hasMedia && !imgUrl && !vidUrl && (
             <Text style={stylesheet.bubbleText}>Attachment unavailable or loading…</Text>
           )}
@@ -1357,6 +1397,7 @@ function ChatContent() {
           )}
         </TouchableOpacity>
       </View>
+      </Swipeable>
     );
   };
 
@@ -1892,6 +1933,30 @@ function ChatContent() {
           </TouchableOpacity>
 
           <View style={{ flex: 1, flexDirection: 'column' }}>
+            {replyToMessage && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 7, marginBottom: 6, borderLeftWidth: 3, borderLeftColor: theme.colors.G, backgroundColor: theme.colors.SURFACE_ALT, borderRadius: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: theme.colors.G, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>Replying to {groupMemberNames[replyToMessage.sender_id] || (replyToMessage.sender_id === user?.id ? 'yourself' : 'message')}</Text>
+                  <Text numberOfLines={1} style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 12 }}>{replyToMessage.text || 'Attachment'}</Text>
+                </View>
+                <TouchableOpacity onPress={() => setReplyToMessage(null)} accessibilityLabel="Cancel reply"><Ionicons name="close" size={18} color={theme.colors.LABEL} /></TouchableOpacity>
+              </View>
+            )}
+            {mentionSuggestions.length > 0 && (
+              <View style={{ marginBottom: 6, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER, backgroundColor: theme.colors.SURFACE, overflow: 'hidden' }}>
+                {mentionSuggestions.map((member) => (
+                  <TouchableOpacity key={member.id} onPress={() => {
+                    const match = inputText.match(/(?:^|\s)@([a-zA-Z0-9_.-]*)$/);
+                    if (!match) return;
+                    const tokenStart = inputText.lastIndexOf('@');
+                    setInputText(inputText.slice(0, tokenStart) + '@' + member.username + ' ');
+                  }} style={{ paddingHorizontal: 12, paddingVertical: 9, flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold', fontSize: 13 }}>{member.name}</Text>
+                    <Text style={{ color: theme.colors.G, fontSize: 12 }}>@{member.username}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
             {editingMessage && (
               <View
                 style={{

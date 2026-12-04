@@ -48,8 +48,9 @@ export function useCommunityConnections(
   const [nearbyCoordinates, setNearbyCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationBusy, setLocationBusy] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const [radiusMeters, setRadiusMeters] = useState(10000);
+  const [radiusMeters, setRadiusMeters] = useState(5000);
   const nearbyRequestInProgress = useRef(false);
+  const nearbyPromptShown = useRef(false);
   const [discoverPage, setDiscoverPage] = useState(0);
   const [hasMoreDiscover, setHasMoreDiscover] = useState(true);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
@@ -92,6 +93,19 @@ export function useCommunityConnections(
   useEffect(() => {
     if (isNearbyActive && profile?.nearby_enabled && !nearbyCoordinates) void enableNearby();
   }, [isNearbyActive, profile?.nearby_enabled, nearbyCoordinates, enableNearby]);
+
+  useEffect(() => {
+    if (!isNearbyActive || !currentUser?.id || profile?.nearby_enabled || nearbyPromptShown.current) return;
+    nearbyPromptShown.current = true;
+    Alert.alert(
+      'Discover people near you',
+      'Allow YRDLY to use your location while Nearby is open so we can show opted-in people within 5 km. Your location is not shown as an exact pin.',
+      [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Enable Nearby', onPress: () => void enableNearby() },
+      ],
+    );
+  }, [isNearbyActive, currentUser?.id, profile?.nearby_enabled, enableNearby]);
 
   useEffect(() => {
     if (!isNearbyActive || !profile?.nearby_enabled) return;

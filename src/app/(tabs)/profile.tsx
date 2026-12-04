@@ -93,8 +93,7 @@ export default function ProfileTab() {
   const { user, profile } = useAuth();
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
-  const TARGET_TILE_WIDTH = 120;
-  const numColumns = Math.max(3, Math.floor(windowWidth / TARGET_TILE_WIDTH));
+  const numColumns = 3;
   const GRID_ITEM_WIDTH = windowWidth / numColumns;
 
   const [activeTab, setActiveTab] = useState<'posts' | 'texts' | 'saved'>('posts');

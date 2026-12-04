@@ -100,3 +100,52 @@ test("mobile group notifications preflight conversation access", () => {
   }
   assert.match(routing, /table: 'conversations'/);
 });
+
+
+test("group messages route as group notifications and open their originating conversation", () => {
+  const routing = read("src/lib/notifications/notification-routing.ts");
+  const service = read("src/lib/notifications/notification-service.ts");
+  const chat = read("src/app/chat/[id].tsx");
+  assert.match(routing, /case 'group_message'/);
+  assert.match(service, /'group_message'/);
+  assert.match(chat, /'group_message'/);
+});
+
+test("group chat supports username autocomplete and server-backed mentions", () => {
+  const chat = read("src/app/chat/[id].tsx");
+  assert.match(chat, /select\('id,name,username'\)/);
+  assert.match(chat, /mentionSuggestions/);
+  assert.match(chat, /@' \+ member\.username/);
+  assert.match(chat, /onGroupMessageSent/);
+});
+
+test("group replies are swipe-triggered, persisted and quoted in the message bubble", () => {
+  const chat = read("src/app/chat/[id].tsx");
+  assert.match(chat, /<Swipeable/);
+  assert.match(chat, /onSwipeableOpen=\{\(\) => setReplyToMessage\(item\)\}/);
+  assert.match(chat, /reply_to_message_id/);
+  assert.match(chat, /item\.reply_to_message_id/);
+});
+
+test("group photo changes are restricted to group admins and appear in conversation avatars", () => {
+  const details = read("src/components/messages/GroupChatDetailsSheet.tsx");
+  const messages = read("src/app/(tabs)/messages.tsx");
+  assert.match(details, /StorageService\.uploadFile\('group-avatars'/);
+  assert.match(details, /rpc\('set_group_avatar'/);
+  assert.match(details, /role !== 'owner' && role !== 'admin'/);
+  assert.match(messages, /conversation\.avatar_url/);
+  assert.match(details, /groupAvatarUrl/);
+});
+
+test("profile crashes are isolated by a profile-level error boundary", () => {
+  const profile = read("src/app/profile/[id].tsx");
+  assert.match(profile, /<ErrorBoundary screenName="Profile">/);
+  assert.match(profile, /OtherUserProfileContent/);
+});
+
+test("Nearby defaults to five kilometres while preserving the explicit three radius choices", () => {
+  const hook = read("src/hooks/people/use-community-connections.ts");
+  const directory = read("src/components/people/DiscoverPeopleSection.tsx");
+  assert.match(hook, /useState\(5000\)/);
+  assert.match(directory, /\[5000, 10000, 25000\]/);
+});

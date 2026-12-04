@@ -3,6 +3,9 @@ import {
   ActivityIndicator, Alert, Modal, SafeAreaView, ScrollView, Share,
   Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
+import { Image } from 'expo-image';
+import ImagePicker from 'react-native-image-crop-picker';
+import { StorageService } from '@/lib/media/storage-service';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase/supabase';
 import { NotificationTriggers } from '@/lib/notifications/notification-triggers';
@@ -37,6 +40,7 @@ type Props = {
 export function GroupChatDetailsSheet({ visible, onClose, conversationId, currentUserId, theme, onUpdated, onLeave }: Props) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [groupAvatarUrl, setGroupAvatarUrl] = useState<string | null>(null);
   const [membersCanInvite, setMembersCanInvite] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
   const [friends, setFriends] = useState<Member[]>([]);
@@ -57,7 +61,7 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
         { data: following, error: followingError },
         { data: followers, error: followersError },
       ] = await Promise.all([
-        supabase.from('conversations').select('title,description,members_can_invite').eq('id', conversationId).single(),
+        supabase.from('conversations').select('title,description,members_can_invite,avatar_url').eq('id', conversationId).single(),
         supabase.from('conversation_members').select('user_id,role,status,muted_until').eq('conversation_id', conversationId).eq('status', 'active'),
         supabase.from('followers').select('following_id').eq('follower_id', currentUserId),
         supabase.from('followers').select('follower_id').eq('following_id', currentUserId),
@@ -68,6 +72,7 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
       if (followersError) throw followersError;
       setTitle(conversation?.title || '');
       setDescription(conversation?.description || '');
+      setGroupAvatarUrl(conversation?.avatar_url || null);
       setMembersCanInvite(!!conversation?.members_can_invite);
 
       const ids = (memberRows || []).map((row: any) => row.user_id);
@@ -150,6 +155,47 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
     finally { setSaving(false); }
   };
 
+  const changeGroupPhoto = async () => {
+    if (role !== 'owner' && role !== 'admin') return;
+    try {
+      const selected = await ImagePicker.openPicker({
+        mediaType: 'photo', cropping: true, cropperCircleOverlay: true,
+        compressImageQuality: 0.88, compressImageMaxWidth: 1024, compressImageMaxHeight: 1024,
+      });
+      if (!selected?.path) return;
+      setSaving(true);
+      const extension = selected.mime?.includes('png') ? 'png' : 'jpg';
+      const path = conversationId + '/' + currentUserId + '-' + Date.now() + '.' + extension;
+      const upload = await StorageService.uploadFile('group-avatars', path, {
+        uri: selected.path, name: 'group-avatar.' + extension, type: selected.mime || 'image/jpeg',
+      });
+      if (upload.error) throw upload.error;
+      const publicUrl = StorageService.getPublicUrl('group-avatars', path);
+      const { error } = await supabase.rpc('set_group_avatar', { p_conversation_id: conversationId, p_avatar_url: publicUrl });
+      if (error) { await StorageService.deleteFile('group-avatars', path); throw error; }
+      setGroupAvatarUrl(publicUrl);
+      onUpdated?.();
+      Alert.alert('Group photo updated', 'The new group photo is now visible to members.');
+    } catch (error: any) {
+      if (error?.code !== 'E_PICKER_CANCELLED') Alert.alert('Could not update group photo', error?.message || 'Please try again.');
+    } finally { setSaving(false); }
+  };
+
+  const removeGroupPhoto = () => {
+    if (role !== 'owner' && role !== 'admin') return;
+    Alert.alert('Remove group photo?', 'The group will return to its default icon.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: async () => {
+        setSaving(true);
+        try {
+          const { error } = await supabase.rpc('set_group_avatar', { p_conversation_id: conversationId, p_avatar_url: null });
+          if (error) throw error;
+          setGroupAvatarUrl(null); onUpdated?.();
+        } catch (error: any) { Alert.alert('Could not remove group photo', error?.message || 'Please try again.'); }
+        finally { setSaving(false); }
+      } },
+    ]);
+  };
   const setMute = async (hours: number | null) => {
     const muted = hours === null ? null : new Date(Date.now() + hours * 3600000).toISOString();
     await runAction('set_group_chat_mute', { p_conversation_id: conversationId, p_muted_until: muted }, muted ? 'Group notifications muted.' : 'Group notifications unmuted.');
@@ -208,6 +254,20 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
         </View>
         {loading ? <ActivityIndicator color={accent} style={{ marginTop: 32 }} /> : (
           <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 36, gap: 18 }}>
+            <View style={{ alignItems: 'center', gap: 10, paddingVertical: 8 }}>
+              <View style={{ width: 104, height: 104, borderRadius: 52, overflow: 'hidden', backgroundColor: surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: border }}>
+                {groupAvatarUrl ? <Image source={{ uri: groupAvatarUrl }} style={{ width: 104, height: 104 }} contentFit="cover" /> : <Ionicons name="people" size={42} color={mutedColor} />}
+              </View>
+              {(role === 'owner' || role === 'admin') && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                  <TouchableOpacity disabled={saving} onPress={() => void changeGroupPhoto()}>
+                    <Text style={{ color: accent, fontWeight: '700' }}>{groupAvatarUrl ? 'Change group photo' : 'Add group photo'}</Text>
+                  </TouchableOpacity>
+                  {groupAvatarUrl && <TouchableOpacity disabled={saving} onPress={removeGroupPhoto}><Text style={{ color: '#e87979', fontWeight: '600' }}>Remove</Text></TouchableOpacity>}
+                </View>
+              )}
+              {role !== 'owner' && role !== 'admin' && <Text style={{ color: mutedColor, fontSize: 12 }}>Only group admins can change the group photo</Text>}
+            </View>
             <View style={{ gap: 10 }}>
               <Text style={{ color: textColor, fontWeight: '600' }}>Group name</Text>
               <TextInput value={title} onChangeText={setTitle} maxLength={60} editable={role === 'owner' || role === 'admin'} placeholder="Group name" placeholderTextColor={mutedColor} style={{ color: textColor, borderWidth: 1, borderColor: border, borderRadius: 12, padding: 12 }} />
