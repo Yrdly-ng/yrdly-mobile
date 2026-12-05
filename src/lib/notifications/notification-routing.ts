@@ -162,6 +162,8 @@ export function getMobileNotificationDestination(input: NotificationRouteInput):
         : '/communities';
     }
     case 'daily_challenge_reward': {
+      const winnerId = firstId(data.winnerId, data.winner_id);
+      if (winnerId) return `/daily-challenge-winner-claim?winnerId=${encodeURIComponent(winnerId)}`;
       const challengeId = firstId(data.challengeId, data.challenge_id, relatedId);
       return challengeId ? `/daily-challenge-detail?id=${encodeURIComponent(challengeId)}` : '/daily-challenges';
     }
@@ -450,6 +452,8 @@ export function translateNotificationUrl(url: string): string {
       parsed.searchParams.delete(key);
     const path = parsed.pathname.replace(/\/$/, '') || '/';
     const suffix = `${parsed.search}${parsed.hash}`;
+    const winnerClaimMatch = path.match(/^\/challenges\/claim\/([^/]+)$/);
+    if (winnerClaimMatch) return `/daily-challenge-winner-claim?winnerId=${encodeURIComponent(winnerClaimMatch[1])}`;
     const withSuffix = (route: string) => `${route}${suffix}`;
     if (path === '/community') return '/(tabs)/catalog?tab=Discover&mode=circle';
     if (path === '/messages') return '/(tabs)/messages';

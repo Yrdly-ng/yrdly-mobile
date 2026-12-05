@@ -111,3 +111,16 @@ test('mobile admin tools expose the Admin Centre and its existing web workflows'
  assert.match(centre,/\/admin\/daily-challenges\/analytics/);
  assert.match(centre,/openBrowserAsync/);
 });
+
+test('native winners can securely claim their prize and confirm receipt',()=>{
+ const claim=fs.readFileSync('src/app/daily-challenge-winner-claim.tsx','utf8');
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ assert.match(claim,/winner-claim/);
+ assert.match(claim,/phone_masked/);
+ assert.match(claim,/network/);
+ assert.match(claim,/accountNumber/);
+ assert.match(claim,/confirm_received/);
+ assert.match(claim,/I have received my reward/);
+ assert.match(detail,/daily-challenge-winner-claim/);
+ assert.match(detail,/own_winner/);
+});
