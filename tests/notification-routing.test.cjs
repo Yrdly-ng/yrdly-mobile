@@ -453,3 +453,9 @@ test('group message push notifications open the matching group conversation', ()
   });
   assert.equal(destination, '/chat/fortnite-conversation');
 });
+
+test('winner approval notifications route directly to the private claim screen',()=>{
+ const route=fs.readFileSync('src/lib/notifications/notification-routing.ts','utf8');
+ assert.match(route,/daily-challenge-winner-claim\?winnerId=/);
+ assert.match(route,/winnerClaimMatch/);
+});
