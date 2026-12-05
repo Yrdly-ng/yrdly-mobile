@@ -452,7 +452,7 @@ export function translateNotificationUrl(url: string): string {
       parsed.searchParams.delete(key);
     const path = parsed.pathname.replace(/\/$/, '') || '/';
     const suffix = `${parsed.search}${parsed.hash}`;
-    const winnerClaimMatch = path.match(/^\\/challenges\\/claim\\/([^/]+)$/);
+    const winnerClaimMatch = path.match(/^\/challenges\/claim\/([^/]+)$/);
     if (winnerClaimMatch) return `/daily-challenge-winner-claim?winnerId=${encodeURIComponent(winnerClaimMatch[1])}`;
     const withSuffix = (route: string) => `${route}${suffix}`;
     if (path === '/community') return '/(tabs)/catalog?tab=Discover&mode=circle';
