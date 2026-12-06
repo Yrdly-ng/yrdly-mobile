@@ -495,13 +495,15 @@ export default function TransactionDetailScreen() {
           onPress: async () => {
             setActionLoading(true);
             try {
-              if (tx.payment_provider === 'payluk') {
-                await api.post('/api/payluk/claim-funds', { transactionId: tx.id });
-              } else {
-                await api.post(`/api/transactions/${tx.id}/claim`, {});
-              }
+              const result = tx.payment_provider === 'payluk'
+                ? await api.post<{ pending?: boolean; message?: string }>('/api/payluk/claim-funds', { transactionId: tx.id })
+                : await api.post<{ pending?: boolean; message?: string }>(`/api/transactions/${tx.id}/claim`, {});
               await fetchTx();
-              Alert.alert('✅ Claimed!', 'Your funds have been released to your wallet.');
+              if (result?.pending) {
+                Alert.alert('Claim Requested', result.message || 'Payluk is processing your claim. Funds will be marked released after the provider closes its 24-hour dispute window.');
+              } else {
+                Alert.alert('✅ Funds Released', 'The payment provider has confirmed that your funds are available in your wallet.');
+              }
             } catch (e: any) {
               const msg: string = e?.message ?? '';
               if (msg === 'CLAIM_RECORDED_FAILED') {
