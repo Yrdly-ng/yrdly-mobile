@@ -101,14 +101,16 @@ test('QA APK profile is isolated from production backend and telemetry',()=>{
  assert.match(config,/never production/);
 });
 
-test('mobile admin tools expose the Admin Centre and its existing web workflows',()=>{
+test('mobile Admin Centre uses native tools and retains the web-only engagement calendar',()=>{
  const settings=fs.readFileSync('src/app/settings/index.tsx','utf8');
  const centre=fs.readFileSync('src/app/(admin)/index.tsx','utf8');
  assert.match(settings,/label="Admin Centre"/);
  assert.ok(settings.includes("router.push('/(admin)' as any)"));
- assert.match(centre,/\/admin\/daily-prompts/);assert.match(centre,/\/admin\/daily-engagement/);
- assert.match(centre,/\/admin\/daily-challenges/);
- assert.match(centre,/\/admin\/daily-challenges\/analytics/);
+ assert.ok(centre.includes("route:'/(admin)/daily-questions'"));
+ assert.ok(centre.includes("webPath:'/admin/daily-engagement'"));
+ assert.ok(centre.includes("route:'/(admin)/daily-challenges'"));
+ assert.ok(centre.includes("route:'/(admin)/challenge-performance'"));
+ assert.ok(centre.includes('Daily Engagement Calendar'));
  assert.match(centre,/openBrowserAsync/);
 });
 
