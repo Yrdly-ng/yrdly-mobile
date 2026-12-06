@@ -169,7 +169,10 @@ export function getMobileNotificationDestination(input: NotificationRouteInput):
     }
     case 'daily_prompt': {
       const promptId = firstId(data.promptId, data.prompt_id);
-      return promptId ? `/daily-prompts?promptId=${encodeURIComponent(promptId)}` : '/daily-prompts';
+      const answerId = firstId(data.answerId, data.answer_id);
+      if (!promptId) return '/daily-prompts';
+      const questionRoute = `/daily-prompts?promptId=${encodeURIComponent(promptId)}`;
+      return answerId ? `${questionRoute}&answerId=${encodeURIComponent(answerId)}` : questionRoute;
     }
     case 'welcome':
     case 'system_announcement':
