@@ -78,7 +78,7 @@ export default function DailyPromptResponsesScreen() {
             `/api/daily-prompts/responses?${responseQuery.toString()}`
           );
           if (active) {
-            setLinkedAnswer(result.linkedAnswer?.id === requestedAnswerId ? result.linkedAnswer : null);
+            setLinkedAnswer(result.linkedAnswer && result.linkedAnswer.id === requestedAnswerId ? result.linkedAnswer : null);
             setAnswers(result.responses.filter((item) => item.id !== result.linkedAnswer?.id));
             setLocationRequired(result.locationRequired === true);
             setNextPage(result.nextPage);
