@@ -17,12 +17,14 @@ type Response = {
 export default function DailyPromptResponsesScreen() {
   const { theme } = useUnistyles(),
     router = useRouter();
-  const params = useLocalSearchParams<{ promptId?: string | string[] }>();
+  const params = useLocalSearchParams<{ promptId?: string | string[]; answerId?: string | string[] }>();
   const requestedId = Array.isArray(params.promptId) ? params.promptId[0] : params.promptId;
+  const requestedAnswerId = Array.isArray(params.answerId) ? params.answerId[0] : params.answerId;
   const [currentDate, setCurrentDate] = useState('');
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [showTodayLink, setShowTodayLink] = useState(false);
   const [answers, setAnswers] = useState<Response[]>([]);
+  const [linkedAnswer, setLinkedAnswer] = useState<Response | null>(null);
   const [locationRequired, setLocationRequired] = useState(false);
   const [hasAnswered, setHasAnswered] = useState(false);
   const [nextPage, setNextPage] = useState<number | null>(null);
@@ -39,6 +41,7 @@ export default function DailyPromptResponsesScreen() {
       setPrompt(null);
       setShowTodayLink(false);
       setAnswers([]);
+      setLinkedAnswer(null);
       setLocationRequired(false);
       setHasAnswered(false);
       setNextPage(null);
@@ -69,11 +72,14 @@ export default function DailyPromptResponsesScreen() {
               })
               .catch(() => {}); // The historical question and answers remain available.
           }
-          const result = await api.get<{ responses: Response[]; nextPage: number | null; locationRequired?: boolean }>(
-            `/api/daily-prompts/responses?promptId=${encodeURIComponent(data.prompt.id)}&page=0`
+          const responseQuery = new URLSearchParams({ promptId: data.prompt.id, page: '0' });
+          if (requestedAnswerId) responseQuery.set('answerId', requestedAnswerId);
+          const result = await api.get<{ responses: Response[]; linkedAnswer?: Response | null; nextPage: number | null; locationRequired?: boolean }>(
+            `/api/daily-prompts/responses?${responseQuery.toString()}`
           );
           if (active) {
-            setAnswers(result.responses);
+            setLinkedAnswer(result.linkedAnswer && result.linkedAnswer.id === requestedAnswerId ? result.linkedAnswer : null);
+            setAnswers(result.responses.filter((item) => item.id !== result.linkedAnswer?.id));
             setLocationRequired(result.locationRequired === true);
             setNextPage(result.nextPage);
           }
@@ -89,7 +95,7 @@ export default function DailyPromptResponsesScreen() {
       };
       // A manual retry restarts the focused request for the same question.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [requestedId, refresh])
+    }, [requestedId, requestedAnswerId, refresh])
   );
   const loadMore = async () => {
     if (!prompt || nextPage === null || more) return;
@@ -110,6 +116,7 @@ export default function DailyPromptResponsesScreen() {
     }
   };
   const isToday = prompt?.prompt_date === currentDate;
+  const neighbourhoodAnswers = answers.filter((item) => item.id !== linkedAnswer?.id);
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: theme.colors.DARK }}>
       <View
@@ -140,7 +147,7 @@ export default function DailyPromptResponsesScreen() {
         </View>
       ) : (
         <FlatList
-          data={answers}
+          data={neighbourhoodAnswers}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={
             <View style={{ paddingHorizontal: 20, paddingVertical: 18, gap: 12 }}>
@@ -196,6 +203,16 @@ export default function DailyPromptResponsesScreen() {
                       </Text>
                     </TouchableOpacity>
                   )}
+                  {linkedAnswer && (
+                    <View style={{ gap: 8, padding: 16, borderRadius: 18, backgroundColor: theme.colors.SURFACE, borderWidth: 1, borderColor: theme.colors.G }}>
+                      <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>Answer you opened</Text>
+                      <TouchableOpacity accessibilityRole="button" onPress={() => router.push(`/posts/${linkedAnswer.id}` as any)} style={{ gap: 8 }}>
+                        <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold' }}>{linkedAnswer.author_name}</Text>
+                        <Text style={{ color: theme.colors.TEXT_PRIMARY, lineHeight: 22 }}>{linkedAnswer.text}</Text>
+                        <Text style={{ color: theme.colors.G, fontSize: 12 }}>View discussion · {linkedAnswer.comment_count || 0} comments</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
                   <Text
                     style={{
                       fontFamily: 'Outfit-Bold',
@@ -203,7 +220,7 @@ export default function DailyPromptResponsesScreen() {
                       color: theme.colors.TEXT_PRIMARY,
                     }}
                   >
-                    Neighbourhood responses
+                    {linkedAnswer ? 'Other neighbourhood responses' : 'Neighbourhood responses'}
                   </Text>
                   {locationRequired && (
                     <View style={{ gap: 8, padding: 16, borderRadius: 16, backgroundColor: theme.colors.SURFACE, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER }}>
@@ -269,7 +286,7 @@ export default function DailyPromptResponsesScreen() {
           ListEmptyComponent={
             prompt && !locationRequired ? (
               <Text style={{ textAlign: 'center', color: theme.colors.MUTED, padding: 28 }}>
-                {isToday ? 'No answers nearby yet. Be the first!' : 'No neighbourhood answers to show.'}
+                {linkedAnswer ? 'No other neighbourhood answers to show.' : isToday ? 'No answers nearby yet. Be the first!' : 'No neighbourhood answers to show.'}
               </Text>
             ) : null
           }
