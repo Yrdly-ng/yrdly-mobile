@@ -106,11 +106,11 @@ test('mobile Admin Centre uses native tools and retains the web-only engagement 
  const centre=fs.readFileSync('src/app/(admin)/index.tsx','utf8');
  assert.match(settings,/label="Admin Centre"/);
  assert.ok(settings.includes("router.push('/(admin)' as any)"));
- assert.match(centre,/route:'\\/\\(admin\\)\\/daily-questions'/);
- assert.match(centre,/webPath:'\\/admin\\/daily-engagement'/);
- assert.match(centre,/route:'\\/\\(admin\\)\\/daily-challenges'/);
- assert.match(centre,/route:'\\/\\(admin\\)\\/challenge-performance'/);
- assert.match(centre,/Daily Engagement Calendar/);
+ assert.ok(centre.includes("route:'/(admin)/daily-questions'"));
+ assert.ok(centre.includes("webPath:'/admin/daily-engagement'"));
+ assert.ok(centre.includes("route:'/(admin)/daily-challenges'"));
+ assert.ok(centre.includes("route:'/(admin)/challenge-performance'"));
+ assert.ok(centre.includes('Daily Engagement Calendar'));
  assert.match(centre,/openBrowserAsync/);
 });
 
