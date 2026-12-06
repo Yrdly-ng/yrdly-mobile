@@ -113,7 +113,7 @@ test("group messages route as group notifications and open their originating con
 
 test("group chat supports username autocomplete and server-backed mentions", () => {
   const chat = read("src/app/chat/[id].tsx");
-  assert.match(chat, /select\('id,name,username'\)/);
+  assert.match(chat, /select\('id,name,username,avatar_url'\)/);
   assert.match(chat, /mentionSuggestions/);
   assert.match(chat, /@' \+ member\.username/);
   assert.match(chat, /onGroupMessageSent/);
@@ -148,4 +148,36 @@ test("Nearby defaults to five kilometres while preserving the explicit three rad
   const directory = read("src/components/people/DiscoverPeopleSection.tsx");
   assert.match(hook, /useState\(5000\)/);
   assert.match(directory, /\[5000, 10000, 25000\]/);
+});
+
+test("mobile group chat renders sender photos and real member avatars in settings", () => {
+  const chat = read("src/app/chat/[id].tsx");
+  const details = read("src/components/messages/GroupChatDetailsSheet.tsx");
+  assert.match(chat, /select\('id,name,username,avatar_url'\)/);
+  assert.match(chat, /const senderAvatar =/);
+  assert.match(chat, /borderRadius: 16/);
+  assert.match(details, /member\.avatar_url \?/);
+  assert.match(details, /contentFit="cover"/);
+});
+
+test("mobile group details expose hide and leave actions without deleting for everyone", () => {
+  const details = read("src/components/messages/GroupChatDetailsSheet.tsx");
+  assert.match(details, /hide_group_conversation/);
+  assert.match(details, /leave_group_conversation/);
+  assert.match(details, /Hide group chat/);
+  assert.match(details, /Leave group/);
+  assert.match(details, /does not delete the group for other members/);
+});
+
+test("mobile group notification delivery retries once and reports final failures", () => {
+  const triggers = read("src/lib/notifications/notification-triggers.ts");
+  const chat = read("src/app/chat/[id].tsx");
+  assert.match(triggers, /attempt < 2/);
+  assert.match(triggers, /throw lastError/);
+  assert.match(chat, /captureAppError\(error, 'chat\.group_notification_delivery'\)/);
+});
+
+test("mobile clears group mention notifications when the originating chat is opened", () => {
+  const chat = read("src/app/chat/[id].tsx");
+  assert.match(chat, /'group_mention'/);
 });

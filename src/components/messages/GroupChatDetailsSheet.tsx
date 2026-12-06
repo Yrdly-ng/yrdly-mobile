@@ -290,8 +290,12 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
               <Text style={{ color: textColor, fontWeight: '700', fontSize: 16 }}>Members ({members.length})</Text>
               {members.map((member) => (
                 <View key={member.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
-                  <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: surface, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: textColor, fontWeight: '700' }}>{member.name.slice(0, 1).toUpperCase()}</Text>
+                  <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                    {member.avatar_url ? (
+                      <Image source={{ uri: member.avatar_url }} style={{ width: 38, height: 38, borderRadius: 19 }} contentFit="cover" />
+                    ) : (
+                      <Text style={{ color: textColor, fontWeight: '700' }}>{member.name.slice(0, 1).toUpperCase()}</Text>
+                    )}
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: textColor, fontWeight: '600' }}>{member.name}</Text>
@@ -372,10 +376,25 @@ export function GroupChatDetailsSheet({ visible, onClose, conversationId, curren
             </View>
 
             <View style={{ borderTopWidth: 1, borderTopColor: border, paddingTop: 16, gap: 10 }}>
+              <Text style={{ color: textColor, fontSize: 15, fontWeight: '700' }}>Group chat controls</Text>
+              <Text style={{ color: mutedColor, fontSize: 12 }}>Hide this chat from your inbox, or leave the group to stop receiving its messages.</Text>
+              <TouchableOpacity onPress={() => Alert.alert('Hide group chat?', 'This removes the group from your inbox only. You can return if you open the group again.', [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Hide chat', style: 'destructive', onPress: async () => {
+                  const { error } = await supabase.rpc('hide_group_conversation', { p_conversation_id: conversationId });
+                  if (error) Alert.alert('Could not hide group chat', error.message);
+                  else {
+                    onClose();
+                    onLeave?.();
+                  }
+                } },
+              ])} style={{ backgroundColor: surface, borderWidth: 1, borderColor: border, borderRadius: 12, padding: 13, alignItems: 'center' }}>
+                <Text style={{ color: textColor, fontWeight: '700' }}>Hide group chat</Text>
+              </TouchableOpacity>
               {isOwner ? (
                 <Text style={{ color: mutedColor, fontSize: 12 }}>Transfer ownership before leaving this group.</Text>
               ) : (
-                <TouchableOpacity onPress={() => Alert.alert('Leave group?', 'You will no longer receive group messages.', [
+                <TouchableOpacity onPress={() => Alert.alert('Leave group?', 'You will no longer receive group messages. This does not delete the group for other members.', [
                   { text: 'Cancel', style: 'cancel' },
                   { text: 'Leave group', style: 'destructive', onPress: async () => {
                     const { error } = await supabase.rpc('leave_group_conversation', { p_conversation_id: conversationId });
