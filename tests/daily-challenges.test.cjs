@@ -101,13 +101,28 @@ test('QA APK profile is isolated from production backend and telemetry',()=>{
  assert.match(config,/never production/);
 });
 
-test('mobile admin tools expose the Admin Centre and its existing web workflows',()=>{
+test('mobile Admin Centre uses native tools and retains the web-only engagement calendar',()=>{
  const settings=fs.readFileSync('src/app/settings/index.tsx','utf8');
  const centre=fs.readFileSync('src/app/(admin)/index.tsx','utf8');
  assert.match(settings,/label="Admin Centre"/);
  assert.ok(settings.includes("router.push('/(admin)' as any)"));
- assert.match(centre,/\/admin\/daily-prompts/);
- assert.match(centre,/\/admin\/daily-challenges/);
- assert.match(centre,/\/admin\/daily-challenges\/analytics/);
+ assert.match(centre,/route:'\\/\\(admin\\)\\/daily-questions'/);
+ assert.match(centre,/webPath:'\\/admin\\/daily-engagement'/);
+ assert.match(centre,/route:'\\/\\(admin\\)\\/daily-challenges'/);
+ assert.match(centre,/route:'\\/\\(admin\\)\\/challenge-performance'/);
+ assert.match(centre,/Daily Engagement Calendar/);
  assert.match(centre,/openBrowserAsync/);
+});
+
+test('native winners can securely claim their prize and confirm receipt',()=>{
+ const claim=fs.readFileSync('src/app/daily-challenge-winner-claim.tsx','utf8');
+ const detail=fs.readFileSync('src/app/daily-challenge-detail.tsx','utf8');
+ assert.match(claim,/winner-claim/);
+ assert.match(claim,/phone_masked/);
+ assert.match(claim,/network/);
+ assert.match(claim,/accountNumber/);
+ assert.match(claim,/confirm_received/);
+ assert.match(claim,/I have received my reward/);
+ assert.match(detail,/daily-challenge-winner-claim/);
+ assert.match(detail,/own_winner/);
 });
