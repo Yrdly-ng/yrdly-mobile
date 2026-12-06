@@ -3,6 +3,7 @@ run-name: YRDLY Android Production APK • ${{ github.ref_name }} • run ${{ gi
 
 on:
   # Production Android APK build trigger for approved tester releases.
+  # Temporary QA artifact verification request (2026-12-06); no release or Play submission.
   # Ordinary application commits will NOT trigger this potentially expensive APK job.
   push:
     branches: [main]
