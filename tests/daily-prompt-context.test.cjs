@@ -167,3 +167,23 @@ test('response screen does not invite a second answer for an already answered pr
   assert.doesNotMatch(text(screen.root), /Share your answer/);
   await act(async () => screen.unmount());
 });
+
+test('native daily prompt screen renders a linked answer even outside the viewer home LGA', async () => {
+  const answerId = '77777777-7777-4777-8777-777777777777';
+  const f = fixture('src/app/daily-prompts.tsx', url => url.includes('/responses?')
+    ? { responses: [], linkedAnswer: { id: answerId, author_name: 'James Clinton', text: 'Try the tailor on the main road.', comment_count: 1, created_at: '2026-11-16' }, nextPage: null, locationRequired: true }
+    : { prompt: question, date: '2026-11-17' });
+  f.params.answerId = answerId;
+  let screen;
+  await act(async () => { screen = create(React.createElement(f.component)); });
+  assert.match(text(screen.root), /Answer you opened/);
+  assert.match(text(screen.root), /James Clinton/);
+  assert.match(text(screen.root), /Try the tailor on the main road/);
+  assert.match(text(screen.root), /Add your neighbourhood to see responses/);
+  assert.deepEqual(f.calls, [
+    `/api/daily-prompts?promptId=${ID}`,
+    '/api/daily-prompts',
+    `/api/daily-prompts/responses?promptId=${ID}&page=0&answerId=${answerId}`,
+  ]);
+  await act(async () => screen.unmount());
+});
