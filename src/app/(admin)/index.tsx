@@ -1,21 +1,25 @@
 import React from 'react';
-import {ScrollView,Text,TouchableOpacity,View} from 'react-native';
+import {Alert,ScrollView,Text,TouchableOpacity,View} from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter} from 'expo-router';
 import {Feather,Ionicons} from '@expo/vector-icons';
 import {StyleSheet,useUnistyles} from 'react-native-unistyles';
 
+const ADMIN_WEB_URL='https://app.yrdly.ng';
 const destinations=[
  {title:'Daily Questions',description:'Create, edit, approve and pause neighbourhood questions.',route:'/(admin)/daily-questions',icon:'message-circle' as const},
+ {title:'Daily Engagement Calendar',description:'Choose whether each Nigeria-local day features a Daily Prompt or a Daily Challenge.',webPath:'/admin/daily-engagement',icon:'calendar' as const},
  {title:'Daily Challenges',description:'Create challenges, manage rewards, publish and select winners.',route:'/(admin)/daily-challenges',icon:'award' as const},
  {title:'Challenge Performance',description:'Review participation, engagement and reward fulfilment.',route:'/(admin)/challenge-performance',icon:'bar-chart-2' as const},
 ];
 export default function AdminCentreScreen(){const router=useRouter();const {theme}=useUnistyles();
+ const openWebTool=async(path:string)=>{try{await WebBrowser.openBrowserAsync(ADMIN_WEB_URL+path);}catch{Alert.alert('Unable to open admin tool','Please try again or open app.yrdly.ng in your browser.');}};
  return <SafeAreaView style={styles.root} edges={['top','bottom']}>
   <View style={styles.header}><TouchableOpacity onPress={()=>router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back"><Ionicons name="chevron-back" size={20} color={theme.colors.TEXT_PRIMARY}/></TouchableOpacity><Text style={styles.headerTitle}>Admin Centre</Text><View style={{width:36}}/></View>
   <ScrollView contentContainerStyle={styles.content}>
    <View style={styles.intro}><View style={styles.shield}><Feather name="shield" size={19} color={theme.colors.G}/></View><Text style={styles.title}>Community management</Text><Text style={styles.subtitle}>Manage YRDLY questions, challenges, giveaways and performance directly from your phone.</Text></View>
-   <View style={styles.section}>{destinations.map((item,index)=><React.Fragment key={item.route}>{index>0&&<View style={styles.divider}/>}<TouchableOpacity style={styles.toolRow} onPress={()=>router.push(item.route as any)} accessibilityRole="button" accessibilityLabel={item.title}><View style={styles.iconBox}><Feather name={item.icon} size={19} color={theme.colors.G}/></View><View style={styles.toolCopy}><Text style={styles.toolTitle}>{item.title}</Text><Text style={styles.toolDescription}>{item.description}</Text></View><Feather name="chevron-right" size={18} color={theme.colors.LABEL}/></TouchableOpacity></React.Fragment>)}</View>
+   <View style={styles.section}>{destinations.map((item,index)=><React.Fragment key={item.route??item.webPath}>{index>0&&<View style={styles.divider}/>}<TouchableOpacity style={styles.toolRow} onPress={()=>item.webPath?void openWebTool(item.webPath):router.push(item.route as any)} accessibilityRole="button" accessibilityLabel={item.title}><View style={styles.iconBox}><Feather name={item.icon} size={19} color={theme.colors.G}/></View><View style={styles.toolCopy}><Text style={styles.toolTitle}>{item.title}</Text><Text style={styles.toolDescription}>{item.description}</Text></View><Feather name="chevron-right" size={18} color={theme.colors.LABEL}/></TouchableOpacity></React.Fragment>)}</View>
    <View style={styles.notice}><Text style={styles.noticeTitle}>Secure admin access</Text><Text style={styles.noticeText}>These tools use your existing YRDLY mobile session. Admin permissions are verified by the server for every operation.</Text></View>
   </ScrollView>
  </SafeAreaView>;
