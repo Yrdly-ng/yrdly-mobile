@@ -271,7 +271,7 @@ export default function SettingsScreen() {
           <View style={{ marginBottom: 24 }}>
             <View style={s.adminBanner}>
               <View style={s.adminBannerIcon}>
-                <Ionicons name="shield-checkmark" size={16} color={theme.colors.G} />
+                <Ionicons name="shield-checkmark" size={16} color={theme.colors.ACTION} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.adminBannerTitle}>Admin Portal</Text>
@@ -427,7 +427,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  adminBannerTitle: { fontFamily: 'Outfit-Bold', fontSize: 14, color: theme.colors.G },
+  adminBannerTitle: { fontFamily: 'Outfit-Bold', fontSize: 14, color: theme.colors.ACTION },
   adminBannerSub: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.LABEL },
   adminBadge: {
     paddingHorizontal: 8,
@@ -440,7 +440,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
   adminBadgeTxt: {
     fontFamily: 'Inter-Bold',
     fontSize: 10,
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
     textTransform: 'uppercase',
     letterSpacing: 1,
   },

@@ -127,7 +127,7 @@ export default function BookingDetailScreen() {
     return (
       <SafeAreaView style={s.container}>
         <View style={s.center}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       </SafeAreaView>
     );
@@ -642,7 +642,7 @@ export default function BookingDetailScreen() {
                     ))}
                   </ScrollView>
                   {slotsLoading ? (
-                    <ActivityIndicator color={theme.colors.G} />
+                    <ActivityIndicator color={theme.colors.ACTION} />
                   ) : slotsError ? (
                     <TouchableOpacity onPress={refreshSlots}>
                       <Text style={s.serviceDesc}>Retry available times</Text>
@@ -772,7 +772,7 @@ export default function BookingDetailScreen() {
                       <Ionicons
                         name={value <= rating ? 'star' : 'star-outline'}
                         size={24}
-                        color={theme.colors.G}
+                        color={theme.colors.ACTION}
                       />
                     </TouchableOpacity>
                   ))}
@@ -814,7 +814,7 @@ export default function BookingDetailScreen() {
 
         {/* Action Buttons */}
         <View style={s.actionsWrap}>
-          {actionLoading && <ActivityIndicator size="large" color={theme.colors.G} />}
+          {actionLoading && <ActivityIndicator size="large" color={theme.colors.ACTION} />}
 
           {!actionLoading && isProvider && booking.status === 'requested' && (
             <View style={s.btnRow}>
@@ -952,7 +952,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     marginTop: 12,
   },
   metaTxt: { fontSize: 13, color: theme.colors.LABEL },
-  priceTxt: { fontSize: 14, fontWeight: '700', color: theme.colors.G },
+  priceTxt: { fontSize: 14, fontWeight: '700', color: theme.colors.ACTION },
   partyLabel: { fontSize: 14, color: theme.colors.LABEL, marginBottom: 4 },
   partyVal: { color: theme.colors.TEXT_PRIMARY, fontWeight: '700' },
   notesTxt: { fontSize: 13, fontStyle: 'italic', color: theme.colors.LABEL, marginTop: 8 },

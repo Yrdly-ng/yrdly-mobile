@@ -278,9 +278,9 @@ export default function DisputeScreen() {
                 disabled={uploading}
               >
                 {uploading ? (
-                  <ActivityIndicator size="small" color={theme.colors.G} />
+                  <ActivityIndicator size="small" color={theme.colors.ACTION} />
                 ) : (
-                  <Feather name="plus" size={28} color={theme.colors.G} />
+                  <Feather name="plus" size={28} color={theme.colors.ACTION} />
                 )}
               </TouchableOpacity>
             )}

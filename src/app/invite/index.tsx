@@ -48,7 +48,7 @@ export default function InviteScreen() {
       <View style={stylesheet.content}>
         {/* Banner Illustration Icon */}
         <View style={stylesheet.iconCircle}>
-          <Ionicons name="people" size={40} color={theme.colors.G} />
+          <Ionicons name="people" size={40} color={theme.colors.ACTION} />
         </View>
 
         <Text style={stylesheet.title}>Stronger Together.</Text>

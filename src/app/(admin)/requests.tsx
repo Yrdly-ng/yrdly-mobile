@@ -118,8 +118,8 @@ function RequestCard({ item, onFinalize, processing }: { item: DeletionRequest; 
       {/* Actions */}
       <View style={stylesheet.cardActions}>
         <TouchableOpacity style={stylesheet.actionBtn} onPress={handleContactUser}>
-          <Feather name="mail" size={15} color={theme.colors.G} />
-          <Text style={[stylesheet.actionTxt, { color: theme.colors.G }]}>Contact</Text>
+          <Feather name="mail" size={15} color={theme.colors.ACTION} />
+          <Text style={[stylesheet.actionTxt, { color: theme.colors.ACTION }]}>Contact</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[stylesheet.actionBtn, stylesheet.eraseBtn]} onPress={handleEraseAccount} disabled={processing}>
           {processing ? <ActivityIndicator color="#EF4444" size="small" /> : <Feather name="trash-2" size={15} color="#EF4444" />}
@@ -209,7 +209,7 @@ export default function DeletionRequestsScreen() {
       {/* Content */}
       {loading ? (
         <View style={stylesheet.centered}>
-          <ActivityIndicator color={theme.colors.G} size="large" />
+          <ActivityIndicator color={theme.colors.ACTION} size="large" />
           <Text style={stylesheet.loadingTxt}>Loading requests...</Text>
         </View>
       ) : requests.length === 0 ? (
@@ -217,7 +217,7 @@ export default function DeletionRequestsScreen() {
           <Ionicons
             name="checkmark-circle"
             size={64}
-            color={theme.colors.G}
+            color={theme.colors.ACTION}
             style={{ opacity: 0.6 }}
           />
           <Text style={stylesheet.emptyTitle}>All Clear</Text>
@@ -352,7 +352,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarInitials: { fontFamily: 'Outfit-Bold', fontSize: 18, color: theme.colors.G },
+  avatarInitials: { fontFamily: 'Outfit-Bold', fontSize: 18, color: theme.colors.ACTION },
   urgentDot: {
     position: 'absolute',
     bottom: 0,

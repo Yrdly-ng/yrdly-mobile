@@ -160,7 +160,7 @@ export default function CreateBookingScreen() {
     return (
       <SafeAreaView style={s.container}>
         <View style={s.center}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       </SafeAreaView>
     );
@@ -339,7 +339,7 @@ export default function CreateBookingScreen() {
           {/* Slot Picker */}
           <Text style={s.sectionTitle}>02 · Find a time</Text>
           {slotsLoading ? (
-            <ActivityIndicator size="small" color={theme.colors.G} style={{ marginVertical: 20 }} />
+            <ActivityIndicator size="small" color={theme.colors.ACTION} style={{ marginVertical: 20 }} />
           ) : slotsError ? (
             <TouchableOpacity
               accessibilityRole="button"
@@ -473,7 +473,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     borderRadius: 6,
   },
   metaTxt: { fontSize: 12, color: theme.colors.LABEL },
-  priceTxt: { fontSize: 13, fontWeight: '700', color: theme.colors.G },
+  priceTxt: { fontSize: 13, fontWeight: '700', color: theme.colors.ACTION },
   flagWarningCard: {
     flexDirection: 'row',
     alignItems: 'center',

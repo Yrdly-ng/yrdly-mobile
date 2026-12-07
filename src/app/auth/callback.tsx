@@ -26,7 +26,7 @@ export default function AuthCallback() {
         backgroundColor: theme.colors.DARK,
       }}
     >
-      <ActivityIndicator size="large" color={theme.colors.G} />
+      <ActivityIndicator size="large" color={theme.colors.ACTION} />
       {canRetry && (
         <Pressable
           accessibilityRole="button"

@@ -221,7 +221,7 @@ export default function TransactionsScreen() {
 
       {loading ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : (
         <FlatList

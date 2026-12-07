@@ -361,7 +361,7 @@ export default function NetworkScreen() {
 
       {loading ? (
         <View style={stylesheet.centerContainer}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : (
         <FlatList

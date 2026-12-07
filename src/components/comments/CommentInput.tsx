@@ -153,7 +153,7 @@ export const CommentInput = forwardRef<CommentInputRef, CommentInputProps>(
               accessibilityLabel={sending ? 'Posting comment' : 'Post comment'}
             >
               {sending ? (
-                <ActivityIndicator size="small" color={theme.colors.G} />
+                <ActivityIndicator size="small" color={theme.colors.ACTION} />
               ) : (
                 <Text
                   style={[

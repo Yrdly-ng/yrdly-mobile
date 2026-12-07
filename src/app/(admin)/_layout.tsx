@@ -18,7 +18,7 @@ export default function AdminLayout() {
           backgroundColor: theme.colors.DARK,
         }}
       >
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </View>
     );
   }

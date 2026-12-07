@@ -87,7 +87,7 @@ export default function BlockedUsersScreen() {
 
         {loading ? (
           <View style={s.loadingContainer}>
-            <ActivityIndicator size="large" color={theme.colors.G} />
+            <ActivityIndicator size="large" color={theme.colors.ACTION} />
           </View>
         ) : blockedList.length > 0 ? (
           <View style={s.card}>

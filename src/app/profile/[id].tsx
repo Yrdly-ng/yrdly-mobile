@@ -314,7 +314,7 @@ function OtherUserProfileContent() {
           { backgroundColor: theme.colors.DARK, justifyContent: 'center', alignItems: 'center' },
         ]}
       >
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </SafeAreaView>
     );
   }
@@ -509,7 +509,7 @@ function OtherUserProfileContent() {
               <Text style={stylesheet.heroHandle}>@{profile.username || 'user'}</Text>
 
               <View style={stylesheet.locationRow}>
-                <Ionicons name="location" size={12} color={theme.colors.G} />
+                <Ionicons name="location" size={12} color={theme.colors.ACTION} />
                 <Text style={stylesheet.locationTxt}>
                   {[
                     profile.home_ward || profile.location?.ward,
@@ -910,11 +910,11 @@ function OtherUserProfileContent() {
                         </View>
                         {review.verified_purchase && (
                           <View style={stylesheet.verifiedBadge}>
-                            <Feather name="check-circle" size={12} color={theme.colors.G} />
+                            <Feather name="check-circle" size={12} color={theme.colors.ACTION} />
                             <Text
                               style={[
                                 stylesheet.verifiedText,
-                                { color: theme.colors.G, fontFamily: 'Inter' },
+                                { color: theme.colors.ACTION, fontFamily: 'Inter' },
                               ]}
                             >
                               Verified

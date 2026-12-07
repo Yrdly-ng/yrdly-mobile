@@ -31,7 +31,7 @@ export default function GuidelinesScreen() {
         {/* Card 1 */}
         <View style={s.sectionCard}>
           <View style={s.cardHeader}>
-            <Feather name="shield" size={20} color={theme.colors.G} />
+            <Feather name="shield" size={20} color={theme.colors.ACTION} />
             <Text style={s.cardTitle}>Be Respectful</Text>
           </View>
           <Text style={s.cardBody}>
@@ -43,7 +43,7 @@ export default function GuidelinesScreen() {
         {/* Card 2 */}
         <View style={s.sectionCard}>
           <View style={s.cardHeader}>
-            <Feather name="shopping-bag" size={20} color={theme.colors.G} />
+            <Feather name="shopping-bag" size={20} color={theme.colors.ACTION} />
             <Text style={s.cardTitle}>Honest Commerce</Text>
           </View>
           <Text style={s.cardBody}>
@@ -56,7 +56,7 @@ export default function GuidelinesScreen() {
         {/* Card 3 */}
         <View style={s.sectionCard}>
           <View style={s.cardHeader}>
-            <Feather name="map-pin" size={20} color={theme.colors.G} />
+            <Feather name="map-pin" size={20} color={theme.colors.ACTION} />
             <Text style={s.cardTitle}>Keep it Local & Relevant</Text>
           </View>
           <Text style={s.cardBody}>
@@ -68,7 +68,7 @@ export default function GuidelinesScreen() {
         {/* Card 4 */}
         <View style={s.sectionCard}>
           <View style={s.cardHeader}>
-            <Feather name="flag" size={20} color={theme.colors.G} />
+            <Feather name="flag" size={20} color={theme.colors.ACTION} />
             <Text style={s.cardTitle}>Report Suspicious Activity</Text>
           </View>
           <Text style={s.cardBody}>
@@ -79,7 +79,7 @@ export default function GuidelinesScreen() {
 
         <View style={s.sectionCard}>
           <View style={s.cardHeader}>
-            <Feather name="shield" size={20} color={theme.colors.G} />
+            <Feather name="shield" size={20} color={theme.colors.ACTION} />
             <Text style={s.cardTitle}>Protect Children</Text>
           </View>
           <Text style={s.cardBody}>
@@ -94,9 +94,9 @@ export default function GuidelinesScreen() {
             onPress={() => router.push({ pathname: '/settings/report', params: { category: 'Child safety' } })}
             style={{ minHeight: 48, justifyContent: 'center' }}
           >
-            <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>Report a child-safety concern</Text>
+            <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>Report a child-safety concern</Text>
           </TouchableOpacity>
-          <LegalLinks includeSafety color={theme.colors.G} />
+          <LegalLinks includeSafety color={theme.colors.ACTION} />
         </View>
 
         <Text style={s.footerText}>

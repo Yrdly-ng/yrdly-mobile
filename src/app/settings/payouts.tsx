@@ -183,7 +183,7 @@ export default function PayoutsScreen() {
 
       {loading ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : (
         <FlatList
@@ -227,7 +227,7 @@ export default function PayoutsScreen() {
                   <View style={s.statDivider} />
                   <View style={s.statCol}>
                     <Text style={s.statLabel}>Lifetime Earned</Text>
-                    <Text style={[s.statVal, { color: theme.colors.G }]}>
+                    <Text style={[s.statVal, { color: theme.colors.ACTION }]}>
                       {balanceVisible ? `₦${lifetimeEarned.toLocaleString()}` : '₦•••,•••'}
                     </Text>
                   </View>
@@ -417,7 +417,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     borderWidth: 1,
     borderColor: 'rgba(130,219,126,0.2)',
   },
-  verifiedTxt: { fontFamily: 'Outfit-Bold', fontSize: 10, color: theme.colors.G },
+  verifiedTxt: { fontFamily: 'Outfit-Bold', fontSize: 10, color: theme.colors.ACTION },
 
   withdrawBtn: {
     width: '100%',
@@ -442,7 +442,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.LABEL,
     letterSpacing: 1,
   },
-  historyChangeBank: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.G },
+  historyChangeBank: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.ACTION },
 
   historyContainer: {
     backgroundColor: theme.colors.SURFACE_ALT,

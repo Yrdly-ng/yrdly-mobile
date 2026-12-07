@@ -499,7 +499,7 @@ export default function EventDetailScreen() {
     if (start && now > start && (!end || now < end)) return { label: 'Live Now', color: '#EF4444' };
     if (start && start - now < 86400000 && start > now)
       return { label: 'Starting Soon', color: '#F59E0B' };
-    return { label: 'Upcoming', color: theme.colors.G };
+    return { label: 'Upcoming', color: theme.colors.ACTION };
   };
 
   const scrollToTickets = () => {
@@ -718,7 +718,7 @@ export default function EventDetailScreen() {
           >
             <View style={stylesheet.infoRow}>
               <View style={[stylesheet.iconBox, { backgroundColor: theme.colors.G + '15' }]}>
-                <Feather name="calendar" size={20} color={theme.colors.G} />
+                <Feather name="calendar" size={20} color={theme.colors.ACTION} />
               </View>
               <View style={stylesheet.infoTextContainer}>
                 <Text style={[stylesheet.infoLabel, { color: theme.colors.LABEL }]}>Date</Text>
@@ -730,7 +730,7 @@ export default function EventDetailScreen() {
 
             <View style={stylesheet.infoRow}>
               <View style={[stylesheet.iconBox, { backgroundColor: theme.colors.G + '15' }]}>
-                <Feather name="clock" size={20} color={theme.colors.G} />
+                <Feather name="clock" size={20} color={theme.colors.ACTION} />
               </View>
               <View style={stylesheet.infoTextContainer}>
                 <Text style={[stylesheet.infoLabel, { color: theme.colors.LABEL }]}>Time</Text>
@@ -745,7 +745,7 @@ export default function EventDetailScreen() {
                 <Feather
                   name={event.location_online ? 'video' : 'map-pin'}
                   size={20}
-                  color={theme.colors.G}
+                  color={theme.colors.ACTION}
                 />
               </View>
               <View style={stylesheet.infoTextContainer}>
@@ -767,7 +767,7 @@ export default function EventDetailScreen() {
 
             <View style={stylesheet.infoRow}>
               <View style={[stylesheet.iconBox, { backgroundColor: theme.colors.G + '15' }]}>
-                <Feather name="users" size={20} color={theme.colors.G} />
+                <Feather name="users" size={20} color={theme.colors.ACTION} />
               </View>
               <View style={stylesheet.infoTextContainer}>
                 <Text style={[stylesheet.infoLabel, { color: theme.colors.LABEL }]}>Attendees</Text>
@@ -839,7 +839,7 @@ export default function EventDetailScreen() {
                 accessibilityState={{ expanded: aboutExpanded }}
                 style={{ marginTop: 8, minHeight: 44, justifyContent: 'center' }}
               >
-                <Text style={[stylesheet.readMoreText, { color: theme.colors.G }]}>
+                <Text style={[stylesheet.readMoreText, { color: theme.colors.ACTION }]}>
                   {aboutExpanded ? 'Read Less' : 'Read More'}
                 </Text>
               </TouchableOpacity>
@@ -1086,7 +1086,7 @@ export default function EventDetailScreen() {
                         {tier.name}
                       </Text>
                       {ownedCount > 0 && (
-                        <Text style={{ color: theme.colors.G, marginTop: 4 }}>
+                        <Text style={{ color: theme.colors.ACTION, marginTop: 4 }}>
                           {ownedCount} ticket{ownedCount === 1 ? '' : 's'} owned
                         </Text>
                       )}
@@ -1352,7 +1352,7 @@ export default function EventDetailScreen() {
                     <Text style={[stylesheet.modalTierName, { color: theme.colors.TEXT_PRIMARY }]}>
                       {selectedTier.name}
                     </Text>
-                    <Text style={[stylesheet.modalTierPrice, { color: theme.colors.G }]}>
+                    <Text style={[stylesheet.modalTierPrice, { color: theme.colors.ACTION }]}>
                       {selectedTier.price === 0
                         ? 'FREE'
                         : formatPrice(selectedTier.price * quantity)}
@@ -1567,7 +1567,7 @@ export default function EventDetailScreen() {
               <Text style={[stylesheet.successTitle, { color: theme.colors.TEXT_PRIMARY }]}>
                 You're In! 🎟️
               </Text>
-              <Text style={[stylesheet.successTier, { color: theme.colors.G }]}>
+              <Text style={[stylesheet.successTier, { color: theme.colors.ACTION }]}>
                 {successTierName}
               </Text>
               <Text style={[stylesheet.successBody, { color: theme.colors.LABEL }]}>

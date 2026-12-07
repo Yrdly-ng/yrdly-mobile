@@ -378,9 +378,9 @@ export function CommunityManagement({
                 onChangeText={setQuery}
               />
             )}
-            {busy && <ActivityIndicator color={theme.colors.G} />}
+            {busy && <ActivityIndicator color={theme.colors.ACTION} />}
             {loading ? (
-              <ActivityIndicator color={theme.colors.G} />
+              <ActivityIndicator color={theme.colors.ACTION} />
             ) : tab === 'settings' ? (
               <View>
                 {title(`${communityTitle} details`)}

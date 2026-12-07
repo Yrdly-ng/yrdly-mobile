@@ -183,7 +183,7 @@ function CategoryDropdown({ category, setCategory, options, theme, label = 'Cate
                         {opt}
                       </Text>
                       {category === opt && (
-                        <Ionicons name="checkmark" size={20} color={theme.colors.G} />
+                        <Ionicons name="checkmark" size={20} color={theme.colors.ACTION} />
                       )}
                     </TouchableOpacity>
                   ))}
@@ -447,8 +447,8 @@ function MarketplaceSection({
                 onPress={() => router.push('/create-for-sale' as any)}
                 style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 12 }}
               >
-                <Ionicons name="add-circle-outline" size={19} color={theme.colors.G} />
-                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: theme.colors.G }}>
+                <Ionicons name="add-circle-outline" size={19} color={theme.colors.ACTION} />
+                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: theme.colors.ACTION }}>
                   List an item
                 </Text>
               </TouchableOpacity>
@@ -475,7 +475,7 @@ function MarketplaceSection({
         }
         ListEmptyComponent={
           loading ? (
-            <ActivityIndicator color={theme.colors.G} style={{ marginTop: 40 }} />
+            <ActivityIndicator color={theme.colors.ACTION} style={{ marginTop: 40 }} />
           ) : (
             <View style={{ alignItems: 'center', paddingTop: 60, paddingHorizontal: 32 }}>
               <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 17, color: theme.colors.TEXT_PRIMARY, marginBottom: 12 }}>
@@ -1169,7 +1169,7 @@ function EventsSection({
           events.length > 0 ? null : loading ? (
             <ActivityIndicator
               accessibilityLabel="Loading events"
-              color={theme.colors.G}
+              color={theme.colors.ACTION}
               style={{ padding: 40 }}
             />
           ) : error ? null : (
@@ -1351,7 +1351,7 @@ function PlacesSection({
           loading ? (
             <ActivityIndicator
               accessibilityLabel="Loading businesses"
-              color={theme.colors.G}
+              color={theme.colors.ACTION}
               style={{ marginTop: 40 }}
             />
           ) : (
@@ -1420,8 +1420,8 @@ function PlacesSection({
                   </Text>
                   {(item as any).phone_verified && (
                     <View accessibilityLabel="Phone number verified" style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                      <Ionicons name="call-outline" size={13} color={theme.colors.G} />
-                      <Text style={{ color: theme.colors.G, fontFamily: 'Inter-Medium', fontSize: 10 }}>
+                      <Ionicons name="call-outline" size={13} color={theme.colors.ACTION} />
+                      <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-Medium', fontSize: 10 }}>
                         Phone verified
                       </Text>
                     </View>
@@ -1455,10 +1455,10 @@ function PlacesSection({
                   </View>
                 )}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }}>
-                  <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold', fontSize: 12 }}>
+                  <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold', fontSize: 12 }}>
                     View business
                   </Text>
-                  <Ionicons name="arrow-forward" size={14} color={theme.colors.G} />
+                  <Ionicons name="arrow-forward" size={14} color={theme.colors.ACTION} />
                 </View>
               </View>
             </TouchableOpacity>
@@ -1793,7 +1793,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     fontSize: 14,
     color: theme.colors.TEXT_PRIMARY,
   },
-  cancelText: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.G },
+  cancelText: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.ACTION },
 
   // Section Pills
   sectionPill: {
@@ -1864,8 +1864,8 @@ const stylesheet = StyleSheet.create((theme) => ({
     backgroundColor: 'rgba(130,219,126,0.15)',
     borderColor: 'rgba(130,219,126,0.4)',
   },
-  connectBtnText: { fontFamily: 'Inter-Bold', fontSize: 13, color: theme.colors.G },
-  connectBtnTextActive: { color: theme.colors.G },
+  connectBtnText: { fontFamily: 'Inter-Bold', fontSize: 13, color: theme.colors.ACTION },
+  connectBtnTextActive: { color: theme.colors.ACTION },
 
   mutualRow: {
     flexDirection: 'row',
@@ -1994,7 +1994,7 @@ const stylesheet = StyleSheet.create((theme) => ({
   marketplaceCardPrice: {
     fontFamily: 'Outfit-ExtraBold',
     fontSize: 17,
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
     marginBottom: 4,
   },
   marketplaceCardSeller: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -2059,7 +2059,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     borderWidth: 1,
     borderColor: 'rgba(130,219,126,0.28)',
   },
-  eventCardPriceText: { fontFamily: 'Inter-Bold', fontSize: 11, color: theme.colors.G },
+  eventCardPriceText: { fontFamily: 'Inter-Bold', fontSize: 11, color: theme.colors.ACTION },
   eventCardInfo: { paddingHorizontal: 16, paddingVertical: 14 },
   eventCardTitle: {
     fontFamily: 'Outfit-Bold',

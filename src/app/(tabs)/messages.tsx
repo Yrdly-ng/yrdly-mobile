@@ -534,7 +534,7 @@ export default function MessagesTab() {
                 style={stylesheet.headerIconBtn}
                 onPress={() => setShowNewMessage(true)}
               >
-                <Ionicons name="person-add-outline" size={18} color={theme.colors.G} />
+                <Ionicons name="person-add-outline" size={18} color={theme.colors.ACTION} />
               </TouchableOpacity>
               <TouchableOpacity
                 style={stylesheet.headerIconBtn}
@@ -588,7 +588,7 @@ export default function MessagesTab() {
       {/* ── Conversations List ── */}
       {loading ? (
         <View style={stylesheet.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : filteredConversations.length === 0 ? (
         <View style={stylesheet.emptyContainer}>
@@ -667,7 +667,7 @@ export default function MessagesTab() {
                         style={[
                           stylesheet.time,
                           item.unreadCount > 0 && {
-                            color: theme.colors.G,
+                            color: theme.colors.ACTION,
                             fontFamily: 'Inter-Medium',
                           },
                         ]}
@@ -736,7 +736,7 @@ export default function MessagesTab() {
               </TouchableOpacity>
             </View>
             {loadingMessageableUsers ? (
-              <ActivityIndicator style={{ marginVertical: 28 }} color={theme.colors.G} />
+              <ActivityIndicator style={{ marginVertical: 28 }} color={theme.colors.ACTION} />
             ) : messageableUsers.length === 0 ? (
               <Text style={stylesheet.emptySubtitle}>
                 You don’t have any mutual friends you can message yet.
@@ -821,7 +821,7 @@ export default function MessagesTab() {
             />
             <Text style={stylesheet.emptySubtitle}>Select mutual friends ({selectedGroupMemberIds.length} selected)</Text>
             {loadingMessageableUsers ? (
-              <ActivityIndicator style={{ marginVertical: 20 }} color={theme.colors.G} />
+              <ActivityIndicator style={{ marginVertical: 20 }} color={theme.colors.ACTION} />
             ) : messageableUsers.length === 0 ? (
               <Text style={stylesheet.emptySubtitle}>You need mutual friends to start a group chat.</Text>
             ) : (
@@ -919,7 +919,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     fontSize: 14,
     color: theme.colors.TEXT_PRIMARY,
   },
-  cancelText: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.G },
+  cancelText: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.ACTION },
   filterPill: {
     height: 32,
     paddingHorizontal: 16,
@@ -934,7 +934,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     borderColor: 'rgba(130,219,126,0.25)',
   },
   filterPillText: { fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.LABEL },
-  filterPillTextActive: { fontFamily: 'Inter-SemiBold', color: theme.colors.G },
+  filterPillTextActive: { fontFamily: 'Inter-SemiBold', color: theme.colors.ACTION },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   listContent: { paddingBottom: 90 },
   convoRow: {
@@ -971,7 +971,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  avatarInitial: { fontFamily: 'Outfit-Bold', fontSize: 18, color: theme.colors.G },
+  avatarInitial: { fontFamily: 'Outfit-Bold', fontSize: 18, color: theme.colors.ACTION },
   onlineDot: {
     position: 'absolute',
     bottom: 1,

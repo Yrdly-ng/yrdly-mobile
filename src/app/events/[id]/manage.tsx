@@ -210,7 +210,7 @@ export default function ManageEventScreen() {
   if (loading) {
     return (
       <SafeAreaView style={[stylesheet.center, { backgroundColor: theme.colors.DARK }]}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </SafeAreaView>
     );
   }
@@ -298,7 +298,7 @@ export default function ManageEventScreen() {
       >
         <View style={stylesheet.ticketTopRow}>
           <View style={[stylesheet.attendeeIcon, { backgroundColor: theme.colors.G + '18' }]}>
-            <Feather name="user" size={18} color={theme.colors.G} />
+            <Feather name="user" size={18} color={theme.colors.ACTION} />
           </View>
           <View style={stylesheet.ticketInfo}>
             <Text style={[stylesheet.ticketName, { color: theme.colors.TEXT_PRIMARY }]}>
@@ -410,7 +410,7 @@ export default function ManageEventScreen() {
             onPress={() => router.push(`/events/${id}/scan` as any)}
             style={[stylesheet.scanIcon, { backgroundColor: theme.colors.G + '20' }]}
           >
-            <Ionicons name="qr-code-outline" size={20} color={theme.colors.G} />
+            <Ionicons name="qr-code-outline" size={20} color={theme.colors.ACTION} />
           </TouchableOpacity>
         )}
       </View>
@@ -530,7 +530,7 @@ export default function ManageEventScreen() {
                   <Text
                     style={[
                       stylesheet.filterText,
-                      guestFilter === filter && { color: theme.colors.G },
+                      guestFilter === filter && { color: theme.colors.ACTION },
                     ]}
                   >
                     {filter === 'all'
@@ -642,7 +642,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
   container: { flex: 1 },
   eyebrow: {
     fontFamily: 'Inter-Bold',
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
     letterSpacing: 1.8,
     fontSize: 11,
     marginBottom: 16,

@@ -374,7 +374,7 @@ const s = StyleSheet.create((theme) => ({
   body: { fontSize: 15, lineHeight: 23, color: theme.colors.TEXT_PRIMARY },
   muted: { fontSize: 14, lineHeight: 21, color: theme.colors.LABEL },
   label: { fontFamily: 'Inter-SemiBold', fontSize: 16, color: theme.colors.TEXT_PRIMARY },
-  badge: { fontSize: 12, fontFamily: 'Inter-SemiBold', color: theme.colors.G },
+  badge: { fontSize: 12, fontFamily: 'Inter-SemiBold', color: theme.colors.ACTION },
   card: { padding: 18, borderRadius: 18, backgroundColor: theme.colors.SURFACE, gap: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   button: {

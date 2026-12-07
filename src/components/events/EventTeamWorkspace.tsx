@@ -279,13 +279,13 @@ function EventTeamWorkspaceContent({ eventId }: { eventId?: string }) {
             </Text>
           )}
           {loading && (
-            <ActivityIndicator accessibilityLabel="Loading event team" color={theme.colors.G} />
+            <ActivityIndicator accessibilityLabel="Loading event team" color={theme.colors.ACTION} />
           )}
           {!!user && !loading && !eventId && (
             <View style={styles.section}>
               {!assignments.length && !error && (
                 <View style={styles.card}>
-                  <Feather name="users" size={28} color={theme.colors.G} />
+                  <Feather name="users" size={28} color={theme.colors.ACTION} />
                   <Text style={styles.sectionTitle}>Your next event starts here.</Text>
                   <Text style={styles.muted}>
                     Ask an organiser to invite the email on your YRDLY account. Invitations will

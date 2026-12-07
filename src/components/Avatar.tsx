@@ -89,7 +89,7 @@ export function Avatar({
             fontFamily: 'Outfit-Bold',
             fontWeight: '700',
             fontSize: typeof dimension === 'number' ? dimension * 0.4 : 16,
-            color: theme.colors.G,
+            color: theme.colors.ACTION,
           },
           fallbackTextStyle,
         ]}

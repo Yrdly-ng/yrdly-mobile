@@ -252,7 +252,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
   },
   dayBtnActive: { backgroundColor: 'rgba(130,219,126,0.15)', borderColor: theme.colors.G },
   dayTxt: { color: theme.colors.MUTED, fontSize: 13 },
-  dayTxtActive: { color: theme.colors.G, fontWeight: '600' },
+  dayTxtActive: { color: theme.colors.ACTION, fontWeight: '600' },
   timeWrap: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
   timeBox: { flex: 1 },
   timeBtnWrapper: {

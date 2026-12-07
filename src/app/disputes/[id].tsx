@@ -142,7 +142,7 @@ export default function CustomerDisputeDetailScreen() {
         </Text>
       </View>
       {loading ? (
-        <ActivityIndicator style={{ marginTop: 48 }} color={theme.colors.G} />
+        <ActivityIndicator style={{ marginTop: 48 }} color={theme.colors.ACTION} />
       ) : error || !dispute ? (
         <Text style={{ color: theme.colors.LABEL, textAlign: 'center', margin: 24 }}>
           {error || 'Dispute not found.'}
@@ -150,7 +150,7 @@ export default function CustomerDisputeDetailScreen() {
       ) : (
         <ScrollView contentContainerStyle={{ padding: 16 }}>
           <View style={panel}>
-            <Text style={{ color: theme.colors.G, fontWeight: '700' }}>
+            <Text style={{ color: theme.colors.ACTION, fontWeight: '700' }}>
               {dispute.status.replace('_', ' ').toUpperCase()}
             </Text>
             <Text
@@ -230,7 +230,7 @@ export default function CustomerDisputeDetailScreen() {
                 />
               ) : null}
               <TouchableOpacity onPress={chooseEvidence} style={{ paddingVertical: 12 }}>
-                <Text style={{ color: theme.colors.G, fontWeight: '700' }}>
+                <Text style={{ color: theme.colors.ACTION, fontWeight: '700' }}>
                   {evidencePath ? 'Replace photo' : 'Add a photo'}
                 </Text>
               </TouchableOpacity>

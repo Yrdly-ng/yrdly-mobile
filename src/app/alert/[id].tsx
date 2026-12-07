@@ -72,7 +72,7 @@ export default function AlertDetailsScreen() {
           { backgroundColor: theme.colors.DARK, justifyContent: 'center', alignItems: 'center' },
         ]}
       >
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </View>
     );
   }
@@ -237,7 +237,7 @@ export default function AlertDetailsScreen() {
       <ScrollView contentContainerStyle={stylesheet.content}>
         {resolved && (
           <View style={stylesheet.resolutionBanner}>
-            <Feather name="check" size={16} color={theme.colors.G} />
+            <Feather name="check" size={16} color={theme.colors.ACTION} />
             <Text style={stylesheet.resolutionText}>
               Resolved — This alert is no longer active.
             </Text>
@@ -333,7 +333,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
   resolutionText: {
     fontFamily: 'Outfit-Bold',
     fontSize: 13,
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
   },
   hero: {
     flexDirection: 'row',

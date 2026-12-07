@@ -100,7 +100,7 @@ export default function HelpScreen() {
         </View>
 
         <View style={s.supportCard}>
-          <Feather name="mail" size={22} color={theme.colors.G} style={{ marginBottom: 8 }} />
+          <Feather name="mail" size={22} color={theme.colors.ACTION} style={{ marginBottom: 8 }} />
           <Text style={s.supportTitle}>Still need help?</Text>
           {booking_id ? (
             <Text selectable style={s.supportDesc}>
@@ -229,5 +229,5 @@ const sStylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
   },
   supportBtnText: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.TEXT_PRIMARY },
-  chatSupportBtnText: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.G },
+  chatSupportBtnText: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.ACTION },
 }));

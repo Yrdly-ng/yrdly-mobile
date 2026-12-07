@@ -114,8 +114,8 @@ function ModerationCard({
           style={[stylesheet.actionBtn, stylesheet.approveBtn]}
           onPress={handleApprove}
         >
-          <Ionicons name="checkmark-circle-outline" size={15} color={theme.colors.G} />
-          <Text style={[stylesheet.actionTxt, { color: theme.colors.G }]}>Approve</Text>
+          <Ionicons name="checkmark-circle-outline" size={15} color={theme.colors.ACTION} />
+          <Text style={[stylesheet.actionTxt, { color: theme.colors.ACTION }]}>Approve</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -187,8 +187,8 @@ export default function ModerationQueueScreen() {
           onPress={() => router.push('/community-review' as any)}
           style={stylesheet.communityReviewBtn}
         >
-          <Feather name="users" size={16} color={theme.colors.G} />
-          <Text style={{ color: theme.colors.G, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>
+          <Feather name="users" size={16} color={theme.colors.ACTION} />
+          <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>
             Communities
           </Text>
         </TouchableOpacity>
@@ -199,14 +199,14 @@ export default function ModerationQueueScreen() {
         onPress={() => router.push('/(admin)/child-safety' as any)}
         style={{ minHeight: 48, paddingHorizontal: 20, justifyContent: 'center' }}
       >
-        <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>
+        <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>
           Reports & safety
         </Text>
       </TouchableOpacity>
 
       {loading ? (
         <View style={stylesheet.centered}>
-          <ActivityIndicator color={theme.colors.G} size="large" />
+          <ActivityIndicator color={theme.colors.ACTION} size="large" />
           <Text style={stylesheet.loadingTxt}>Loading queue...</Text>
         </View>
       ) : items.length === 0 ? (
@@ -214,7 +214,7 @@ export default function ModerationQueueScreen() {
           <Ionicons
             name="checkmark-circle"
             size={64}
-            color={theme.colors.G}
+            color={theme.colors.ACTION}
             style={{ opacity: 0.6 }}
           />
           <Text style={stylesheet.emptyTitle}>All Clear</Text>
@@ -328,7 +328,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
   tableName: {
     fontFamily: 'Outfit-Bold',
     fontSize: 13,
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
     textTransform: 'uppercase',
     letterSpacing: 1,
   },

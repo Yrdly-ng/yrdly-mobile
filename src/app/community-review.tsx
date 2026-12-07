@@ -98,7 +98,7 @@ export default function CommunityApprovalsScreen() {
         </View>
       </View>
       {loading ? (
-        <ActivityIndicator style={{ marginTop: 48 }} size="large" color={theme.colors.G} />
+        <ActivityIndicator style={{ marginTop: 48 }} size="large" color={theme.colors.ACTION} />
       ) : (
         <FlatList
           data={items}
@@ -116,7 +116,7 @@ export default function CommunityApprovalsScreen() {
           }
           ListEmptyComponent={
             <View style={s.empty}>
-              <Feather name="check-circle" size={48} color={theme.colors.G} />
+              <Feather name="check-circle" size={48} color={theme.colors.ACTION} />
               <Text style={{ color: theme.colors.LABEL }}>No communities waiting for review.</Text>
             </View>
           }
@@ -136,7 +136,7 @@ export default function CommunityApprovalsScreen() {
                     <Image source={{ uri: item.avatar_url }} style={s.avatar} />
                   ) : (
                     <View style={[s.avatar, { backgroundColor: theme.colors.G + '22' }]}>
-                      <Feather name="users" size={20} color={theme.colors.G} />
+                      <Feather name="users" size={20} color={theme.colors.ACTION} />
                     </View>
                   )}
                   <View style={{ flex: 1 }}>

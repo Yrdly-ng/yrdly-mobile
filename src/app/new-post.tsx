@@ -30,7 +30,7 @@ export default function NewPostScreen() {
 
   return (
     <View style={stylesheet.container}>
-      <ActivityIndicator size="large" color={theme.colors.G} />
+      <ActivityIndicator size="large" color={theme.colors.ACTION} />
     </View>
   );
 }

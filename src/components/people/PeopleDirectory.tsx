@@ -125,7 +125,7 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
 
       {loading && people.length === 0 ? (
         <View style={{ padding: 32, alignItems: 'center' }}>
-          <ActivityIndicator color={theme.colors.G} size="large" />
+          <ActivityIndicator color={theme.colors.ACTION} size="large" />
         </View>
       ) : query.length < 2 && filter !== 'recommended' ? (
         <View style={{ paddingHorizontal: 24, paddingVertical: 42, alignItems: 'center' }}>
@@ -140,7 +140,7 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
         <View style={{ padding: 24, alignItems: 'center' }}>
           <Text accessibilityRole="alert" style={{ color: '#EF4444', textAlign: 'center' }}>{error}</Text>
           <TouchableOpacity onPress={() => void fetchPage(0, false)} style={{ padding: 12 }}>
-            <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>Try again</Text>
+            <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>Try again</Text>
           </TouchableOpacity>
         </View>
       ) : people.length === 0 ? (
@@ -169,7 +169,7 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 110 }}
           ListFooterComponent={
-            loading ? <ActivityIndicator color={theme.colors.G} style={{ marginVertical: 18 }} /> : null
+            loading ? <ActivityIndicator color={theme.colors.ACTION} style={{ marginVertical: 18 }} /> : null
           }
         />
       )}

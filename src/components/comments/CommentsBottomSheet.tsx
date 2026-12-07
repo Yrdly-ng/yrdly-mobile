@@ -378,7 +378,7 @@ export const CommentsBottomSheet = forwardRef<CommentsBottomSheetRef, CommentsBo
 
         {loading && comments.length === 0 ? (
           <View style={stylesheet.center}>
-            <ActivityIndicator size="small" color={theme.colors.G} />
+            <ActivityIndicator size="small" color={theme.colors.ACTION} />
           </View>
         ) : (
           <BottomSheetFlatList

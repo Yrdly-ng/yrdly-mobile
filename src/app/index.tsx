@@ -12,7 +12,7 @@ export default function Index() {
   if (loading) {
     return (
       <SafeAreaView style={[stylesheet.container, { backgroundColor: theme.colors.DARK }]}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </SafeAreaView>
     );
   }

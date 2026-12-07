@@ -31,7 +31,7 @@ export default function AdminDailyQuestionsScreen(){
    </View>
    {!!error&&<Text accessibilityRole="alert" style={{color:'#ff7777'}}>{error}</Text>}{!!message&&<Text style={{color:theme.colors.G}}>{message}</Text>}
    <Text style={{fontFamily:'Outfit-Bold',fontSize:18,color:theme.colors.TEXT_PRIMARY}}>Editorial queue · {items.length}</Text>
-   {loading?<ActivityIndicator color={theme.colors.G}/>:items.length===0?<Text style={{color:theme.colors.MUTED}}>No scheduled questions yet.</Text>:items.map(p=><View key={p.id} style={{padding:15,borderRadius:17,borderWidth:1,borderColor:theme.colors.GLASS_BORDER,backgroundColor:theme.colors.SURFACE,gap:9}}>
+   {loading?<ActivityIndicator color={theme.colors.ACTION}/>:items.length===0?<Text style={{color:theme.colors.MUTED}}>No scheduled questions yet.</Text>:items.map(p=><View key={p.id} style={{padding:15,borderRadius:17,borderWidth:1,borderColor:theme.colors.GLASS_BORDER,backgroundColor:theme.colors.SURFACE,gap:9}}>
     <View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text style={{fontSize:11,color:theme.colors.MUTED}}>{p.prompt_date} · {p.category}</Text><Text style={{fontSize:11,color:p.status==='approved'?theme.colors.G:theme.colors.MUTED}}>{p.status.toUpperCase()}</Text></View>
     <Text style={{fontFamily:'Inter-SemiBold',fontSize:14,lineHeight:21,color:theme.colors.TEXT_PRIMARY}}>{p.question}</Text>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>

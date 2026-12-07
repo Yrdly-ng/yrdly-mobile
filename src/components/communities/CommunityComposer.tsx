@@ -262,7 +262,7 @@ export function CommunityComposer({
                   onPress={() => pick('photo')}
                   style={[s.button, s.postAction, { paddingHorizontal: 14 }]}
                 >
-                  <ImageSquare size={19} color={theme.colors.G} />
+                  <ImageSquare size={19} color={theme.colors.ACTION} />
                   <Text style={s.buttonLabel}>Photos</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -271,12 +271,12 @@ export function CommunityComposer({
                   onPress={() => pick('video')}
                   style={[s.button, s.postAction, { paddingHorizontal: 14 }]}
                 >
-                  <VideoCamera size={19} color={theme.colors.G} />
+                  <VideoCamera size={19} color={theme.colors.ACTION} />
                   <Text style={s.buttonLabel}>Videos</Text>
                 </TouchableOpacity>
               </View>
             )}
-            {picking && <ActivityIndicator color={theme.colors.G} />}
+            {picking && <ActivityIndicator color={theme.colors.ACTION} />}
             {keepImages.map((url, index) => (
               <TouchableOpacity
                 key={url}
@@ -332,7 +332,7 @@ export function CommunityComposer({
               onPress={() => setShowMentions(!showMentions)}
               style={[s.postAction, { gap: 8 }]}
             >
-              <At size={19} color={theme.colors.G} />
+              <At size={19} color={theme.colors.ACTION} />
               <Text style={s.buttonLabel}>
                 Mention members{mentions.length ? ` · ${mentions.length} selected` : ''}
               </Text>

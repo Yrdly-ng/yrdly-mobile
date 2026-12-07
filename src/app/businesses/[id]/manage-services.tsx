@@ -172,13 +172,13 @@ export default function ManageServicesScreen() {
           style={s.addBtnHeader}
           onPress={openAddModal}
         >
-          <Ionicons name="add" size={24} color={theme.colors.G} />
+          <Ionicons name="add" size={24} color={theme.colors.ACTION} />
         </TouchableOpacity>
       </View>
 
       {loading ? (
         <View style={s.center}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : (
         <ScrollView
@@ -327,7 +327,7 @@ export default function ManageServicesScreen() {
               <Ionicons
                 name={priceIsFrom ? 'checkbox' : 'square-outline'}
                 size={20}
-                color={theme.colors.G}
+                color={theme.colors.ACTION}
               />
               <Text style={s.checkboxLabel}>Price is a "Starting from" estimate</Text>
             </TouchableOpacity>
@@ -352,7 +352,7 @@ export default function ManageServicesScreen() {
                 <Ionicons
                   name={option.value ? 'checkbox' : 'square-outline'}
                   size={20}
-                  color={theme.colors.G}
+                  color={theme.colors.ACTION}
                 />
                 <Text style={s.checkboxLabel}>{option.label}</Text>
               </TouchableOpacity>
@@ -500,7 +500,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     borderRadius: 6,
   },
   tagText: { fontSize: 12, color: theme.colors.LABEL },
-  priceText: { fontSize: 13, fontWeight: '700', color: theme.colors.G },
+  priceText: { fontSize: 13, fontWeight: '700', color: theme.colors.ACTION },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',

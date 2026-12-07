@@ -109,7 +109,7 @@ export function DiscoverUserCard({ user, context, mutualCount, onPress }: Discov
           disabled={actionLoading || !userId}
         >
           {actionLoading ? (
-            <ActivityIndicator size="small" color={theme.colors.G} />
+            <ActivityIndicator size="small" color={theme.colors.ACTION} />
           ) : isFollowing ? (
             <View style={stylesheet.friendsBadge}>
               <Feather name="check" size={14} color={theme.colors.TEXT_SECONDARY} />
@@ -118,7 +118,7 @@ export function DiscoverUserCard({ user, context, mutualCount, onPress }: Discov
               </Text>
             </View>
           ) : (
-            <Text style={[stylesheet.actionText, { color: theme.colors.G }]}>Follow</Text>
+            <Text style={[stylesheet.actionText, { color: theme.colors.ACTION }]}>Follow</Text>
           )}
         </TouchableOpacity>
       </View>

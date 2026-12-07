@@ -52,14 +52,14 @@ export default function BusinessOrdersScreen() {
         <TouchableOpacity onPress={() => router.back()} style={{ padding: 8 }}><Feather name="chevron-left" size={24} color={theme.colors.TEXT_PRIMARY} /></TouchableOpacity>
         <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Outfit-Bold', fontSize: 18, marginLeft: 8 }}>Business Orders</Text>
       </View>
-      {loading ? <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}><ActivityIndicator size="large" color={theme.colors.G} /></View> :
+      {loading ? <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}><ActivityIndicator size="large" color={theme.colors.ACTION} /></View> :
         <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
           {orders.length === 0 ? <Text style={{ color: theme.colors.LABEL, textAlign: 'center', marginTop: 40 }}>No multi-item orders yet.</Text> :
             orders.map((order) => (
               <View key={order.id} style={{ padding: 16, borderRadius: 18, backgroundColor: theme.colors.SURFACE, gap: 8 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold' }}>#{order.id.slice(0, 8).toUpperCase()}</Text>
-                  <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>₦{Number(order.total_amount).toLocaleString()}</Text>
+                  <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>₦{Number(order.total_amount).toLocaleString()}</Text>
                 </View>
                 <Text style={{ color: theme.colors.LABEL, fontSize: 12 }}>{order.status} · {new Date(order.created_at).toLocaleString()}</Text>
                 <Text style={{ color: theme.colors.LABEL, fontSize: 12 }}>Buyer: {order.buyer_name || 'YRDLY buyer'} · {order.delivery_details?.option === 'face_to_face' ? 'In-person handover' : 'Handover to arrange'}</Text>

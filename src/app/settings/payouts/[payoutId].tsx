@@ -168,7 +168,7 @@ export default function PayoutReceiptScreen() {
         <View style={s.center}>
           <ActivityIndicator
             size="large"
-            color={theme.colors.G}
+            color={theme.colors.ACTION}
             accessibilityLabel="Loading receipt"
           />
         </View>

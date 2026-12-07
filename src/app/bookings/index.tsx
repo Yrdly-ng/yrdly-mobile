@@ -107,7 +107,7 @@ export default function BookingsDashboardScreen() {
 
       {loading ? (
         <View style={s.center}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : error ? (
         <View style={businessUI.empty}>
@@ -171,7 +171,7 @@ export default function BookingsDashboardScreen() {
                   <Text style={s.serviceTitle}>{b.service?.name || 'Service Appointment'}</Text>
 
                   <View style={s.timeRow}>
-                    <Ionicons name="time-outline" size={16} color={theme.colors.G} />
+                    <Ionicons name="time-outline" size={16} color={theme.colors.ACTION} />
                     <Text style={s.timeTxt}>{dateStr}</Text>
                   </View>
 

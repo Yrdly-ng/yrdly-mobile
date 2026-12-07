@@ -1164,7 +1164,7 @@ export const PostCard = React.memo(
                       <Ionicons
                         name="heart"
                         size={100}
-                        color={theme.colors.G}
+                        color={theme.colors.ACTION}
                         style={stylesheet.heartShadow}
                       />
                     </Animated.View>
@@ -1208,7 +1208,7 @@ export const PostCard = React.memo(
                     fontFamily: 'Outfit-Bold',
                     fontWeight: '800',
                     fontSize: 16,
-                    color: theme.colors.G,
+                    color: theme.colors.ACTION,
                   }}
                 >
                   {post.category === 'Event' && (post.price === 0 || !post.price)

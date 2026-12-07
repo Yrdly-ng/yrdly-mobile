@@ -318,7 +318,7 @@ export function EventList({ searchQuery = '', sortOption = 'newest' }: EventList
         loading ? (
           <ActivityIndicator
             accessibilityLabel="Loading events"
-            color={theme.colors.G}
+            color={theme.colors.ACTION}
             style={{ padding: 40 }}
           />
         ) : error ? null : (

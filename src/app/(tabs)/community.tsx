@@ -25,7 +25,7 @@ export default function CommunityTab() {
           <ArrowLeft size={20} color={theme.colors.TEXT_PRIMARY} weight="bold" />
         </TouchableOpacity>
         <View style={{ flex: 1, gap: 5 }}>
-          <Text style={[styles.eyebrow, { color: theme.colors.G }]}>YRDLY NETWORK</Text>
+          <Text style={[styles.eyebrow, { color: theme.colors.ACTION }]}>YRDLY NETWORK</Text>
           <Text style={[styles.title, { color: theme.colors.TEXT_PRIMARY }]}>Community</Text>
           <Text style={[styles.subtitle, { color: theme.colors.TEXT_SECONDARY }]}>
             Discover people, businesses and clubs across YRDLY.

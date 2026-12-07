@@ -182,10 +182,10 @@ export default function ReportScreen() {
             setShowDropdown(false);
           }}
         >
-          <Feather name="shield" size={18} color={theme.colors.G} />
+          <Feather name="shield" size={18} color={theme.colors.ACTION} />
           <Text style={s.dropdownBtnText}>Child safety</Text>
           {category === 'Child safety' && (
-            <Ionicons name="checkmark" size={18} color={theme.colors.G} />
+            <Ionicons name="checkmark" size={18} color={theme.colors.ACTION} />
           )}
         </TouchableOpacity>
         {category === 'Child safety' && (
@@ -228,7 +228,7 @@ export default function ReportScreen() {
                         style={[
                           s.optionText,
                           category === c.name && {
-                            color: theme.colors.G,
+                            color: theme.colors.ACTION,
                             fontFamily: 'Inter-SemiBold',
                           },
                         ]}
@@ -236,7 +236,7 @@ export default function ReportScreen() {
                         {c.name}
                       </Text>
                       {category === c.name && (
-                        <Ionicons name="checkmark" size={18} color={theme.colors.G} />
+                        <Ionicons name="checkmark" size={18} color={theme.colors.ACTION} />
                       )}
                     </TouchableOpacity>
                   </React.Fragment>

@@ -409,7 +409,7 @@ function PostDetailContent() {
         {' '}
         {postLoading && !post ? (
           <View style={stylesheet.center}>
-            <ActivityIndicator size="large" color={theme.colors.G} />
+            <ActivityIndicator size="large" color={theme.colors.ACTION} />
           </View>
         ) : !post && (postMissing || postLoadFailed) ? (
           <View style={[stylesheet.center, { paddingHorizontal: 28 }]}>
@@ -438,13 +438,13 @@ function PostDetailContent() {
             </Text>
             {postLoadFailed ? (
               <TouchableOpacity onPress={fetchPost}>
-                <Text style={{ color: theme.colors.G, fontFamily: 'Outfit', fontSize: 16 }}>
+                <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit', fontSize: 16 }}>
                   Try again
                 </Text>
               </TouchableOpacity>
             ) : (
               <TouchableOpacity onPress={() => router.back()}>
-                <Text style={{ color: theme.colors.G, fontFamily: 'Outfit', fontSize: 16 }}>
+                <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit', fontSize: 16 }}>
                   Go back
                 </Text>
               </TouchableOpacity>
@@ -476,7 +476,7 @@ function PostDetailContent() {
                     }}
                   />
                 ) : (
-                  <ActivityIndicator size="small" color={theme.colors.G} style={{ padding: 20 }} />
+                  <ActivityIndicator size="small" color={theme.colors.ACTION} style={{ padding: 20 }} />
                 )}
                 <Text
                   style={[

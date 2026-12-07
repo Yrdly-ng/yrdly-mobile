@@ -892,7 +892,7 @@ export default function CreateForSaleScreen() {
                   style={{
                     fontFamily: 'Outfit-ExtraBold',
                     fontSize: 28,
-                    color: theme.colors.G,
+                    color: theme.colors.ACTION,
                     marginBottom: 16,
                   }}
                 >
@@ -1145,7 +1145,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     borderColor: 'rgba(130,219,126,0.35)',
   },
   chipText: { fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.MUTED },
-  chipTextActive: { color: theme.colors.G },
+  chipTextActive: { color: theme.colors.ACTION },
   conditionList: {
     gap: 8,
   },
@@ -1201,7 +1201,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     gap: 8,
   },
   reviewTitle: { fontFamily: 'Outfit-Bold', fontSize: 20, color: theme.colors.TEXT_PRIMARY },
-  reviewPrice: { fontFamily: 'Outfit-ExtraBold', fontSize: 22, color: theme.colors.G },
+  reviewPrice: { fontFamily: 'Outfit-ExtraBold', fontSize: 22, color: theme.colors.ACTION },
   reviewMetaRow: {
     flexDirection: 'row',
     gap: 8,

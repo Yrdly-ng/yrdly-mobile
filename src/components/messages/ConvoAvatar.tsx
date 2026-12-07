@@ -61,7 +61,7 @@ export function ConvoAvatar({ avatarId, type, online = false, size = 48 }: Props
     { color: string; icon: React.ReactNode }
   > = {
     marketplace: { color: theme.colors.GOLD, icon: <TagIcon /> },
-    business: { color: theme.colors.G, icon: <ShopIcon /> },
+    business: { color: theme.colors.ACTION, icon: <ShopIcon /> },
   };
 
   const badgeInfo = type !== 'friends' ? BADGE_ICONS[type] : null;

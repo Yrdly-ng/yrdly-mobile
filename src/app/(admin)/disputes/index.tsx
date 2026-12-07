@@ -197,8 +197,8 @@ export default function AdminDisputesScreen() {
         )}
 
         <View style={sStylesheet.chevronRow}>
-          <Text style={[sStylesheet.viewDetail, { color: theme.colors.G }]}>View Details</Text>
-          <Feather name="chevron-right" size={16} color={theme.colors.G} />
+          <Text style={[sStylesheet.viewDetail, { color: theme.colors.ACTION }]}>View Details</Text>
+          <Feather name="chevron-right" size={16} color={theme.colors.ACTION} />
         </View>
       </TouchableOpacity>
     );
@@ -255,7 +255,7 @@ export default function AdminDisputesScreen() {
 
       {loading ? (
         <View style={sStylesheet.center}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : (
         <FlatList

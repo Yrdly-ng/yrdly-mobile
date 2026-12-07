@@ -530,7 +530,7 @@ export default function TransactionDetailScreen() {
   if (loading || !tx) {
     return (
       <SafeAreaView style={stylesheet.center}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </SafeAreaView>
     );
   }
@@ -683,7 +683,7 @@ export default function TransactionDetailScreen() {
               <Text style={[stylesheet.priceLabel, { color: theme.colors.LABEL }]}>
                 You'll receive
               </Text>
-              <Text style={[stylesheet.priceValue, { color: theme.colors.G }]}>
+              <Text style={[stylesheet.priceValue, { color: theme.colors.ACTION }]}>
                 {formatPrice(tx.seller_amount)}
               </Text>
             </View>
@@ -732,7 +732,7 @@ export default function TransactionDetailScreen() {
                   { backgroundColor: theme.colors.SURFACE },
                 ]}
               >
-                <Text style={[stylesheet.avatarInitial, { color: theme.colors.G }]}>
+                <Text style={[stylesheet.avatarInitial, { color: theme.colors.ACTION }]}>
                   {counterparty?.name?.[0]?.toUpperCase() ?? '?'}
                 </Text>
               </View>
@@ -744,8 +744,8 @@ export default function TransactionDetailScreen() {
               style={[stylesheet.messageBtn, { borderColor: theme.colors.G }]}
               onPress={handleMessageCounterparty}
             >
-              <Feather name="message-circle" size={16} color={theme.colors.G} />
-              <Text style={[stylesheet.messageBtnText, { color: theme.colors.G }]}>Message</Text>
+              <Feather name="message-circle" size={16} color={theme.colors.ACTION} />
+              <Text style={[stylesheet.messageBtnText, { color: theme.colors.ACTION }]}>Message</Text>
             </TouchableOpacity>
           </View>
         </Animated.View>
@@ -843,7 +843,7 @@ export default function TransactionDetailScreen() {
             style={[stylesheet.card, { padding: 16 }]}
             onPress={() => router.push(`/disputes/${tx.disputes![0].id}` as any)}
           >
-            <Text style={{ color: theme.colors.G, fontWeight: '700' }}>View dispute history</Text>
+            <Text style={{ color: theme.colors.ACTION, fontWeight: '700' }}>View dispute history</Text>
           </TouchableOpacity>
         )}
 
@@ -963,8 +963,8 @@ export default function TransactionDetailScreen() {
             ]}
             onPress={() => router.push(`/transactions/${tx.id}/review` as any)}
           >
-            <Feather name="star" size={18} color={theme.colors.G} style={{ marginRight: 8 }} />
-            <Text style={[stylesheet.reviewActionText, { color: theme.colors.G }]}>
+            <Feather name="star" size={18} color={theme.colors.ACTION} style={{ marginRight: 8 }} />
+            <Text style={[stylesheet.reviewActionText, { color: theme.colors.ACTION }]}>
               Leave a Review
             </Text>
           </TouchableOpacity>

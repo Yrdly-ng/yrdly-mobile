@@ -100,7 +100,7 @@ function CommunityDirectoryCard({
             {community.name}
           </Text>
         </View>
-        {community.is_official && <ShieldCheck size={20} weight="fill" color={theme.colors.G} />}
+        {community.is_official && <ShieldCheck size={20} weight="fill" color={theme.colors.ACTION} />}
       </View>
       <Text style={s.commDesc} numberOfLines={2}>
         {community.description ||
@@ -462,7 +462,7 @@ export function CommunitiesContent({
           {profile?.phone_verified ? (
             <Plus size={16} color="#000" />
           ) : (
-            <ShieldCheck size={16} color={theme.colors.G} />
+            <ShieldCheck size={16} color={theme.colors.ACTION} />
           )}
           <Text
             style={{
@@ -486,7 +486,7 @@ export function CommunitiesContent({
           accessibilityRole="button"
           style={{ marginHorizontal: 20, minHeight: 44, justifyContent: 'center' }}
         >
-          <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold', fontSize: 12 }}>
+          <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold', fontSize: 12 }}>
             Review community submissions
           </Text>
         </TouchableOpacity>
@@ -498,7 +498,7 @@ export function CommunitiesContent({
           onPress={() => setShowHistory((value) => !value)}
           style={{ paddingHorizontal: 16, paddingVertical: 12 }}
         >
-          <Text style={{ color: theme.colors.G }}>
+          <Text style={{ color: theme.colors.ACTION }}>
             Submission history ({visibleSubmissions.length}) {showHistory ? '−' : '+'}
           </Text>
         </TouchableOpacity>
@@ -552,7 +552,7 @@ export function CommunitiesContent({
                 }}
                 style={{ minHeight: 44, minWidth: 60, padding: 8, justifyContent: 'center' }}
               >
-                <Text style={{ color: theme.colors.G, fontSize: 12 }}>Dismiss</Text>
+                <Text style={{ color: theme.colors.ACTION, fontSize: 12 }}>Dismiss</Text>
               </TouchableOpacity>
             </View>
           ))}
@@ -601,7 +601,7 @@ export function CommunitiesContent({
                   }}
                   style={{ paddingVertical: 12 }}
                 >
-                  <Text style={{ color: theme.colors.G }}>
+                  <Text style={{ color: theme.colors.ACTION }}>
                     {action === 'accept_invite' ? 'Accept' : 'Decline'}
                   </Text>
                 </TouchableOpacity>
@@ -708,7 +708,7 @@ export function CommunitiesContent({
           void loadDiscover(undefined, true).finally(() => setLoadingMore(false));
         }}
         onEndReachedThreshold={0.4}
-        ListFooterComponent={loadingMore ? <ActivityIndicator color={theme.colors.G} /> : null}
+        ListFooterComponent={loadingMore ? <ActivityIndicator color={theme.colors.ACTION} /> : null}
         contentContainerStyle={s.listContent}
         refreshControl={
           <RefreshControl
@@ -724,13 +724,13 @@ export function CommunitiesContent({
               accessibilityRole="progressbar"
               accessibilityLabel="Loading communities"
             >
-              <ActivityIndicator color={theme.colors.G} />
+              <ActivityIndicator color={theme.colors.ACTION} />
               <Text style={s.emptyText}>Finding your communities…</Text>
             </View>
           ) : (
             <View style={s.emptyWrap}>
               <View style={s.emptyIcon}>
-                <Compass size={36} color={theme.colors.G} weight="duotone" />
+                <Compass size={36} color={theme.colors.ACTION} weight="duotone" />
               </View>
               <Text style={s.emptyTitle}>
                 {loadError
@@ -879,7 +879,7 @@ export function CommunitiesContent({
                     <UsersThree size={21} color={theme.colors.LABEL} />
                   </View>
                 )}
-                <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>
+                <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>
                   {avatarFile ? 'Change profile image' : 'Choose profile image'}
                 </Text>
               </TouchableOpacity>
@@ -906,7 +906,7 @@ export function CommunitiesContent({
                     <UsersThree size={21} color={theme.colors.LABEL} />
                   </View>
                 )}
-                <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>
+                <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>
                   {bannerFile ? 'Change banner image' : 'Choose banner image'}
                 </Text>
               </TouchableOpacity>
@@ -980,7 +980,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     fontFamily: 'Inter-SemiBold',
     fontSize: 9,
     letterSpacing: 1.2,
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
     marginBottom: 5,
   },
   title: {
@@ -1093,7 +1093,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     borderWidth: 1,
     borderColor: theme.colors.G + '35',
   },
-  initials: { fontFamily: 'Outfit-Bold', color: theme.colors.G, fontSize: 23 },
+  initials: { fontFamily: 'Outfit-Bold', color: theme.colors.ACTION, fontSize: 23 },
   commName: {
     fontSize: 19,
     lineHeight: 24,
@@ -1138,7 +1138,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.TEXT_SECONDARY,
     fontSize: 11,
   },
-  joinedText: { color: theme.colors.G },
+  joinedText: { color: theme.colors.ACTION },
   loadingWrap: { alignItems: 'center', paddingTop: 56, gap: 14 },
   emptyWrap: { alignItems: 'center', paddingTop: 42, paddingBottom: 24, gap: 14 },
   emptyIcon: {

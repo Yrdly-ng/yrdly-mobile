@@ -168,7 +168,7 @@ export default function VerifyPhoneOtpScreen() {
         </TouchableOpacity>
 
         <View style={[stylesheet.iconRing, { backgroundColor: theme.colors.SURFACE }]}>
-          <Feather name="message-square" size={36} color={theme.colors.G} />
+          <Feather name="message-square" size={36} color={theme.colors.ACTION} />
         </View>
 
         <Text style={[stylesheet.title, { color: theme.colors.TEXT_PRIMARY }]}>
@@ -235,12 +235,12 @@ export default function VerifyPhoneOtpScreen() {
           </Text>
           <TouchableOpacity onPress={handleResend} disabled={resendCooldown > 0 || resending}>
             {resending ? (
-              <ActivityIndicator size="small" color={theme.colors.G} />
+              <ActivityIndicator size="small" color={theme.colors.ACTION} />
             ) : (
               <Text
                 style={[
                   stylesheet.resendLink,
-                  { color: theme.colors.G },
+                  { color: theme.colors.ACTION },
                   resendCooldown > 0 && [
                     stylesheet.resendLinkDisabled,
                     { color: theme.colors.MUTED },

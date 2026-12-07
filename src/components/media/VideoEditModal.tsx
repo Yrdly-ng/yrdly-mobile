@@ -359,7 +359,7 @@ export default function VideoEditModal({ file, maxBytes, onFinish }: Props) {
                   <ActivityIndicator
                     accessibilityLabel="Loading video"
                     style={StyleSheet.absoluteFill}
-                    color={theme.colors.G}
+                    color={theme.colors.ACTION}
                   />
                 )}
               </View>
@@ -381,7 +381,7 @@ export default function VideoEditModal({ file, maxBytes, onFinish }: Props) {
                     }}
                     style={button}
                   >
-                    <Feather name={playing ? 'pause' : 'play'} size={16} color={theme.colors.G} />
+                    <Feather name={playing ? 'pause' : 'play'} size={16} color={theme.colors.ACTION} />
                     <Text style={text}>Preview</Text>
                   </TouchableOpacity>
                   <Text style={{ color: theme.colors.MUTED }}>
@@ -494,7 +494,7 @@ export default function VideoEditModal({ file, maxBytes, onFinish }: Props) {
             ) : null}
             {busy && (
               <View accessibilityLiveRegion="polite" style={styles.row}>
-                <ActivityIndicator color={theme.colors.G} />
+                <ActivityIndicator color={theme.colors.ACTION} />
                 <Text style={text}>Preparing your video…</Text>
               </View>
             )}

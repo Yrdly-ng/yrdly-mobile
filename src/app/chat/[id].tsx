@@ -1228,8 +1228,8 @@ function ChatContent() {
             onPress={() => setReplyToMessage(item)}
             style={{ justifyContent: 'center', paddingHorizontal: 18, marginVertical: 6, borderRadius: 14, backgroundColor: theme.colors.SURFACE_ALT }}
           >
-            <Ionicons name="arrow-undo" size={20} color={theme.colors.G} />
-            <Text style={{ color: theme.colors.G, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>Reply</Text>
+            <Ionicons name="arrow-undo" size={20} color={theme.colors.ACTION} />
+            <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>Reply</Text>
           </TouchableOpacity>
         )}
         overshootLeft={false}
@@ -1653,7 +1653,7 @@ function ChatContent() {
                 alignItems: 'center',
               }}
             >
-              <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 16, color: theme.colors.G }}>
+              <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 16, color: theme.colors.ACTION }}>
                 {title.charAt(0).toUpperCase()}
               </Text>
             </View>
@@ -1792,7 +1792,7 @@ function ChatContent() {
               {meta.item_title}
             </Text>
             {typeof meta.item_price === 'number' && meta.type !== 'event' && (
-              <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 13, color: theme.colors.G }}>
+              <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 13, color: theme.colors.ACTION }}>
                 {meta.item_price === 0 ? 'FREE' : formatPrice(meta.item_price)}
               </Text>
             )}
@@ -1808,7 +1808,7 @@ function ChatContent() {
               justifyContent: 'center',
             }}
           >
-            <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold', fontSize: 12 }}>
+            <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold', fontSize: 12 }}>
               View {meta.type === 'event' ? 'Event' : 'Listing'}
             </Text>
           </View>
@@ -1825,14 +1825,14 @@ function ChatContent() {
               onPress={() => uploadController.current?.abort()}
               accessibilityRole="button"
             >
-              <Text style={{ color: theme.colors.G }}>Cancel</Text>
+              <Text style={{ color: theme.colors.ACTION }}>Cancel</Text>
             </TouchableOpacity>
           </View>
         )}
         {/* Messages */}
         {loading ? (
           <View style={stylesheet.center}>
-            <ActivityIndicator size="large" color={theme.colors.G} />
+            <ActivityIndicator size="large" color={theme.colors.ACTION} />
           </View>
         ) : messagesWithDates.length === 0 ? (
           <View style={stylesheet.center}>
@@ -1853,7 +1853,7 @@ function ChatContent() {
                   onPress={() => void loadOlder()}
                   style={{ padding: 14, alignItems: 'center' }}
                 >
-                  <Text style={{ color: theme.colors.G }}>
+                  <Text style={{ color: theme.colors.ACTION }}>
                     {loadingOlder ? 'Loading…' : 'Load earlier messages'}
                   </Text>
                 </TouchableOpacity>
@@ -1918,7 +1918,7 @@ function ChatContent() {
             disabled={uploadingMedia}
           >
             {uploadingMedia ? (
-              <ActivityIndicator size="small" color={theme.colors.G} />
+              <ActivityIndicator size="small" color={theme.colors.ACTION} />
             ) : (
               <Feather name="plus" size={18} color={theme.colors.MUTED} />
             )}
@@ -1945,7 +1945,7 @@ function ChatContent() {
               opacity: uploadingMedia || sendingGifId ? 0.5 : 1,
             }}
           >
-            <Text style={{ color: theme.colors.G, fontFamily: 'Outfit-Bold', fontSize: 12 }}>
+            <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit-Bold', fontSize: 12 }}>
               GIF
             </Text>
           </TouchableOpacity>
@@ -1954,7 +1954,7 @@ function ChatContent() {
             {replyToMessage && (
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 7, marginBottom: 6, borderLeftWidth: 3, borderLeftColor: theme.colors.G, backgroundColor: theme.colors.SURFACE_ALT, borderRadius: 8 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: theme.colors.G, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>Replying to {groupMemberNames[replyToMessage.sender_id] || (replyToMessage.sender_id === user?.id ? 'yourself' : 'message')}</Text>
+                  <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>Replying to {groupMemberNames[replyToMessage.sender_id] || (replyToMessage.sender_id === user?.id ? 'yourself' : 'message')}</Text>
                   <Text numberOfLines={1} style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 12 }}>{replyToMessage.text || 'Attachment'}</Text>
                 </View>
                 <TouchableOpacity onPress={() => setReplyToMessage(null)} accessibilityLabel="Cancel reply"><Ionicons name="close" size={18} color={theme.colors.LABEL} /></TouchableOpacity>
@@ -1970,7 +1970,7 @@ function ChatContent() {
                     setInputText(inputText.slice(0, tokenStart) + '@' + member.username + ' ');
                   }} style={{ paddingHorizontal: 12, paddingVertical: 9, flexDirection: 'row', justifyContent: 'space-between' }}>
                     <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold', fontSize: 13 }}>{member.name}</Text>
-                    <Text style={{ color: theme.colors.G, fontSize: 12 }}>@{member.username}</Text>
+                    <Text style={{ color: theme.colors.ACTION, fontSize: 12 }}>@{member.username}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -1985,7 +1985,7 @@ function ChatContent() {
                   paddingHorizontal: 4,
                 }}
               >
-                <Text style={{ color: theme.colors.G, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>
+                <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>
                   Editing message
                 </Text>
                 <TouchableOpacity
@@ -2158,7 +2158,7 @@ function ChatContent() {
 
             {gifLoading && gifResults.length === 0 ? (
               <View style={{ flex: 1, justifyContent: 'center' }}>
-                <ActivityIndicator color={theme.colors.G} />
+                <ActivityIndicator color={theme.colors.ACTION} />
               </View>
             ) : gifError && gifResults.length === 0 ? (
               <View

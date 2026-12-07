@@ -57,7 +57,7 @@ export default function BusinessBookingsScreen() {
           <Text style={ui.secondaryButtonText}>Refresh bookings</Text>
         </TouchableOpacity>
         {loading ? (
-          <ActivityIndicator accessibilityLabel="Loading bookings" color={theme.colors.G} />
+          <ActivityIndicator accessibilityLabel="Loading bookings" color={theme.colors.ACTION} />
         ) : error ? (
           <View style={ui.notice}>
             <Text style={ui.noticeText}>{error}</Text>

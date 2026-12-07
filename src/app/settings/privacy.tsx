@@ -51,14 +51,14 @@ export default function PrivacySettingsScreen() {
         </TouchableOpacity>
         <Text style={s.headerTitle}>Privacy & Discoverability</Text>
         {updating ? (
-          <ActivityIndicator size="small" color={theme.colors.G} style={{ marginRight: 8 }} />
+          <ActivityIndicator size="small" color={theme.colors.ACTION} style={{ marginRight: 8 }} />
         ) : (
           <View style={{ width: 34 }} />
         )}
       </View>
 
       <ScrollView contentContainerStyle={s.content}>
-        <LegalLinks color={theme.colors.G} includeSafety />
+        <LegalLinks color={theme.colors.ACTION} includeSafety />
         <Text style={s.desc}>
           Manage how your location is shared and how others find you in your local neighbourhood.
         </Text>

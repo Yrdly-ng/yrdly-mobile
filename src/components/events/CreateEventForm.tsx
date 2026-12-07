@@ -90,14 +90,14 @@ function TicketCard({ tier, idx, onChange, onRemove, canRemove }: any) {
     >
       <TouchableOpacity style={tk.header} onPress={toggle}>
         <View style={[tk.iconWrap, { backgroundColor: theme.colors.G + '20' }]}>
-          <Ionicons name="ticket-outline" size={16} color={theme.colors.G} />
+          <Ionicons name="ticket-outline" size={16} color={theme.colors.ACTION} />
         </View>
         <Text style={[tk.name, { color: theme.colors.TEXT_PRIMARY }]}>
           {tier.name || `Ticket ${idx + 1}`}
         </Text>
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
           {!open && (
-            <Text style={[tk.price, { color: theme.colors.G }]}>
+            <Text style={[tk.price, { color: theme.colors.ACTION }]}>
               {tier.price === '0' || !tier.price ? 'Free' : `₦${tier.price}`}
             </Text>
           )}
@@ -263,9 +263,9 @@ export function CreateEventForm({
                   ]}
                   onPress={onCategoryChange}
                 >
-                  <Ionicons name="calendar-outline" size={10} color={theme.colors.G} />
-                  <Text style={[s.pillTxt, { color: theme.colors.G }]}>Event</Text>
-                  <Ionicons name="chevron-down" size={10} color={theme.colors.G} />
+                  <Ionicons name="calendar-outline" size={10} color={theme.colors.ACTION} />
+                  <Text style={[s.pillTxt, { color: theme.colors.ACTION }]}>Event</Text>
+                  <Ionicons name="chevron-down" size={10} color={theme.colors.ACTION} />
                 </TouchableOpacity>
                 {showCategoryMenu && categories && onSelectCategory && (
                   <View
@@ -297,8 +297,8 @@ export function CreateEventForm({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
               <Text style={[s.hostSub, { color: theme.colors.MUTED }]}>{locFromProfile}</Text>
               <Text style={[s.hostSub, { color: theme.colors.MUTED }]}>·</Text>
-              <Ionicons name="globe-outline" size={11} color={theme.colors.G} />
-              <Text style={[s.hostSub, { color: theme.colors.G }]}>Public</Text>
+              <Ionicons name="globe-outline" size={11} color={theme.colors.ACTION} />
+              <Text style={[s.hostSub, { color: theme.colors.ACTION }]}>Public</Text>
             </View>
           </View>
         </View>
@@ -320,7 +320,7 @@ export function CreateEventForm({
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Ionicons name="image-outline" size={15} color={theme.colors.G} />
+            <Ionicons name="image-outline" size={15} color={theme.colors.ACTION} />
             <Text style={[s.fieldLabel, { color: theme.colors.TEXT_PRIMARY }]}>
               Event Cover <Text style={s.req}>*</Text>
             </Text>
@@ -338,7 +338,7 @@ export function CreateEventForm({
             onPress={onAddPhoto}
             style={[s.coverEmpty, { borderColor: theme.colors.G }]}
           >
-            <Ionicons name="image-outline" size={32} color={theme.colors.G} />
+            <Ionicons name="image-outline" size={32} color={theme.colors.ACTION} />
             <Text style={[s.coverEmptyLabel, { color: theme.colors.TEXT_PRIMARY }]}>
               Add Cover Photo
             </Text>
@@ -387,7 +387,7 @@ export function CreateEventForm({
         ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-          <Ionicons name="pricetag-outline" size={15} color={theme.colors.G} />
+          <Ionicons name="pricetag-outline" size={15} color={theme.colors.ACTION} />
           <Text style={[s.fieldLabel, { color: theme.colors.TEXT_PRIMARY }]}>
             Event Title <Text style={s.req}>*</Text>
           </Text>
@@ -411,7 +411,7 @@ export function CreateEventForm({
         ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-          <Ionicons name="document-text-outline" size={15} color={theme.colors.G} />
+          <Ionicons name="document-text-outline" size={15} color={theme.colors.ACTION} />
           <Text style={[s.fieldLabel, { color: theme.colors.TEXT_PRIMARY }]}>
             Event Description <Text style={s.req}>*</Text>
           </Text>
@@ -439,7 +439,7 @@ export function CreateEventForm({
           ]}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-            <Ionicons name="calendar-outline" size={14} color={theme.colors.G} />
+            <Ionicons name="calendar-outline" size={14} color={theme.colors.ACTION} />
             <Text style={[s.fieldLabel, { color: theme.colors.TEXT_PRIMARY }]}>
               Date <Text style={s.req}>*</Text>
             </Text>
@@ -478,7 +478,7 @@ export function CreateEventForm({
           ]}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-            <Ionicons name="time-outline" size={14} color={theme.colors.G} />
+            <Ionicons name="time-outline" size={14} color={theme.colors.ACTION} />
             <Text style={[s.fieldLabel, { color: theme.colors.TEXT_PRIMARY }]}>
               Time <Text style={s.req}>*</Text>
             </Text>
@@ -544,7 +544,7 @@ export function CreateEventForm({
       >
         <TouchableOpacity style={s.settingsRow} onPress={() => setShowLocation((o) => !o)}>
           <View style={[s.settingsIcon, { backgroundColor: theme.colors.G + '15' }]}>
-            <Ionicons name="location-outline" size={18} color={theme.colors.G} />
+            <Ionicons name="location-outline" size={18} color={theme.colors.ACTION} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[s.fieldLabel, { color: theme.colors.TEXT_PRIMARY }]}>
@@ -607,7 +607,7 @@ export function CreateEventForm({
         ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}>
-          <Ionicons name="grid-outline" size={15} color={theme.colors.G} />
+          <Ionicons name="grid-outline" size={15} color={theme.colors.ACTION} />
           <Text style={[s.fieldLabel, { color: theme.colors.TEXT_PRIMARY }]}>
             Category <Text style={s.req}>*</Text>
           </Text>
@@ -697,7 +697,7 @@ export function CreateEventForm({
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Ionicons name="ticket-outline" size={15} color={theme.colors.G} />
+            <Ionicons name="ticket-outline" size={15} color={theme.colors.ACTION} />
             <Text style={[s.fieldLabel, { color: theme.colors.TEXT_PRIMARY }]}>
               Ticket Settings
             </Text>
@@ -707,8 +707,8 @@ export function CreateEventForm({
               style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
               onPress={addTier}
             >
-              <Ionicons name="add-circle-outline" size={16} color={theme.colors.G} />
-              <Text style={[s.hint, { color: theme.colors.G, fontWeight: '700' }]}>
+              <Ionicons name="add-circle-outline" size={16} color={theme.colors.ACTION} />
+              <Text style={[s.hint, { color: theme.colors.ACTION, fontWeight: '700' }]}>
                 Add Tickets
               </Text>
             </TouchableOpacity>

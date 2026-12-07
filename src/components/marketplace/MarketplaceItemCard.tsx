@@ -91,11 +91,11 @@ export function MarketplaceItemCard({ item, onPress, onMessageSeller, onBuyNow }
             />
           ) : item.video_urls && item.video_urls.length > 0 ? (
             <View style={[stylesheet.imgPlaceholder, { backgroundColor: theme.colors.SURFACE }]}>
-              <Ionicons name="play-circle-outline" size={32} color={theme.colors.G} />
+              <Ionicons name="play-circle-outline" size={32} color={theme.colors.ACTION} />
             </View>
           ) : (
             <View style={[stylesheet.imgPlaceholder, { backgroundColor: theme.colors.SURFACE }]}>
-              <Ionicons name="bag-outline" size={28} color={theme.colors.G} />
+              <Ionicons name="bag-outline" size={28} color={theme.colors.ACTION} />
             </View>
           )}
 
@@ -129,7 +129,7 @@ export function MarketplaceItemCard({ item, onPress, onMessageSeller, onBuyNow }
             </Text>
           )}
 
-          <Text style={[stylesheet.price, { color: theme.colors.G }]}>
+          <Text style={[stylesheet.price, { color: theme.colors.ACTION }]}>
             {item.price === 0 ? 'FREE' : formatPrice(item.price || 0)}
           </Text>
 
@@ -175,8 +175,8 @@ export function MarketplaceItemCard({ item, onPress, onMessageSeller, onBuyNow }
               style={[stylesheet.editBtn, { borderColor: theme.colors.G }]}
               onPress={() => router.push(`/marketplace/edit/${item.id}` as any)}
             >
-              <Feather name="edit-2" size={12} color={theme.colors.G} />
-              <Text style={[stylesheet.editTxt, { color: theme.colors.G }]}>Edit Listing</Text>
+              <Feather name="edit-2" size={12} color={theme.colors.ACTION} />
+              <Text style={[stylesheet.editTxt, { color: theme.colors.ACTION }]}>Edit Listing</Text>
             </TouchableOpacity>
           ) : (
             <View style={stylesheet.actRow}>

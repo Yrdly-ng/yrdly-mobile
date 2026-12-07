@@ -195,7 +195,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
   resolvedText: {
     fontFamily: 'Outfit-Bold',
     fontSize: 10,
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
   },
   dismissButton: {
     position: 'relative',

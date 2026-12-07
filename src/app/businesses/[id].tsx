@@ -165,7 +165,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     borderRadius: 12,
     marginBottom: 16,
   },
-  customerWarningTxt: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.G },
+  customerWarningTxt: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.ACTION },
 
   catalogGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
   catalogCard: {
@@ -208,7 +208,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     marginBottom: 2,
     lineHeight: 17,
   },
-  catalogPrice: { fontFamily: 'Outfit-Bold', fontSize: 14, color: theme.colors.G },
+  catalogPrice: { fontFamily: 'Outfit-Bold', fontSize: 14, color: theme.colors.ACTION },
 
   addItemCard: {
     width: '48%',
@@ -231,7 +231,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addItemTxt: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.G },
+  addItemTxt: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.ACTION },
 
   sheetOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   sheetContent: {
@@ -268,7 +268,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.TEXT_PRIMARY,
     marginBottom: 2,
   },
-  sheetPrice: { fontFamily: 'Outfit-Bold', fontSize: 14, color: theme.colors.G },
+  sheetPrice: { fontFamily: 'Outfit-Bold', fontSize: 14, color: theme.colors.ACTION },
   sheetOutOfStock: {
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -723,7 +723,7 @@ export default function BusinessProfileScreen() {
   if (loading)
     return (
       <View style={[sStylesheet.root, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </View>
     );
   if (!business)
@@ -854,7 +854,7 @@ export default function BusinessProfileScreen() {
                       style={{
                         fontFamily: 'Inter',
                         fontSize: 12,
-                        color: theme.colors.G,
+                        color: theme.colors.ACTION,
                         marginTop: 2,
                       }}
                     >
@@ -897,9 +897,9 @@ export default function BusinessProfileScreen() {
                       onPress={() => void handleAddCatalogItemToCart(catalogSheet)}
                     >
                       <View style={[sStylesheet.sheetActionIconBox, { backgroundColor: 'rgba(130,219,126,0.1)' }]}>
-                        <Ionicons name="cart-outline" size={16} color={theme.colors.G} />
+                        <Ionicons name="cart-outline" size={16} color={theme.colors.ACTION} />
                       </View>
-                      <Text style={[sStylesheet.sheetActionTxt, { color: theme.colors.G }]}>Add to Cart</Text>
+                      <Text style={[sStylesheet.sheetActionTxt, { color: theme.colors.ACTION }]}>Add to Cart</Text>
                     </TouchableOpacity>
                     )}
                     <TouchableOpacity
@@ -925,12 +925,12 @@ export default function BusinessProfileScreen() {
                             { backgroundColor: 'rgba(130,219,126,0.15)' },
                           ]}
                         >
-                          <Ionicons name="bag-handle-outline" size={16} color={theme.colors.G} />
+                          <Ionicons name="bag-handle-outline" size={16} color={theme.colors.ACTION} />
                         </View>
                         <Text
                           style={[
                             sStylesheet.sheetActionTxt,
-                            { color: theme.colors.G, fontFamily: 'Inter-SemiBold' },
+                            { color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' },
                           ]}
                         >
                           Order / Buy Now
@@ -950,9 +950,9 @@ export default function BusinessProfileScreen() {
                           { backgroundColor: 'rgba(130,219,126,0.1)' },
                         ]}
                       >
-                        <Ionicons name="chatbubbles-outline" size={16} color={theme.colors.G} />
+                        <Ionicons name="chatbubbles-outline" size={16} color={theme.colors.ACTION} />
                       </View>
-                      <Text style={[sStylesheet.sheetActionTxt, { color: theme.colors.G }]}>
+                      <Text style={[sStylesheet.sheetActionTxt, { color: theme.colors.ACTION }]}>
                         Inquire via Chat
                       </Text>
                     </TouchableOpacity>
@@ -1146,8 +1146,8 @@ export default function BusinessProfileScreen() {
               gap: 8,
             }}
           >
-            <Ionicons name="navigate-outline" size={18} color={theme.colors.G} />
-            <Text style={{ color: theme.colors.G, fontWeight: '600' }}>Get directions</Text>
+            <Ionicons name="navigate-outline" size={18} color={theme.colors.ACTION} />
+            <Text style={{ color: theme.colors.ACTION, fontWeight: '600' }}>Get directions</Text>
           </TouchableOpacity>
 
           {!!business.description && <Text style={businessUI.body}>{business.description}</Text>}
@@ -1349,7 +1349,7 @@ export default function BusinessProfileScreen() {
                 Choose a service to see available times and request a booking.
               </Text>
               {servicesLoading ? (
-                <ActivityIndicator color={theme.colors.G} accessibilityLabel="Loading services" />
+                <ActivityIndicator color={theme.colors.ACTION} accessibilityLabel="Loading services" />
               ) : servicesError ? (
                 <View style={businessUI.notice}>
                   <Text style={businessUI.noticeText}>
@@ -1418,7 +1418,7 @@ export default function BusinessProfileScreen() {
             <>
               {isOwner && viewAsCustomer && (
                 <View style={sStylesheet.customerWarningBox}>
-                  <Ionicons name="cube" size={14} color={theme.colors.G} />
+                  <Ionicons name="cube" size={14} color={theme.colors.ACTION} />
                   <Text style={sStylesheet.customerWarningTxt}>
                     Viewing as customer — this is how your storefront appears
                   </Text>
@@ -1429,7 +1429,7 @@ export default function BusinessProfileScreen() {
                 <Text style={businessUI.sectionHint}>{catalogItems.length} products</Text>
               </View>
               {catalogLoading && (
-                <ActivityIndicator accessibilityLabel="Loading products" color={theme.colors.G} />
+                <ActivityIndicator accessibilityLabel="Loading products" color={theme.colors.ACTION} />
               )}
               {catalogError && (
                 <View style={[businessUI.notice, { marginBottom: 16 }]}>
@@ -1508,7 +1508,7 @@ export default function BusinessProfileScreen() {
                     style={sStylesheet.addItemCard}
                   >
                     <View style={sStylesheet.addItemIconBox}>
-                      <Ionicons name="add" size={18} color={theme.colors.G} />
+                      <Ionicons name="add" size={18} color={theme.colors.ACTION} />
                     </View>
                     <Text style={sStylesheet.addItemTxt}>Add Item</Text>
                   </TouchableOpacity>

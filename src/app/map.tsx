@@ -917,7 +917,7 @@ export default function MapScreen() {
                       </TouchableOpacity>
                     </View>
                   ) : (
-                    <ActivityIndicator color={theme.colors.G} />
+                    <ActivityIndicator color={theme.colors.ACTION} />
                   )
                 }
                 renderItem={({ item }) => (

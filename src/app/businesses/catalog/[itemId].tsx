@@ -300,7 +300,7 @@ export default function CatalogItemScreen() {
           { backgroundColor: theme.colors.DARK, justifyContent: 'center', alignItems: 'center' },
         ]}
       >
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </View>
     );
   }
@@ -536,7 +536,7 @@ export default function CatalogItemScreen() {
                 >
                   <Text
                     style={{
-                      color: theme.colors.G,
+                      color: theme.colors.ACTION,
                       fontSize: 12,
                       fontWeight: '700',
                       fontFamily: 'Inter',
@@ -569,10 +569,10 @@ export default function CatalogItemScreen() {
                   gap: 6,
                 }}
               >
-                <Ionicons name="refresh-outline" size={16} color={theme.colors.G} />
+                <Ionicons name="refresh-outline" size={16} color={theme.colors.ACTION} />
                 <Text
                   style={{
-                    color: theme.colors.G,
+                    color: theme.colors.ACTION,
                     fontSize: 12,
                     fontWeight: '700',
                     fontFamily: 'Outfit',

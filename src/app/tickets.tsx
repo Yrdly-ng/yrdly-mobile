@@ -209,7 +209,7 @@ export default function TicketsScreen() {
                 alignItems: 'center',
               }}
             >
-              <Feather name="calendar" size={24} color={theme.colors.G} />
+              <Feather name="calendar" size={24} color={theme.colors.ACTION} />
             </View>
           )}
         </View>
@@ -293,7 +293,7 @@ export default function TicketsScreen() {
           </TouchableOpacity>
         ) : (
           <View style={stylesheet.qrSection}>
-            <Feather name="maximize" size={40} color={theme.colors.G} />
+            <Feather name="maximize" size={40} color={theme.colors.ACTION} />
             <Text style={[stylesheet.tapText, { color: theme.colors.MUTED }]}>Tap to view</Text>
           </View>
         )}
@@ -366,7 +366,7 @@ export default function TicketsScreen() {
       )}
       {loading ? (
         <View style={stylesheet.centerContainer}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : (
         <FlatList
@@ -568,7 +568,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  eyebrow: { fontFamily: 'Inter-Bold', fontSize: 11, letterSpacing: 1.8, color: theme.colors.G },
+  eyebrow: { fontFamily: 'Inter-Bold', fontSize: 11, letterSpacing: 1.8, color: theme.colors.ACTION },
   headerHint: {
     fontFamily: 'Inter-Regular',
     fontSize: 14,

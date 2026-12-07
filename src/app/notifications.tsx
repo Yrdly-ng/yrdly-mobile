@@ -262,7 +262,7 @@ export default function NotificationsScreen() {
       {/* ── Notifications List ── */}
       {loading ? (
         <View style={stylesheet.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : filteredNotifications.length === 0 ? (
         <View style={stylesheet.emptyContainer}>
@@ -338,7 +338,7 @@ export default function NotificationsScreen() {
                     <Image source={{ uri: item.from_user_avatar }} style={stylesheet.avatarImg} />
                   ) : (
                     <View style={stylesheet.avatarPlaceholder}>
-                      <Ionicons name="notifications" size={18} color={theme.colors.G} />
+                      <Ionicons name="notifications" size={18} color={theme.colors.ACTION} />
                     </View>
                   )}
                   {!item.is_read && <View style={stylesheet.unreadDot} />}
@@ -404,7 +404,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     borderWidth: 1,
     borderColor: theme.colors.GLASS_BORDER,
   },
-  markReadText: { fontFamily: 'Inter-Medium', fontSize: 12, color: theme.colors.G },
+  markReadText: { fontFamily: 'Inter-Medium', fontSize: 12, color: theme.colors.ACTION },
   filterPill: {
     height: 32,
     paddingHorizontal: 16,
@@ -419,7 +419,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     borderColor: 'rgba(130,219,126,0.25)',
   },
   filterPillText: { fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.LABEL },
-  filterPillTextActive: { fontFamily: 'Inter-SemiBold', color: theme.colors.G },
+  filterPillTextActive: { fontFamily: 'Inter-SemiBold', color: theme.colors.ACTION },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   listContent: { paddingBottom: 40 },
   notifRow: {

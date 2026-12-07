@@ -179,7 +179,7 @@ export function DiscoverPeopleSection({
           {/* Loading Indicator */}
           {loading && (
             <View style={sStylesheet.loadingContainer}>
-              <ActivityIndicator color={theme.colors.G} size="large" />
+              <ActivityIndicator color={theme.colors.ACTION} size="large" />
             </View>
           )}
 
@@ -248,7 +248,7 @@ export function DiscoverPeopleSection({
                     </TouchableOpacity>
                   </View>
                 ) : isFetchingMore ? (
-                  <ActivityIndicator color={theme.colors.G} style={{ marginVertical: 16 }} />
+                  <ActivityIndicator color={theme.colors.ACTION} style={{ marginVertical: 16 }} />
                 ) : null
               }
               renderItem={({ item: user }) => (
@@ -402,7 +402,7 @@ export function DiscoverPeopleSection({
           {/* Invite Friends Card */}
           <View style={sStylesheet.inviteCard}>
             <View style={sStylesheet.inviteIconCircle}>
-              <Feather name="user-plus" size={20} color={theme.colors.G} />
+              <Feather name="user-plus" size={20} color={theme.colors.ACTION} />
             </View>
             <View style={sStylesheet.inviteContent}>
               <Text style={sStylesheet.inviteTitle}>Invite Friends & Neighbors</Text>
@@ -495,7 +495,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.LABEL,
   },
   chipTextActive: {
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
     fontFamily: 'Outfit-Bold',
   },
   radiusRow: {
@@ -528,7 +528,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.LABEL,
   },
   radiusTextActive: {
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
     fontFamily: 'Outfit-Bold',
   },
   enableNearbyButton: {

@@ -437,7 +437,7 @@ export default function CommunityFeedScreen() {
         )}
       </View>
       {loading ? (
-        <ActivityIndicator style={{ marginTop: 50 }} color={theme.colors.G} />
+        <ActivityIndicator style={{ marginTop: 50 }} color={theme.colors.ACTION} />
       ) : (
         <FlatList
           data={active ? posts : []}
@@ -505,7 +505,7 @@ export default function CommunityFeedScreen() {
                       style={[s.postAction, { gap: 8 }]}
                       onPress={() => setManaging(true)}
                     >
-                      <UsersThree size={20} color={theme.colors.G} />
+                      <UsersThree size={20} color={theme.colors.ACTION} />
                       <Text style={s.buttonLabel}>
                         {['owner', 'admin', 'moderator', 'staff'].includes(role)
                           ? `Manage ${communityLabel}`
@@ -631,7 +631,7 @@ export default function CommunityFeedScreen() {
           ListEmptyComponent={
             active ? (
               <View style={s.empty}>
-                <ChatCircle size={32} color={theme.colors.G} weight="duotone" />
+                <ChatCircle size={32} color={theme.colors.ACTION} weight="duotone" />
                 <Text style={s.emptyTitle}>
                   {error
                     ? 'Posts couldn’t refresh'
@@ -728,7 +728,7 @@ export default function CommunityFeedScreen() {
           )}
           ListFooterComponent={
             <View>
-              {loadingMore && <ActivityIndicator color={theme.colors.G} />}
+              {loadingMore && <ActivityIndicator color={theme.colors.ACTION} />}
               {!!areaPosts.length && (
                 <Text style={{ color: theme.colors.LABEL, marginVertical: 14 }}>
                   More from the area
@@ -754,7 +754,7 @@ export default function CommunityFeedScreen() {
           }
         />
       )}
-      {busy && <ActivityIndicator color={theme.colors.G} />}
+      {busy && <ActivityIndicator color={theme.colors.ACTION} />}
       {menu && <CommunityActions {...menu} onClose={() => setMenu(null)} />}
       {managing && community && (
         <CommunityManagement

@@ -34,7 +34,7 @@ function TabIconWrapper({ focused, children }: { focused: boolean; children: Rea
 
   useEffect(() => {
     scale.value = focused
-      ? withSpring(1.22, { damping: 12, stiffness: 260 })
+      ? withSpring(1.06, { damping: 14, stiffness: 260 })
       : withSpring(1, { damping: 14, stiffness: 200 });
   }, [focused]);
 
@@ -70,7 +70,7 @@ function FloatingCreateButton({ onPress }: { onPress: () => void }) {
       onPressOut={handlePressOut}
       activeOpacity={0.9}
     >
-      <Plus size={26} color={theme.colors.TEXT_PRIMARY} weight="bold" />
+      <Plus size={18} color="#FFFFFF" weight="bold" />
     </AnimatedTouchableOpacity>
   );
 }
@@ -183,7 +183,7 @@ function CreateMenuOverlay({
                 onPress={() => handleSelect(opt.route)}
               >
                 <View style={styles.optionIconWrap}>
-                  <opt.icon size={24} color={theme.colors.G} weight="regular" />
+                  <opt.icon size={24} color={theme.colors.ACTION} weight="regular" />
                 </View>
                 <View style={styles.optionTextWrap}>
                   <Text style={styles.optionTitle}>{opt.title}</Text>
@@ -376,7 +376,8 @@ export default function TabLayout() {
         screenOptions={{
           headerShown: false,
           tabBarShowLabel: true,
-          tabBarBackground: () => <NavigationSurface style={{ flex: 1 }} isDarkMode={isDarkMode} />,
+          // Solid bar: a translucent one let content show through the labels.
+          tabBarBackground: () => <View style={{ flex: 1, backgroundColor: theme.colors.SURFACE_ALT }} />,
           tabBarStyle: {
             position: 'absolute',
             bottom: 0,
@@ -385,25 +386,26 @@ export default function TabLayout() {
             height: tabBarHeight,
             backgroundColor: 'transparent',
             borderTopWidth: 1,
-            borderTopColor: theme.colors.GLASS_BORDER,
+            borderTopColor: theme.colors.LINE,
             paddingBottom: insets.bottom,
             elevation: 0,
           },
-          tabBarActiveTintColor: theme.colors.G,
+          tabBarActiveTintColor: theme.colors.ACTION,
           tabBarInactiveTintColor: theme.colors.LABEL,
-          tabBarLabel: ({ focused, color }) => {
-            return (
-              <Text
-                style={{
-                  color,
-                  fontFamily: focused ? 'Inter-SemiBold' : 'Inter-Regular',
-                  fontSize: 10,
-                }}
-              >
-                {/* The label text is determined by the route title or passed down */}
-              </Text>
-            );
-          },
+          // Every tab is labelled; the old renderer returned an empty Text.
+          tabBarLabel: ({ focused, color, children }) => (
+            <Text
+              numberOfLines={1}
+              style={{
+                color: focused ? color : theme.colors.MUTED,
+                fontFamily: focused ? 'Inter-SemiBold' : 'Inter-Medium',
+                fontSize: 11,
+                marginTop: 2,
+              }}
+            >
+              {children}
+            </Text>
+          ),
           tabBarItemStyle: {
             paddingTop: 8,
           },
@@ -416,7 +418,7 @@ export default function TabLayout() {
             tabBarIcon: ({ color, focused }) => {
               return (
                 <TabIconWrapper focused={focused}>
-                  <HomeIcon color={focused ? theme.colors.G : color} size={26} filled={focused} />
+                  <HomeIcon color={focused ? theme.colors.ACTION : color} size={26} filled={focused} />
                 </TabIconWrapper>
               );
             },
@@ -430,7 +432,7 @@ export default function TabLayout() {
               return (
                 <TabIconWrapper focused={focused}>
                   <ExploreIcon
-                    color={focused ? theme.colors.G : color}
+                    color={focused ? theme.colors.ACTION : color}
                     size={26}
                     filled={focused}
                   />
@@ -444,11 +446,8 @@ export default function TabLayout() {
         <Tabs.Screen
           name="create"
           options={{
-            title: 'Create',
-            tabBarItemStyle: {
-              // Push the item down so the circle floats above the bar
-              paddingTop: Platform.OS === 'ios' ? 0 : 4,
-            },
+            // An ordinary labelled tab, not a floating circle over content.
+            title: 'Post',
             tabBarIcon: () => <FloatingCreateButton onPress={() => setShowCreateMenu(true)} />,
           }}
           listeners={{
@@ -467,7 +466,7 @@ export default function TabLayout() {
                 <TabIconWrapper focused={focused}>
                   <View>
                     <MessagesIcon
-                      color={focused ? theme.colors.G : color}
+                      color={focused ? theme.colors.ACTION : color}
                       size={26}
                       filled={focused}
                     />
@@ -492,7 +491,7 @@ export default function TabLayout() {
               return (
                 <TabIconWrapper focused={focused}>
                   <ProfileIcon
-                    color={focused ? theme.colors.G : color}
+                    color={focused ? theme.colors.ACTION : color}
                     size={26}
                     filled={focused}
                   />
@@ -517,24 +516,18 @@ export default function TabLayout() {
 
 const sStylesheet = StyleSheet.create((theme) => ({
   createButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: theme.colors.G,
+    width: 38,
+    height: 28,
+    borderRadius: 9,
+    backgroundColor: theme.colors.ACTION_FILL,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: Platform.OS === 'ios' ? 12 : 8,
-    shadowColor: theme.colors.G,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    elevation: 8,
   },
   badge: {
     position: 'absolute',
     top: -4,
     right: -8,
-    backgroundColor: theme.colors.G,
+    backgroundColor: theme.colors.ACTION_FILL,
     minWidth: 16,
     height: 16,
     borderRadius: 8,
@@ -542,10 +535,10 @@ const sStylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
     paddingHorizontal: 3,
     borderWidth: 1.5,
-    borderColor: theme.colors.DARK,
+    borderColor: theme.colors.SURFACE_ALT,
   },
   badgeText: {
-    color: '#000',
+    color: '#FFFFFF',
     fontSize: 9,
     fontFamily: 'Outfit-ExtraBold',
   },
@@ -578,7 +571,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(130,219,126,0.1)',
+    backgroundColor: theme.colors.LIME_TINT,
     justifyContent: 'center',
     alignItems: 'center',
   },

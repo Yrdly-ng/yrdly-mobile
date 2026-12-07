@@ -123,7 +123,7 @@ export default function BusinessCartScreen() {
       </View>
       {loading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : items.length === 0 ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 }}>
@@ -145,11 +145,11 @@ export default function BusinessCartScreen() {
                   {image ? <Image source={{ uri: image }} style={{ width: 72, height: 72, borderRadius: 12 }} contentFit="cover" /> : <View style={{ width: 72, height: 72, borderRadius: 12, backgroundColor: theme.colors.DARK, alignItems: 'center', justifyContent: 'center' }}><Feather name="image" color={theme.colors.MUTED} size={22} /></View>}
                   <View style={{ flex: 1 }}>
                     <Text numberOfLines={2} style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold' }}>{product.title}</Text>
-                    <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold', marginTop: 4 }}>₦{Number(product.price).toLocaleString()}</Text>
+                    <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold', marginTop: 4 }}>₦{Number(product.price).toLocaleString()}</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 }}>
                       <TouchableOpacity disabled={busy} onPress={() => void update(line, line.quantity - 1)}><Feather name="minus-circle" size={21} color={theme.colors.LABEL} /></TouchableOpacity>
                       <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold' }}>{line.quantity}</Text>
-                      <TouchableOpacity disabled={busy} onPress={() => void update(line, line.quantity + 1)}><Feather name="plus-circle" size={21} color={theme.colors.G} /></TouchableOpacity>
+                      <TouchableOpacity disabled={busy} onPress={() => void update(line, line.quantity + 1)}><Feather name="plus-circle" size={21} color={theme.colors.ACTION} /></TouchableOpacity>
                       <TouchableOpacity disabled={busy} onPress={() => void update(line, 0)}><Text style={{ color: '#ef7777', fontSize: 12 }}>Remove</Text></TouchableOpacity>
                     </View>
                   </View>

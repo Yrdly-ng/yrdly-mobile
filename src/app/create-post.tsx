@@ -412,7 +412,7 @@ export default function CreatePostScreen() {
     return (
       <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
         <View style={stylesheet.successIcon}>
-          <Feather name="check" size={34} color={theme.colors.G} />
+          <Feather name="check" size={34} color={theme.colors.ACTION} />
         </View>
         <Text style={stylesheet.successTitle}>Posted!</Text>
         <Text style={stylesheet.successDesc}>Your post is now live in your neighbourhood.</Text>
@@ -500,7 +500,7 @@ export default function CreatePostScreen() {
           >
             <Text style={stylesheet.authorName}>{profile?.name || 'Neighbour'}</Text>
             <View style={stylesheet.areaPill}>
-              <Ionicons name="pricetag-outline" size={12} color={theme.colors.G} />
+              <Ionicons name="pricetag-outline" size={12} color={theme.colors.ACTION} />
               <Text style={stylesheet.areaText}>{category}</Text>
             </View>
 
@@ -588,7 +588,7 @@ export default function CreatePostScreen() {
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
               {!(uploadStage === 'uploading' && uploadProgress > 0) && (
-                <ActivityIndicator size="small" color={theme.colors.G} />
+                <ActivityIndicator size="small" color={theme.colors.ACTION} />
               )}
               <Text style={{ color: theme.colors.TEXT_PRIMARY, flexShrink: 1 }}>
                 {uploadStage === 'preparing' && 'Preparing your post…'}
@@ -620,7 +620,7 @@ export default function CreatePostScreen() {
                   )
                 }
               >
-                <Text style={{ color: theme.colors.G }}>Cancel</Text>
+                <Text style={{ color: theme.colors.ACTION }}>Cancel</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -645,7 +645,7 @@ export default function CreatePostScreen() {
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
               <TouchableOpacity accessibilityRole="button" onPress={() => void doPost()}>
-                <Text style={{ color: theme.colors.G, fontFamily: 'Inter-Medium' }}>
+                <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-Medium' }}>
                   Retry safely
                 </Text>
               </TouchableOpacity>
@@ -724,7 +724,7 @@ export default function CreatePostScreen() {
           style={stylesheet.addPhotoBtn}
           onPress={pickImages}
         >
-          <Ionicons name="image-outline" size={22} color={theme.colors.G} />
+          <Ionicons name="image-outline" size={22} color={theme.colors.ACTION} />
           <Text
             style={{
               color: theme.colors.TEXT_PRIMARY,

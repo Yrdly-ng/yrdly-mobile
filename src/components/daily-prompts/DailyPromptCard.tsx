@@ -37,7 +37,7 @@ export default function DailyPromptCard() {
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="You have answered today's question. View community responses"
         onPress={() => router.push('/daily-prompts' as any)}
         style={{ marginHorizontal:20,marginTop:4,marginBottom:12,paddingHorizontal:16,paddingVertical:13,flexDirection:'row',alignItems:'center',gap:10,backgroundColor:theme.colors.SURFACE,borderWidth:1,borderColor:theme.colors.GLASS_BORDER,borderRadius:16 }}>
-        <Feather name="check-circle" size={18} color={theme.colors.G}/>
+        <Feather name="check-circle" size={18} color={theme.colors.ACTION}/>
         <View style={{flex:1}}>
           <Text style={{fontFamily:'Inter-SemiBold',color:theme.colors.TEXT_PRIMARY,fontSize:13}}>You’ve answered today’s question</Text>
           <Text style={{fontFamily:'Inter',color:theme.colors.MUTED,fontSize:12,marginTop:3}}>See what your neighbours think</Text>
@@ -49,7 +49,7 @@ export default function DailyPromptCard() {
   return (
     <View style={{marginHorizontal:20,marginTop:4,marginBottom:16,padding:18,backgroundColor:theme.colors.SURFACE,borderWidth:1,borderColor:'rgba(130,219,126,0.35)',borderRadius:22}}>
       <View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:10}}>
-        <Feather name="message-circle" size={17} color={theme.colors.G}/>
+        <Feather name="message-circle" size={17} color={theme.colors.ACTION}/>
         <Text style={{fontFamily:'Inter-SemiBold',color:theme.colors.G,fontSize:11,letterSpacing:0.7}}>TODAY'S NEIGHBOURHOOD QUESTION</Text>
       </View>
       <Text style={{fontFamily:'Outfit-Bold',fontSize:18,lineHeight:26,color:theme.colors.TEXT_PRIMARY}}>{prompt.question}</Text>

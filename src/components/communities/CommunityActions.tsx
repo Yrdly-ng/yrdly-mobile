@@ -69,7 +69,7 @@ export function CommunityActions({
             ))}
           </ScrollView>
           <TouchableOpacity onPress={onClose} style={{ paddingVertical: 18 }}>
-            <Text style={{ color: theme.colors.G, textAlign: 'center' }}>Cancel</Text>
+            <Text style={{ color: theme.colors.ACTION, textAlign: 'center' }}>Cancel</Text>
           </TouchableOpacity>
         </SafeAreaView>
       </View>

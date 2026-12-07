@@ -36,16 +36,16 @@ export function ParticipatingBusinessesShowcase() {
 
   return (
     <View style={{ marginHorizontal: 16, marginTop: 12, marginBottom: 8, padding: 16, borderRadius: 20, backgroundColor: theme.colors.SURFACE, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER }}>
-      <Text style={{ color: theme.colors.G, fontSize: 10, fontWeight: '800', letterSpacing: 1.4 }}>MEET THE BUSINESSES</Text>
+      <Text style={{ color: theme.colors.ACTION, fontSize: 10, fontWeight: '800', letterSpacing: 1.4 }}>MEET THE BUSINESSES</Text>
       <Text style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 18, fontWeight: '800', marginTop: 5, marginBottom: 12 }}>Local businesses worth discovering</Text>
       <TouchableOpacity onPress={openBusiness} accessibilityRole="link" accessibilityLabel={`Visit ${entry.name} business profile`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 66, height: 66, borderRadius: 14, overflow: 'hidden', backgroundColor: theme.colors.SURFACE_ALT, alignItems: 'center', justifyContent: 'center' }}>
-          {entry.logoUrl ? <Image source={{ uri: entry.logoUrl }} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Text style={{ color: theme.colors.G, fontSize: 25, fontWeight: '800' }}>{entry.name.slice(0,1)}</Text>}
+          {entry.logoUrl ? <Image source={{ uri: entry.logoUrl }} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Text style={{ color: theme.colors.ACTION, fontSize: 25, fontWeight: '800' }}>{entry.name.slice(0,1)}</Text>}
         </View>
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1} style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 16, fontWeight: '800' }}>{entry.name}</Text>
           <Text style={{ color: theme.colors.LABEL, fontSize: 12, marginTop: 4 }}>Explore products and shop this business</Text>
-          <Text style={{ color: theme.colors.G, fontSize: 12, fontWeight: '700', marginTop: 7 }}>Visit business ↗</Text>
+          <Text style={{ color: theme.colors.ACTION, fontSize: 12, fontWeight: '700', marginTop: 7 }}>Visit business ↗</Text>
         </View>
       </TouchableOpacity>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>

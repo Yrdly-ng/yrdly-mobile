@@ -155,7 +155,7 @@ export default function PayoutSettingsScreen() {
           </TouchableOpacity>
         </View>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       </SafeAreaView>
     );
@@ -194,7 +194,7 @@ export default function PayoutSettingsScreen() {
             <Text style={s.activeBankHolder}>{existingBank.accountName}</Text>
             {existingBank.isVerified && (
               <View style={s.verifiedRow}>
-                <Feather name="check-circle" size={14} color={theme.colors.G} />
+                <Feather name="check-circle" size={14} color={theme.colors.ACTION} />
                 <Text style={s.verifiedTxt}>Verified by Payluk</Text>
               </View>
             )}
@@ -364,8 +364,8 @@ export default function PayoutSettingsScreen() {
                 keyboardType="number-pad"
                 maxLength={10}
               />
-              {step === 'verifying' && <ActivityIndicator size="small" color={theme.colors.G} />}
-              {step === 'confirmed' && <Feather name="check" size={20} color={theme.colors.G} />}
+              {step === 'verifying' && <ActivityIndicator size="small" color={theme.colors.ACTION} />}
+              {step === 'confirmed' && <Feather name="check" size={20} color={theme.colors.ACTION} />}
             </View>
             <Text style={s.acctCount}>{accountNumber.length}/10 digits</Text>
 
@@ -388,7 +388,7 @@ export default function PayoutSettingsScreen() {
             {step === 'confirmed' && (
               <View style={s.confirmedBox}>
                 <View style={s.confirmedIconBox}>
-                  <Feather name="check" size={18} color={theme.colors.G} />
+                  <Feather name="check" size={18} color={theme.colors.ACTION} />
                 </View>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={s.confirmedLabel}>ACCOUNT HOLDER</Text>
@@ -468,7 +468,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     borderWidth: 1,
     borderColor: 'rgba(130,219,126,0.2)',
   },
-  activeBadgeTxt: { fontFamily: 'Outfit-Bold', fontSize: 11, color: theme.colors.G },
+  activeBadgeTxt: { fontFamily: 'Outfit-Bold', fontSize: 11, color: theme.colors.ACTION },
   activeBankHolder: { fontFamily: 'Inter', fontSize: 13, color: theme.colors.MUTED },
   verifiedRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
   verifiedTxt: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.LABEL },
@@ -606,7 +606,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
   },
   confirmedLabel: { fontFamily: 'Inter', fontSize: 11, color: theme.colors.LABEL, marginBottom: 2 },
   confirmedName: { fontFamily: 'Outfit-Bold', fontSize: 18, color: theme.colors.TEXT_PRIMARY },
-  confirmedSub: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.G, marginTop: 2 },
+  confirmedSub: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.ACTION, marginTop: 2 },
 
   footerBtnWrap: {
     position: 'absolute',

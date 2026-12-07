@@ -101,7 +101,7 @@ export default function LocationSettingsScreen() {
         </TouchableOpacity>
         <Text style={s.headerTitle}>Location Settings</Text>
         {updating ? (
-          <ActivityIndicator size="small" color={theme.colors.G} style={{ marginRight: 8 }} />
+          <ActivityIndicator size="small" color={theme.colors.ACTION} style={{ marginRight: 8 }} />
         ) : (
           <View style={{ width: 34 }} />
         )}
@@ -111,7 +111,7 @@ export default function LocationSettingsScreen() {
         {/* Current Location Display */}
         <View style={s.currentCard}>
           <View style={s.gpsBadge}>
-            <Feather name="map-pin" size={18} color={theme.colors.G} />
+            <Feather name="map-pin" size={18} color={theme.colors.ACTION} />
           </View>
           <View style={s.currentInfo}>
             <Text style={s.currentLabel}>CURRENT NEIGHBOURHOOD</Text>

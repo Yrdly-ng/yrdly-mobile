@@ -162,6 +162,6 @@ const _stylesheet = StyleSheet.create((theme) => ({
   tooltipText: {
     fontSize: 10,
     fontFamily: 'Inter-Medium',
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
   },
 }));

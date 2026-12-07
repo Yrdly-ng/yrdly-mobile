@@ -178,7 +178,7 @@ export default function AdminDisputeDetailScreen() {
     return (
       <SafeAreaView style={[sStylesheet.container, { backgroundColor: theme.colors.DARK }]}>
         <View style={sStylesheet.center}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       </SafeAreaView>
     );
@@ -493,7 +493,7 @@ export default function AdminDisputeDetailScreen() {
                   : ''}
               </Text>
               {dispute.resolution && (
-                <Text style={[sStylesheet.detailRow, { color: theme.colors.G }]}>
+                <Text style={[sStylesheet.detailRow, { color: theme.colors.ACTION }]}>
                   Action: {dispute.resolution.replace(/_/g, ' ')}
                 </Text>
               )}
@@ -659,7 +659,7 @@ export default function AdminDisputeDetailScreen() {
                       <Feather
                         name="check"
                         size={16}
-                        color={theme.colors.G}
+                        color={theme.colors.ACTION}
                         style={{ marginLeft: 'auto' }}
                       />
                     )}

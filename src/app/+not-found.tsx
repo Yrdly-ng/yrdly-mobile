@@ -13,7 +13,7 @@ export default function NotFoundScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.container}>
         <View style={styles.icon}>
-          <Ionicons name="compass-outline" size={32} color={theme.colors.G} />
+          <Ionicons name="compass-outline" size={32} color={theme.colors.ACTION} />
         </View>
         <Text style={styles.title}>This page isn&apos;t here</Text>
         <Text style={styles.body}>

@@ -86,7 +86,7 @@ export function AttendeeAvatars({
                 fallbackStyle={{ backgroundColor: theme.colors.G + '33' }}
                 fallbackTextStyle={{
                   fontSize: Math.max(9, Math.round(size * 0.45)),
-                  color: theme.colors.G,
+                  color: theme.colors.ACTION,
                 }}
               />
             </View>

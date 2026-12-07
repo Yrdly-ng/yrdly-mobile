@@ -38,7 +38,7 @@ export default function GroupInviteRoute() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.DARK, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-      {message === 'Joining the group…' && <ActivityIndicator color={theme.colors.G} />}
+      {message === 'Joining the group…' && <ActivityIndicator color={theme.colors.ACTION} />}
       <Text style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 18, fontWeight: '700', marginTop: 14 }}>Group invitation</Text>
       <Text style={{ color: theme.colors.LABEL, textAlign: 'center', marginTop: 8 }}>{message}</Text>
     </SafeAreaView>

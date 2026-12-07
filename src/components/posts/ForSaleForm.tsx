@@ -179,7 +179,7 @@ function Dropdown({
         ]}
       >
         <View style={dd.labelRow}>
-          <Ionicons name={icon as any} size={16} color={theme.colors.G} />
+          <Ionicons name={icon as any} size={16} color={theme.colors.ACTION} />
           <Text style={[dd.label, { color: theme.colors.TEXT_PRIMARY }]}>{label}</Text>
         </View>
         <TouchableOpacity style={dd.valueRow} onPress={toggle}>
@@ -228,7 +228,7 @@ function Dropdown({
                   >
                     {opt}
                   </Text>
-                  {opt === value && <Ionicons name="checkmark" size={16} color={theme.colors.G} />}
+                  {opt === value && <Ionicons name="checkmark" size={16} color={theme.colors.ACTION} />}
                 </TouchableOpacity>
               );
             })}
@@ -261,7 +261,7 @@ function PhotoGallery({
     <View style={pg.wrap}>
       <View style={pg.header}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Ionicons name="camera-outline" size={16} color={theme.colors.G} />
+          <Ionicons name="camera-outline" size={16} color={theme.colors.ACTION} />
           <Text style={[pg.title, { color: theme.colors.TEXT_PRIMARY }]}>Add Photos</Text>
           <Text style={[pg.req, { color: '#ef4444' }]}> *</Text>
         </View>
@@ -284,8 +284,8 @@ function PhotoGallery({
             { borderColor: theme.colors.G, backgroundColor: theme.colors.SURFACE },
           ]}
         >
-          <Ionicons name="camera-outline" size={28} color={theme.colors.G} />
-          <Text style={[pg.addLabel, { color: theme.colors.G }]}>Add Photo</Text>
+          <Ionicons name="camera-outline" size={28} color={theme.colors.ACTION} />
+          <Text style={[pg.addLabel, { color: theme.colors.ACTION }]}>Add Photo</Text>
         </TouchableOpacity>
 
         {/* Uploaded images */}
@@ -420,9 +420,9 @@ export function ForSaleForm({
                 ]}
                 onPress={onCategoryChange}
               >
-                <Ionicons name="pricetag-outline" size={10} color={theme.colors.G} />
-                <Text style={[stylesheet.forSaleLabel, { color: theme.colors.G }]}>For Sale</Text>
-                <Ionicons name="chevron-down" size={10} color={theme.colors.G} />
+                <Ionicons name="pricetag-outline" size={10} color={theme.colors.ACTION} />
+                <Text style={[stylesheet.forSaleLabel, { color: theme.colors.ACTION }]}>For Sale</Text>
+                <Ionicons name="chevron-down" size={10} color={theme.colors.ACTION} />
               </TouchableOpacity>
               {showCategoryMenu && categories && onSelectCategory && (
                 <View
@@ -456,8 +456,8 @@ export function ForSaleForm({
               {locationLabel}
             </Text>
             <Text style={[stylesheet.sellerLocation, { color: theme.colors.MUTED }]}>·</Text>
-            <Ionicons name="globe-outline" size={12} color={theme.colors.G} />
-            <Text style={[stylesheet.sellerLocation, { color: theme.colors.G }]}>Public</Text>
+            <Ionicons name="globe-outline" size={12} color={theme.colors.ACTION} />
+            <Text style={[stylesheet.sellerLocation, { color: theme.colors.ACTION }]}>Public</Text>
           </View>
         </View>
       </View>
@@ -480,7 +480,7 @@ export function ForSaleForm({
         ]}
       >
         <View style={stylesheet.fieldHeader}>
-          <Ionicons name="diamond-outline" size={15} color={theme.colors.G} />
+          <Ionicons name="diamond-outline" size={15} color={theme.colors.ACTION} />
           <Text style={[stylesheet.fieldLabel, { color: theme.colors.TEXT_PRIMARY }]}>Title</Text>
           <Text style={stylesheet.required}> *</Text>
         </View>
@@ -508,7 +508,7 @@ export function ForSaleForm({
           ]}
         >
           <View style={stylesheet.fieldHeader}>
-            <Ionicons name="add-circle-outline" size={15} color={theme.colors.G} />
+            <Ionicons name="add-circle-outline" size={15} color={theme.colors.ACTION} />
             <Text style={[stylesheet.fieldLabel, { color: theme.colors.TEXT_PRIMARY }]}>Price</Text>
             <Text style={stylesheet.required}> *</Text>
           </View>
@@ -534,7 +534,7 @@ export function ForSaleForm({
           ]}
         >
           <View style={stylesheet.fieldHeader}>
-            <Ionicons name="grid-outline" size={15} color={theme.colors.G} />
+            <Ionicons name="grid-outline" size={15} color={theme.colors.ACTION} />
             <Text style={[stylesheet.fieldLabel, { color: theme.colors.TEXT_PRIMARY }]}>
               Category
             </Text>
@@ -559,7 +559,7 @@ export function ForSaleForm({
         ]}
       >
         <View style={stylesheet.fieldHeader}>
-          <Ionicons name="document-text-outline" size={15} color={theme.colors.G} />
+          <Ionicons name="document-text-outline" size={15} color={theme.colors.ACTION} />
           <Text style={[stylesheet.fieldLabel, { color: theme.colors.TEXT_PRIMARY }]}>
             Description
           </Text>
@@ -591,7 +591,7 @@ export function ForSaleForm({
       >
         <View style={stylesheet.settingsRow}>
           <View style={[stylesheet.settingsIcon, { backgroundColor: 'rgba(130,219,126,0.12)' }]}>
-            <Ionicons name="location-outline" size={18} color={theme.colors.G} />
+            <Ionicons name="location-outline" size={18} color={theme.colors.ACTION} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[stylesheet.settingsLabel, { color: theme.colors.TEXT_PRIMARY }]}>
@@ -633,7 +633,7 @@ export function ForSaleForm({
         ]}
       >
         <View style={stylesheet.fieldHeader}>
-          <Ionicons name="pricetag-outline" size={15} color={theme.colors.G} />
+          <Ionicons name="pricetag-outline" size={15} color={theme.colors.ACTION} />
           <Text style={[stylesheet.fieldLabel, { color: theme.colors.TEXT_PRIMARY }]}>
             Set Price Type
           </Text>

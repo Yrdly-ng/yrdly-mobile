@@ -271,8 +271,8 @@ export default function MyEventsScreen() {
           accessibilityLabel="Create event"
           onPress={() => router.push('/create-event' as any)}
         >
-          <Ionicons name="add" size={18} color={theme.colors.G} />
-          <Text style={{ color: theme.colors.G, fontFamily: 'Outfit-Bold', fontSize: 12 }}>
+          <Ionicons name="add" size={18} color={theme.colors.ACTION} />
+          <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit-Bold', fontSize: 12 }}>
             Create
           </Text>
         </TouchableOpacity>
@@ -290,7 +290,7 @@ export default function MyEventsScreen() {
         onPress={() => router.push('/events/team' as any)}
         style={{ minHeight: 48, paddingHorizontal: 20, justifyContent: 'center' }}
       >
-        <Text style={{ color: theme.colors.G, fontFamily: 'Outfit-Bold', fontSize: 16 }}>
+        <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit-Bold', fontSize: 16 }}>
           Assigned events →
         </Text>
       </TouchableOpacity>
@@ -357,7 +357,7 @@ export default function MyEventsScreen() {
             </View>
           ) : (
             <View style={stylesheet.loadingContainer}>
-              <ActivityIndicator size="large" color={theme.colors.G} />
+              <ActivityIndicator size="large" color={theme.colors.ACTION} />
             </View>
           )
         }
@@ -369,7 +369,7 @@ export default function MyEventsScreen() {
 const _stylesheet = StyleSheet.create((theme) => ({
   container: { flex: 1 },
   intro: { padding: 20, gap: 8 },
-  eyebrow: { fontFamily: 'Inter-Bold', fontSize: 11, letterSpacing: 1.8, color: theme.colors.G },
+  eyebrow: { fontFamily: 'Inter-Bold', fontSize: 11, letterSpacing: 1.8, color: theme.colors.ACTION },
   introTitle: {
     fontFamily: 'Outfit-Bold',
     fontSize: 30,
@@ -388,7 +388,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     borderRadius: 16,
     backgroundColor: theme.colors.SURFACE,
   },
-  manageLink: { fontFamily: 'Outfit-SemiBold', fontSize: 14, color: theme.colors.G, marginTop: 16 },
+  manageLink: { fontFamily: 'Outfit-SemiBold', fontSize: 14, color: theme.colors.ACTION, marginTop: 16 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

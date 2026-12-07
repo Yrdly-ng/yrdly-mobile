@@ -143,7 +143,7 @@ const QuickPostBox = memo(() => {
             cachePolicy="memory-disk"
           />
         ) : (
-          <Text style={{ color: theme.colors.G, fontSize: 15, fontFamily: 'Outfit-Bold' }}>
+          <Text style={{ color: theme.colors.ACTION, fontSize: 15, fontFamily: 'Outfit-Bold' }}>
             {profile?.name?.charAt(0)?.toUpperCase() ||
               user?.email?.charAt(0)?.toUpperCase() ||
               '?'}
@@ -419,7 +419,7 @@ export default function HomeTab() {
             style={{
               fontFamily: 'Outfit-ExtraBold',
               fontSize: 22,
-              color: theme.colors.G,
+              color: theme.colors.ACTION,
               letterSpacing: -0.5,
             }}
           >
@@ -492,7 +492,7 @@ export default function HomeTab() {
             style={{
               fontFamily: 'Outfit-ExtraBold',
               fontSize: 22,
-              color: theme.colors.G,
+              color: theme.colors.ACTION,
               letterSpacing: -0.5,
             }}
           >
@@ -644,7 +644,7 @@ export default function HomeTab() {
                   onPress={onRefresh}
                   style={{ paddingVertical: 12 }}
                 >
-                  <Text style={{ color: theme.colors.G }}>{refreshError} Retry</Text>
+                  <Text style={{ color: theme.colors.ACTION }}>{refreshError} Retry</Text>
                 </TouchableOpacity>
               )}
             </View>

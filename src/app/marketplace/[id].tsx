@@ -405,7 +405,7 @@ function MarketplaceDetailContent() {
   if (loading) {
     return (
       <View style={[stylesheet.centerContainer, { backgroundColor: theme.colors.DARK }]}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </View>
     );
   }
@@ -690,8 +690,8 @@ function MarketplaceDetailContent() {
                 gap: 8,
               }}
             >
-              <Ionicons name="navigate-outline" size={18} color={theme.colors.G} />
-              <Text style={{ color: theme.colors.G, fontWeight: '600' }}>Get directions</Text>
+              <Ionicons name="navigate-outline" size={18} color={theme.colors.ACTION} />
+              <Text style={{ color: theme.colors.ACTION, fontWeight: '600' }}>Get directions</Text>
             </TouchableOpacity>
           </View>
 
@@ -720,7 +720,7 @@ function MarketplaceDetailContent() {
                   justifyContent: 'center',
                 }}
               >
-                <Ionicons name="bag-check-outline" size={20} color={theme.colors.G} />
+                <Ionicons name="bag-check-outline" size={20} color={theme.colors.ACTION} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text
@@ -728,7 +728,7 @@ function MarketplaceDetailContent() {
                     fontFamily: 'Outfit-Bold',
                     fontWeight: '700',
                     fontSize: 13,
-                    color: theme.colors.G,
+                    color: theme.colors.ACTION,
                   }}
                 >
                   You are the seller of this listing

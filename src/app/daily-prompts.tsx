@@ -142,7 +142,7 @@ export default function DailyPromptResponsesScreen() {
       </View>
       {loading ? (
         <View style={{ alignItems: 'center', gap: 12, padding: 28 }}>
-          <ActivityIndicator color={theme.colors.G} />
+          <ActivityIndicator color={theme.colors.ACTION} />
           <Text style={{ color: theme.colors.TEXT_PRIMARY }}>Loading neighbourhood question…</Text>
         </View>
       ) : (
@@ -189,7 +189,7 @@ export default function DailyPromptResponsesScreen() {
                       </Text>
                     </TouchableOpacity>
                   ) : isToday && hasAnswered ? (
-                    <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>
+                    <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>
                       You’ve already shared your answer. See what your neighbours think below.
                     </Text>
                   ) : showTodayLink && (
@@ -198,18 +198,18 @@ export default function DailyPromptResponsesScreen() {
                       onPress={() => router.setParams({ promptId: '' })}
                       style={{ minHeight: 44, justifyContent: 'center' }}
                     >
-                      <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>
+                      <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>
                         View today’s question
                       </Text>
                     </TouchableOpacity>
                   )}
                   {linkedAnswer && (
                     <View style={{ gap: 8, padding: 16, borderRadius: 18, backgroundColor: theme.colors.SURFACE, borderWidth: 1, borderColor: theme.colors.G }}>
-                      <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>Answer you opened</Text>
+                      <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>Answer you opened</Text>
                       <TouchableOpacity accessibilityRole="button" onPress={() => router.push(`/posts/${linkedAnswer.id}` as any)} style={{ gap: 8 }}>
                         <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold' }}>{linkedAnswer.author_name}</Text>
                         <Text style={{ color: theme.colors.TEXT_PRIMARY, lineHeight: 22 }}>{linkedAnswer.text}</Text>
-                        <Text style={{ color: theme.colors.G, fontSize: 12 }}>View discussion · {linkedAnswer.comment_count || 0} comments</Text>
+                        <Text style={{ color: theme.colors.ACTION, fontSize: 12 }}>View discussion · {linkedAnswer.comment_count || 0} comments</Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -242,7 +242,7 @@ export default function DailyPromptResponsesScreen() {
                     New questions open from 7 a.m. Lagos time. Check back later today.
                   </Text>
                   <TouchableOpacity accessibilityRole="button" onPress={refreshQuestion} style={{ minHeight: 44, justifyContent: 'center' }}>
-                    <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>Check again</Text>
+                    <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>Check again</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -251,7 +251,7 @@ export default function DailyPromptResponsesScreen() {
                   <Text accessibilityRole="alert" style={{ color: theme.colors.TEXT_PRIMARY }}>{error}</Text>
                   {!prompt && (
                     <TouchableOpacity accessibilityRole="button" onPress={refreshQuestion} style={{ minHeight: 44, justifyContent: 'center' }}>
-                      <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>Try again</Text>
+                      <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>Try again</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -297,7 +297,7 @@ export default function DailyPromptResponsesScreen() {
                 onPress={() => void loadMore()}
                 style={{ padding: 18, alignSelf: 'center' }}
               >
-                <Text style={{ color: theme.colors.G }}>
+                <Text style={{ color: theme.colors.ACTION }}>
                   {more ? 'Loading…' : 'Load more responses'}
                 </Text>
               </TouchableOpacity>

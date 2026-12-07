@@ -257,7 +257,7 @@ export default function CheckoutScreen() {
   if (stage === 'loading') {
     return (
       <SafeAreaView style={[stylesheet.center, { backgroundColor: theme.colors.DARK }]}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </SafeAreaView>
     );
   }
@@ -554,7 +554,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
   totalValue: {
     fontFamily: 'Outfit-Black',
     fontSize: 18,
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
   },
 
   footer: {

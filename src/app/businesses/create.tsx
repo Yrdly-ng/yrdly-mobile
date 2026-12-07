@@ -339,7 +339,7 @@ export default function BusinessEditScreen() {
           alignItems: 'center',
         }}
       >
-        <ActivityIndicator color={theme.colors.G} />
+        <ActivityIndicator color={theme.colors.ACTION} />
       </View>
     );
   }

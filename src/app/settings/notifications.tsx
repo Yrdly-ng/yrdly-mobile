@@ -160,7 +160,7 @@ export default function NotificationSettingsScreen() {
         </TouchableOpacity>
         <Text style={s.headerTitle}>Notifications</Text>
         {updating ? (
-          <ActivityIndicator size="small" color={theme.colors.G} style={{ marginRight: 8 }} />
+          <ActivityIndicator size="small" color={theme.colors.ACTION} style={{ marginRight: 8 }} />
         ) : (
           <View style={{ width: 34 }} />
         )}
@@ -393,8 +393,8 @@ export default function NotificationSettingsScreen() {
             onPress={handleNativePushTest}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
           >
-            {sendingNativeTest && <ActivityIndicator size="small" color={theme.colors.G} />}
-            <Text style={{ color: theme.colors.G, fontFamily: 'Outfit-Bold' }}>
+            {sendingNativeTest && <ActivityIndicator size="small" color={theme.colors.ACTION} />}
+            <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit-Bold' }}>
               {sendingNativeTest ? 'Requesting test...' : 'Send Test Notification'}
             </Text>
           </TouchableOpacity>
@@ -416,7 +416,7 @@ export default function NotificationSettingsScreen() {
                 )
               }
             >
-              <Text style={{ color: theme.colors.G, fontFamily: 'Outfit-Bold' }}>
+              <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit-Bold' }}>
                 Open device settings
               </Text>
             </TouchableOpacity>

@@ -226,7 +226,7 @@ export default function CreateCatalogItemScreen() {
   if (initLoading) {
     return (
       <View style={[sStylesheet.root, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </View>
     );
   }
@@ -235,7 +235,7 @@ export default function CreateCatalogItemScreen() {
     return (
       <View style={[sStylesheet.root, sStylesheet.addedScreen]}>
         <View style={sStylesheet.addedIconBox}>
-          <Ionicons name="checkmark" size={24} color={theme.colors.G} />
+          <Ionicons name="checkmark" size={24} color={theme.colors.ACTION} />
         </View>
         <Text style={sStylesheet.addedTitle}>Item {isEditMode ? 'Updated' : 'Added'}!</Text>
         <Text style={sStylesheet.addedSubtitle}>"{title}" is now on your storefront.</Text>

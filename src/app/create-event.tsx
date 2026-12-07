@@ -501,7 +501,7 @@ export default function CreateEventScreen() {
     return (
       <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
         <View style={stylesheet.successIcon}>
-          <Feather name="calendar" size={34} color={theme.colors.G} />
+          <Feather name="calendar" size={34} color={theme.colors.ACTION} />
         </View>
         <Text style={stylesheet.successTitle}>Event Published!</Text>
         <Text style={stylesheet.successDesc}>
@@ -883,8 +883,8 @@ export default function CreateEventScreen() {
               onPress={addTier}
               disabled={tiers.length >= 30}
             >
-              <Ionicons name="add" size={20} color={theme.colors.G} />
-              <Text style={{ fontFamily: 'Outfit-Bold', color: theme.colors.G, fontSize: 14 }}>
+              <Ionicons name="add" size={20} color={theme.colors.ACTION} />
+              <Text style={{ fontFamily: 'Outfit-Bold', color: theme.colors.ACTION, fontSize: 14 }}>
                 Add Ticket Tier
               </Text>
             </TouchableOpacity>
@@ -1112,7 +1112,7 @@ export default function CreateEventScreen() {
                         alignItems: 'center',
                       }}
                     >
-                      <Feather name="calendar" size={18} color={theme.colors.G} />
+                      <Feather name="calendar" size={18} color={theme.colors.ACTION} />
                     </View>
                     <View>
                       <Text
@@ -1152,7 +1152,7 @@ export default function CreateEventScreen() {
                         alignItems: 'center',
                       }}
                     >
-                      <Feather name="clock" size={18} color={theme.colors.G} />
+                      <Feather name="clock" size={18} color={theme.colors.ACTION} />
                     </View>
                     <View>
                       <Text
@@ -1193,7 +1193,7 @@ export default function CreateEventScreen() {
                       <Feather
                         name={isOnline ? 'video' : 'map-pin'}
                         size={18}
-                        color={theme.colors.G}
+                        color={theme.colors.ACTION}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
@@ -1463,7 +1463,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     borderColor: theme.colors.G,
   },
   chipText: { fontFamily: 'Inter-Medium', fontSize: 13, color: theme.colors.MUTED },
-  chipTextActive: { color: theme.colors.G },
+  chipTextActive: { color: theme.colors.ACTION },
   switchRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -100,7 +100,7 @@ export default function CreateAlertScreen() {
     return (
       <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
         <View style={stylesheet.successIcon}>
-          <Feather name="check" size={34} color={theme.colors.G} />
+          <Feather name="check" size={34} color={theme.colors.ACTION} />
         </View>
         <Text style={stylesheet.successTitle}>Alert Submitted</Text>
         <Text style={stylesheet.successDesc}>

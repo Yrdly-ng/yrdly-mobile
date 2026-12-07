@@ -162,7 +162,7 @@ export default function WithdrawScreen() {
           </TouchableOpacity>
         </View>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       </SafeAreaView>
     );
@@ -268,7 +268,7 @@ export default function WithdrawScreen() {
       >
         {/* Balance Badge */}
         <View style={s.availBadge}>
-          <Ionicons name="wallet-outline" size={16} color={theme.colors.G} />
+          <Ionicons name="wallet-outline" size={16} color={theme.colors.ACTION} />
           <Text style={s.availBadgeTxt}>
             Available balance:{' '}
             <Text style={{ fontFamily: 'Inter-Bold' }}>₦{balance.toLocaleString()}</Text>
@@ -307,7 +307,7 @@ export default function WithdrawScreen() {
                     },
                   ]}
                 >
-                  <Text style={[s.quickAmtTxt, isSel && { color: theme.colors.G }]}>
+                  <Text style={[s.quickAmtTxt, isSel && { color: theme.colors.ACTION }]}>
                     ₦{v / 1000}k
                   </Text>
                 </TouchableOpacity>
@@ -428,7 +428,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     borderRadius: 14,
     marginBottom: 20,
   },
-  availBadgeTxt: { fontFamily: 'Inter', fontSize: 13, color: theme.colors.G },
+  availBadgeTxt: { fontFamily: 'Inter', fontSize: 13, color: theme.colors.ACTION },
 
   amtLabel: {
     fontFamily: 'Inter-SemiBold',
@@ -491,7 +491,7 @@ const stylesheet = StyleSheet.create((theme) => ({
   },
   destBank: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.TEXT_PRIMARY },
   destUser: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.LABEL },
-  destChange: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.G },
+  destChange: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.ACTION },
 
   feeCard: {
     padding: 16,
@@ -506,7 +506,7 @@ const stylesheet = StyleSheet.create((theme) => ({
   feeRowR: { fontFamily: 'Inter', fontSize: 13, color: theme.colors.TEXT_PRIMARY },
   feeDiv: { height: 1, backgroundColor: theme.colors.GLASS_BORDER, marginVertical: 8 },
   feeRowNetL: { fontFamily: 'Outfit-Bold', fontSize: 14, color: theme.colors.TEXT_PRIMARY },
-  feeRowNetR: { fontFamily: 'Outfit-Bold', fontSize: 15, color: theme.colors.G },
+  feeRowNetR: { fontFamily: 'Outfit-Bold', fontSize: 15, color: theme.colors.ACTION },
 
   footerBtnWrap: {
     paddingHorizontal: 20,

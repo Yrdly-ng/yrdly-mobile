@@ -449,7 +449,7 @@ export default function MyListingsScreen() {
             </View>
           ) : (
             <View style={stylesheet.loadingContainer}>
-              <ActivityIndicator size="large" color={theme.colors.G} />
+              <ActivityIndicator size="large" color={theme.colors.ACTION} />
             </View>
           )
         }

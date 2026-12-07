@@ -46,7 +46,7 @@ export function LocationChip() {
         ]}
         onPress={() => setModalVisible(true)}
       >
-        <Ionicons name="location-sharp" size={14} color={theme.colors.G} />
+        <Ionicons name="location-sharp" size={14} color={theme.colors.ACTION} />
         <Text style={[stylesheet.chipText, { color: theme.colors.TEXT_PRIMARY }]} numberOfLines={1}>
           {displayLabel}
         </Text>
@@ -69,7 +69,7 @@ export function LocationChip() {
             <Text style={[stylesheet.modalOptionText, { color: theme.colors.TEXT_PRIMARY }]}>
               All Nigeria
             </Text>
-            {currentType === 'all' && <Feather name="check" size={20} color={theme.colors.G} />}
+            {currentType === 'all' && <Feather name="check" size={20} color={theme.colors.ACTION} />}
           </TouchableOpacity>
 
           {hasLocation && userProfileLocation?.state && (
@@ -80,7 +80,7 @@ export function LocationChip() {
               <Text style={[stylesheet.modalOptionText, { color: theme.colors.TEXT_PRIMARY }]}>
                 {userProfileLocation.state} State
               </Text>
-              {currentType === 'state' && <Feather name="check" size={20} color={theme.colors.G} />}
+              {currentType === 'state' && <Feather name="check" size={20} color={theme.colors.ACTION} />}
             </TouchableOpacity>
           )}
 
@@ -92,7 +92,7 @@ export function LocationChip() {
               <Text style={[stylesheet.modalOptionText, { color: theme.colors.TEXT_PRIMARY }]}>
                 {userProfileLocation.lga}
               </Text>
-              {currentType === 'lga' && <Feather name="check" size={20} color={theme.colors.G} />}
+              {currentType === 'lga' && <Feather name="check" size={20} color={theme.colors.ACTION} />}
             </TouchableOpacity>
           )}
 

@@ -156,7 +156,7 @@ export default function ManageAvailabilityScreen() {
             disabled={saving || loading}
           >
             {saving ? (
-              <ActivityIndicator size="small" color={theme.colors.G} />
+              <ActivityIndicator size="small" color={theme.colors.ACTION} />
             ) : (
               <Text style={s.saveHeaderText}>Save</Text>
             )}
@@ -165,7 +165,7 @@ export default function ManageAvailabilityScreen() {
 
         {loading ? (
           <View style={s.center}>
-            <ActivityIndicator size="large" color={theme.colors.G} />
+            <ActivityIndicator size="large" color={theme.colors.ACTION} />
           </View>
         ) : (
           <ScrollView
@@ -380,7 +380,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.TEXT_PRIMARY,
   },
   saveHeaderBtn: { minHeight: 44, minWidth: 52, justifyContent: 'center', alignItems: 'center' },
-  saveHeaderText: { fontSize: 16, fontWeight: '700', color: theme.colors.G },
+  saveHeaderText: { fontSize: 16, fontWeight: '700', color: theme.colors.ACTION },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   content: { padding: 20, paddingBottom: 48 },
   sectionTitle: {
