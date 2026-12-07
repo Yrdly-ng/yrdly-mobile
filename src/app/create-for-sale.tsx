@@ -192,7 +192,10 @@ export default function CreateForSaleScreen() {
     } catch (error) {
       const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
       const message = error instanceof Error ? error.message : '';
-      if (code !== 'E_PICKER_CANCELLED' && message !== 'User cancelled image selection' && message !== 'User cancelled') {
+      if (code === 'E_NO_LIBRARY_PERMISSION') {
+        // Expected user choice: guide them instead of reporting an error.
+        Alert.alert('Photo access needed', 'Allow photo library access in your device settings to attach media.');
+      } else if (code !== 'E_PICKER_CANCELLED' && message !== 'User cancelled image selection' && message !== 'User cancelled') {
         captureAppError(error, 'media.picker');
         Alert.alert('Media unavailable', 'Could not open the selected media. Please try again.');
       }

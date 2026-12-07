@@ -1,4 +1,5 @@
 import { captureAppError } from '@/lib/telemetry';
+import { diagnosticMessage } from '@/lib/telemetry/diagnostics';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import {
@@ -1527,6 +1528,8 @@ export default function CatalogTab() {
         const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
         if (active) setCurrentLoc(location);
       } catch (error) {
+        // GPS off or no fix is an expected device state; the screen falls back to the saved home filter.
+        if (diagnosticMessage(error) === 'Device location unavailable') return;
         captureAppError(error, operation);
       }
     }

@@ -49,8 +49,8 @@ function timeAgo(dateString: string): string {
   }
 }
 
-function isMediaPost(p: Post): boolean {
-  return !!p.image_url || !!p.image_urls?.length || !!p.video_urls?.length;
+function isMediaPost(p: Post | null | undefined): boolean {
+  return !!p && (!!p.image_url || !!p.image_urls?.length || !!p.video_urls?.length);
 }
 
 function PressableCard({ style, onPress, children, activeOpacity = 0.85, ...props }: any) {
@@ -295,6 +295,7 @@ export default function ProfileTab() {
     }
     if (!profile.location) return null;
     const loc = profile.location;
+    if (typeof loc !== 'object') return null;
     const parts = [loc.city || loc.ward, loc.lga, loc.state].filter(Boolean);
     return parts.length > 0 ? parts.join(', ') : null;
   }, [profile?.home_state, profile?.home_lga, profile?.home_ward, profile?.location]);
