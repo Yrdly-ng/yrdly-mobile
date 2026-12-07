@@ -104,7 +104,7 @@ function RequestCard({ item, onErase, processing }: { item: DeletionRequest; onE
           <Feather name="mail" size={15} color={theme.colors.G} />
           <Text style={[stylesheet.actionTxt, { color: theme.colors.G }]}>Contact</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[stylesheet.actionBtn, { opacity: processing ? 0.6 : 1 }]} onPress={onErase} disabled={processing}>
+        <TouchableOpacity style={[stylesheet.actionBtn, { opacity: processing ? 0.6 : 1 }]} onPress={onErase} disabled={processing} accessibilityRole="button" accessibilityLabel={`Erase account for ${item.name || 'user'}`}>
           {processing ? <ActivityIndicator size="small" color="#EF4444" /> : <Feather name="trash-2" size={15} color="#EF4444" />}
           <Text style={[stylesheet.actionTxt, { color: '#EF4444' }]}>{processing ? 'Erasing…' : 'Erase account'}</Text>
         </TouchableOpacity>
