@@ -284,9 +284,11 @@ export default function HomeTab() {
     setViewerVisible(true);
   }, []);
 
+  // Neighbours first: the daily prompt, business showcase and challenges sit
+  // inside the feed after real posts instead of stacking above them.
   const renderItem = useCallback(
-    ({ item }: { item: Post }) => {
-      return (
+    ({ item, index }: { item: Post; index: number }) => {
+      const post = (
         <FeedPostItem
           item={item}
           isVisible={isFocused && activePostId === item.id}
@@ -295,6 +297,15 @@ export default function HomeTab() {
           onOpenImageViewer={handleOpenImageViewer}
           onDelete={deletePost}
         />
+      );
+      if (index !== 1 && index !== 4 && index !== 7) return post;
+      return (
+        <View>
+          {post}
+          {index === 1 && <DailyPromptCard />}
+          {index === 4 && <ParticipatingBusinessesShowcase />}
+          {index === 7 && <DailyChallengesCard />}
+        </View>
       );
     },
     [
@@ -618,7 +629,7 @@ export default function HomeTab() {
         }
         ListHeaderComponent={
           <View>
-            <ParticipatingBusinessesShowcase />
+            {(isOffline || isCached || isStale || !!refreshError) && (
             <View style={{ paddingHorizontal: 20, paddingVertical: 8, minHeight: 44 }}>
               <Text
                 style={{ color: theme.colors.MUTED, fontSize: 12 }}
@@ -648,6 +659,7 @@ export default function HomeTab() {
                 </TouchableOpacity>
               )}
             </View>
+            )}
             {activeAlerts.length > 0 && (
               <ScrollView
                 horizontal
@@ -678,8 +690,19 @@ export default function HomeTab() {
               </ScrollView>
             )}
             <QuickPostBox />
-            <DailyPromptCard />
-            <DailyChallengesCard />
+          </View>
+        }
+        ListFooterComponent={
+          <View>
+            {/* Short feeds still get the cards, after the posts. */}
+            {posts.length < 2 && <DailyPromptCard />}
+            {posts.length < 5 && <ParticipatingBusinessesShowcase />}
+            {posts.length < 8 && <DailyChallengesCard />}
+            {isFetchingMore && (
+              <View style={{ padding: 20, alignItems: 'center' }}>
+                <ActivityIndicator color={theme.colors.ACTION} />
+              </View>
+            )}
           </View>
         }
         contentContainerStyle={[
@@ -699,13 +722,6 @@ export default function HomeTab() {
         }
         onEndReached={fetchMore}
         onEndReachedThreshold={0.5}
-        ListFooterComponent={
-          isFetchingMore ? (
-            <View style={{ padding: 20, alignItems: 'center' }}>
-              <ActivityIndicator color={theme.colors.GOLD} />
-            </View>
-          ) : null
-        }
       />
       <CommentsBottomSheet
         ref={bottomSheetRef}
