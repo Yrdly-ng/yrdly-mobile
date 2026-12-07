@@ -142,7 +142,7 @@ export default function DeletionRequestsScreen() {
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const fetchRequests = useCallback(async () => {
-    const { data, error } = await supabase.functions.invoke('process-process-account-deletion', {
+    const { data, error } = await supabase.functions.invoke('process-account-deletion', {
       body: { action: 'list' },
     });
 
@@ -167,7 +167,7 @@ export default function DeletionRequestsScreen() {
   const handleFinalize = async (requestId: string) => {
     setProcessingId(requestId);
     try {
-      const { error } = await supabase.functions.invoke('process-process-account-deletion', {
+      const { error } = await supabase.functions.invoke('process-account-deletion', {
         body: { action: 'finalize', user_id: requestId },
       });
       if (error) {
