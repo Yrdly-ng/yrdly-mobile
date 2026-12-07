@@ -29,16 +29,11 @@ export default function DeleteAccountScreen() {
           onPress: async () => {
             setLoading(true);
             try {
-              // Mark the user profile as delete_requested
-              const { data, error } = await supabase
-                .from('users')
-                .update({ delete_requested: true, delete_requested_at: new Date().toISOString() })
-                .eq('id', user.id)
-                .select('id')
-                .single();
+              const { error } = await supabase.functions.invoke('account-deletion', {
+                body: { action: 'request' },
+              });
 
               if (error) throw error;
-              if (!data) throw new Error('Your request could not be saved. Please try again.');
 
               Alert.alert(
                 'Request Submitted',
@@ -84,9 +79,10 @@ export default function DeleteAccountScreen() {
             be retained as described in our Privacy Policy.
           </Text>
           <Text style={s.warningText}>
-            Our team processes requests within 30 days and will contact you when deletion is
-            complete. You will be signed out after submitting this request; submitting the request
-            does not immediately delete or disable your account. Completed deletion is irreversible.
+            Your account access is suspended immediately after submitting this request. Our team
+            will review outstanding payments, bookings, business ownership and required records
+            before completing erasure. Some financial, safety and legally required records may be
+            retained in a pseudonymised form. Completed deletion is irreversible.
           </Text>
         </View>
 
