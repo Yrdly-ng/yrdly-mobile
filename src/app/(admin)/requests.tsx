@@ -19,11 +19,13 @@ import { Avatar } from '../../components/Avatar';
 type DeletionRequest = {
   id: string;
   name: string;
-  email: string;
-  phone: string;
+  email: string | null;
+  phone: string | null;
   avatar_url: string | null;
   created_at: string;
   delete_requested_at: string | null;
+  deletion_status: 'pending' | 'blocked' | 'processing' | 'failed';
+  retention_reason: string | null;
 };
 
 function timeAgo(iso: string) {
@@ -35,11 +37,22 @@ function timeAgo(iso: string) {
   return `${Math.floor(h / 24)}d ago`;
 }
 
-function RequestCard({ item }: { item: DeletionRequest }) {
+function RequestCard({ item, onFinalize, processing }: { item: DeletionRequest; onFinalize: (id: string) => void; processing: boolean }) {
   const { theme } = useUnistyles();
   const stylesheet = _stylesheet;
 
   const initials = item.name ? item.name.charAt(0).toUpperCase() : '?';
+
+  const handleEraseAccount = () => {
+    Alert.alert(
+      'Permanently erase account?',
+      'This removes authentication access, account-owned media and personal profile/content data. Financial, safety and legally required records may remain pseudonymised. Any active business or payment obligations will block erasure.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Permanently erase', style: 'destructive', onPress: () => onFinalize(item.id) },
+      ]
+    );
+  };
 
   const handleContactUser = () => {
     if (item.email) {
@@ -88,7 +101,7 @@ function RequestCard({ item }: { item: DeletionRequest }) {
       <View style={stylesheet.infoRow}>
         <View style={stylesheet.infoChip}>
           <Ionicons name="warning-outline" size={12} color="#F59E0B" />
-          <Text style={stylesheet.infoChipTxt}>Deletion Requested</Text>
+          <Text style={stylesheet.infoChipTxt}>{item.deletion_status === 'blocked' ? 'Retention hold' : item.deletion_status === 'failed' ? 'Retry required' : item.deletion_status === 'processing' ? 'Processing' : 'Deletion requested'}</Text>
         </View>
         {item.phone ? (
           <View style={stylesheet.infoChip}>
@@ -100,11 +113,17 @@ function RequestCard({ item }: { item: DeletionRequest }) {
         ) : null}
       </View>
 
+      {item.retention_reason ? <Text style={{ color: '#F87171', fontFamily: 'Inter-Regular', fontSize: 12 }}>{item.retention_reason}</Text> : null}
+
       {/* Actions */}
       <View style={stylesheet.cardActions}>
         <TouchableOpacity style={stylesheet.actionBtn} onPress={handleContactUser}>
           <Feather name="mail" size={15} color={theme.colors.G} />
           <Text style={[stylesheet.actionTxt, { color: theme.colors.G }]}>Contact</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[stylesheet.actionBtn, stylesheet.eraseBtn]} onPress={handleEraseAccount} disabled={processing}>
+          {processing ? <ActivityIndicator color="#EF4444" size="small" /> : <Feather name="trash-2" size={15} color="#EF4444" />}
+          <Text style={[stylesheet.actionTxt, { color: '#EF4444' }]}>Erase account</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -120,18 +139,17 @@ export default function DeletionRequestsScreen() {
   const [requests, setRequests] = useState<DeletionRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
   const fetchRequests = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('users')
-      .select('id, name, email, phone, avatar_url, created_at, delete_requested_at')
-      .eq('delete_requested', true)
-      .order('delete_requested_at', { ascending: false, nullsFirst: false });
+    const { data, error } = await supabase.functions.invoke('process-account-deletion', {
+      body: { action: 'list' },
+    });
 
     if (error) {
       Alert.alert('Unable to load requests', 'Please refresh and try again. The request queue has not been changed.');
     } else {
-      setRequests((data || []) as DeletionRequest[]);
+      setRequests((data?.requests || []) as DeletionRequest[]);
     }
     setLoading(false);
     setRefreshing(false);
@@ -144,6 +162,30 @@ export default function DeletionRequestsScreen() {
   const handleRefresh = () => {
     setRefreshing(true);
     fetchRequests();
+  };
+
+  const handleFinalize = async (requestId: string) => {
+    setProcessingId(requestId);
+    try {
+      const { error } = await supabase.functions.invoke('process-account-deletion', {
+        body: { action: 'finalize', user_id: requestId },
+      });
+      if (error) {
+        let message = error.message || 'Account erasure failed.';
+        try {
+          const payload = await (error as any).context?.json?.();
+          if (payload?.error) message = payload.error;
+        } catch {}
+        throw new Error(message);
+      }
+      Alert.alert('Account erased', 'Authentication access was removed and non-retained personal data was erased or anonymised.');
+      await fetchRequests();
+    } catch (error: any) {
+      Alert.alert('Deletion could not be completed', error.message || 'The request remains queued for review.');
+      await fetchRequests();
+    } finally {
+      setProcessingId(null);
+    }
   };
 
 
@@ -185,7 +227,7 @@ export default function DeletionRequestsScreen() {
         <FlatList
           data={requests}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <RequestCard item={item} />}
+          renderItem={({ item }) => <RequestCard item={item} onFinalize={handleFinalize} processing={processingId === item.id} />}
           contentContainerStyle={stylesheet.list}
           refreshControl={
             <RefreshControl
@@ -346,6 +388,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
   },
   infoChipTxt: { fontFamily: 'Inter-Regular', fontSize: 11, color: '#F59E0B' },
   cardActions: { flexDirection: 'row', gap: 10 },
+  eraseBtn: { backgroundColor: 'rgba(239,68,68,0.08)', borderColor: 'rgba(239,68,68,0.25)' },
   actionBtn: {
     flex: 1,
     flexDirection: 'row',

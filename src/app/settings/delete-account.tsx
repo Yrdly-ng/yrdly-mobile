@@ -20,7 +20,7 @@ export default function DeleteAccountScreen() {
 
     Alert.alert(
       'Are you absolutely sure?',
-      'Request deletion of your account and associated personal data within 30 days. Records required for legal, fraud prevention or financial obligations may be retained. Completed deletion cannot be undone.',
+      'Your account will be suspended immediately. Personal data will be erased or anonymised after checks for outstanding financial, safety and legal obligations. Some records may be retained in pseudonymised form. Completed deletion cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -29,20 +29,15 @@ export default function DeleteAccountScreen() {
           onPress: async () => {
             setLoading(true);
             try {
-              // Mark the user profile as delete_requested
-              const { data, error } = await supabase
-                .from('users')
-                .update({ delete_requested: true, delete_requested_at: new Date().toISOString() })
-                .eq('id', user.id)
-                .select('id')
-                .single();
+              const { error } = await supabase.functions.invoke('process-account-deletion', {
+                body: { action: 'request' },
+              });
 
               if (error) throw error;
-              if (!data) throw new Error('Your request could not be saved. Please try again.');
 
               Alert.alert(
                 'Request Submitted',
-                'Your account deletion request has been submitted. You will be signed out now. Our team will process the request within 30 days and contact you when deletion is complete.',
+                'Your account deletion request has been submitted. You will be signed out now. Our team will review outstanding obligations before completing erasure. Some required records may be retained in pseudonymised form.',
                 [
                   {
                     text: 'OK',
@@ -84,9 +79,10 @@ export default function DeleteAccountScreen() {
             be retained as described in our Privacy Policy.
           </Text>
           <Text style={s.warningText}>
-            Our team processes requests within 30 days and will contact you when deletion is
-            complete. You will be signed out after submitting this request; submitting the request
-            does not immediately delete or disable your account. Completed deletion is irreversible.
+            Your account access is suspended immediately after submitting this request. Our team
+            will review outstanding payments, bookings, business ownership and required records
+            before completing erasure. Some financial, safety and legally required records may be
+            retained in a pseudonymised form. Completed deletion is irreversible.
           </Text>
         </View>
 
