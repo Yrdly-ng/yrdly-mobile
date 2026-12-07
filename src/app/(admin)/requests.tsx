@@ -35,11 +35,9 @@ function timeAgo(iso: string) {
   return `${Math.floor(h / 24)}d ago`;
 }
 
-function RequestCard({ item }: { item: DeletionRequest }) {
+function RequestCard({ item, onErase, processing }: { item: DeletionRequest; onErase: () => void; processing: boolean }) {
   const { theme } = useUnistyles();
   const stylesheet = _stylesheet;
-
-  const initials = item.name ? item.name.charAt(0).toUpperCase() : '?';
 
   const handleContactUser = () => {
     if (item.email) {
@@ -106,6 +104,10 @@ function RequestCard({ item }: { item: DeletionRequest }) {
           <Feather name="mail" size={15} color={theme.colors.G} />
           <Text style={[stylesheet.actionTxt, { color: theme.colors.G }]}>Contact</Text>
         </TouchableOpacity>
+        <TouchableOpacity style={[stylesheet.actionBtn, { opacity: processing ? 0.6 : 1 }]} onPress={onErase} disabled={processing} accessibilityRole="button" accessibilityLabel={`Erase account for ${item.name || 'user'}`}>
+          {processing ? <ActivityIndicator size="small" color="#EF4444" /> : <Feather name="trash-2" size={15} color="#EF4444" />}
+          <Text style={[stylesheet.actionTxt, { color: '#EF4444' }]}>{processing ? 'Erasing…' : 'Erase account'}</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -120,6 +122,7 @@ export default function DeletionRequestsScreen() {
   const [requests, setRequests] = useState<DeletionRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
   const fetchRequests = useCallback(async () => {
     const { data, error } = await supabase
@@ -144,6 +147,36 @@ export default function DeletionRequestsScreen() {
   const handleRefresh = () => {
     setRefreshing(true);
     fetchRequests();
+  };
+
+  const handleErase = (item: DeletionRequest) => {
+    Alert.alert(
+      'Erase account?',
+      `Erase the personal profile and user-owned uploads for ${item.name || 'this user'}? Financial, escrow, dispute, ticketing and moderation records may be retained. This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Erase account',
+          style: 'destructive',
+          onPress: async () => {
+            setProcessingId(item.id);
+            try {
+              const { data, error } = await supabase.functions.invoke('process-account-deletion', {
+                body: { userId: item.id },
+              });
+              if (error) throw error;
+              if (!data?.completed) throw new Error(data?.error || 'Erasure was not confirmed.');
+              Alert.alert('Account erased', `Personal profile erased and ${data.storage_objects_deleted ?? 0} uploads removed. Required records were retained.`);
+              await fetchRequests();
+            } catch (error: any) {
+              Alert.alert('Erasure failed', error?.message || 'The request remains pending. Resolve the issue and retry.');
+            } finally {
+              setProcessingId(null);
+            }
+          },
+        },
+      ],
+    );
   };
 
 
@@ -185,7 +218,7 @@ export default function DeletionRequestsScreen() {
         <FlatList
           data={requests}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <RequestCard item={item} />}
+          renderItem={({ item }) => <RequestCard item={item} onErase={() => handleErase(item)} processing={processingId === item.id} />}
           contentContainerStyle={stylesheet.list}
           refreshControl={
             <RefreshControl
