@@ -75,6 +75,77 @@ export function EventCard({ event, onPress, compact = false }: EventCardProps) {
     }
   };
 
+  const saveButton = !!user && (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={saved ? `Unsave ${title}` : `Save ${title}`}
+      accessibilityState={{ selected: saved, disabled: saving }}
+      disabled={saving}
+      onPress={toggleSave}
+      style={styles.rowSave}
+      activeOpacity={0.8}
+    >
+      <Ionicons
+        name={saved ? 'bookmark' : 'bookmark-outline'}
+        size={19}
+        color={saved ? theme.colors.ACTION : theme.colors.LABEL}
+      />
+    </TouchableOpacity>
+  );
+
+  // Lists use a date-block row: when first, then what and where, then price.
+  // It scans like a calendar; posters stay for the compact horizontal rails.
+  if (!compact) {
+    const start = event.event_date ? new Date(event.event_date) : null;
+    const weekday = start && !Number.isNaN(start.getTime())
+      ? start.toLocaleDateString('en-NG', { weekday: 'short' })
+      : '';
+    return (
+      <View style={[styles.row]}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`${title}. ${date ? `${date.full}, ${date.time}.` : 'Date to be announced.'} ${location || 'Location to be announced'}. ${price}`}
+          activeOpacity={0.85}
+          onPress={onPress}
+          style={styles.rowPress}
+        >
+          <View style={styles.dateBlock}>
+            {date ? (
+              <>
+                <Text style={styles.dateMonth}>{date.month}</Text>
+                <Text style={styles.dateDay}>{date.day}</Text>
+                {!!weekday && <Text style={styles.dateWeekday}>{weekday}</Text>}
+              </>
+            ) : (
+              <Ionicons name="calendar-outline" size={24} color={theme.colors.ACTION} />
+            )}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.rowTitle} numberOfLines={2}>
+              {title}
+            </Text>
+            <Text style={styles.rowMeta} numberOfLines={1}>
+              {date ? date.time : 'Date to be announced'}
+              {location ? ` · ${location}` : ''}
+            </Text>
+            <Text style={[styles.rowPrice, price === 'Free entry' && { color: theme.colors.ACTION }]}>
+              {price}
+            </Text>
+          </View>
+          {image ? (
+            <Image
+              source={{ uri: StorageService.getOptimizedImageUrl(image, 200) || image }}
+              style={styles.rowThumb}
+              contentFit="cover"
+              transition={150}
+            />
+          ) : null}
+        </TouchableOpacity>
+        {saveButton}
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.card, compact && { width: Math.min(300, width * 0.76) }]}>
       <TouchableOpacity
@@ -147,7 +218,7 @@ export function EventCard({ event, onPress, compact = false }: EventCardProps) {
           <Ionicons
             name={saved ? 'bookmark' : 'bookmark-outline'}
             size={20}
-            color={saved ? '#82DB7E' : '#fff'}
+            color={saved ? theme.colors.G : '#fff'}
           />
         </TouchableOpacity>
       )}
@@ -232,4 +303,37 @@ const styles = StyleSheet.create((theme) => ({
     paddingLeft: 10,
   },
   viewText: { fontFamily: 'Inter-SemiBold', fontSize: 13, color: theme.colors.TEXT_PRIMARY },
+  row: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    borderRadius: 16,
+    backgroundColor: theme.colors.SURFACE_ALT,
+    borderWidth: 1,
+    borderColor: theme.colors.LINE,
+  },
+  rowPress: { flexDirection: 'row', alignItems: 'stretch', gap: 12, padding: 12, paddingRight: 48 },
+  dateBlock: {
+    width: 56,
+    borderRadius: 12,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.LIME_TINT,
+  },
+  dateMonth: { fontFamily: 'Inter-SemiBold', fontSize: 11, letterSpacing: 0.5, color: theme.colors.ACTION },
+  dateDay: { fontFamily: 'Outfit-Bold', fontSize: 24, lineHeight: 27, color: theme.colors.TEXT_PRIMARY },
+  dateWeekday: { fontFamily: 'Inter-Medium', fontSize: 11, color: theme.colors.ACTION },
+  rowTitle: { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 20, color: theme.colors.TEXT_PRIMARY },
+  rowMeta: { fontFamily: 'Inter-Regular', fontSize: 13, marginTop: 3, color: theme.colors.LABEL },
+  rowPrice: { fontFamily: 'Inter-SemiBold', fontSize: 13, marginTop: 3, color: theme.colors.TEXT_PRIMARY },
+  rowThumb: { width: 64, height: 64, borderRadius: 12, alignSelf: 'center' },
+  rowSave: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 }));

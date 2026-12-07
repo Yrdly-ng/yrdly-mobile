@@ -39,6 +39,6 @@ export function getEventDateInfo(value?: string | null) {
     day: date.toLocaleDateString('en-GB', { day: '2-digit' }),
     month: date.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase(),
     full: date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
-    time: date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+    time: date.toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit', hour12: true }),
   };
 }

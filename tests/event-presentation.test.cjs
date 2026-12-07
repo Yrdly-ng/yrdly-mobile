@@ -48,7 +48,7 @@ test('event dates have useful valid labels and omit invalid dates', () => {
   assert.equal(labels.day, '24');
   assert.equal(labels.month, 'OCT');
   assert.match(labels.full, /24 Oct/);
-  assert.match(labels.time, /^\d{2}:\d{2}$/);
+  assert.match(labels.time, /^\d{1,2}:\d{2}\s?(am|pm)$/i); // 12-hour, matching web
 });
 
 test('actual event cards preserve readable identity and independent open/save actions on narrow screens', async () => {
