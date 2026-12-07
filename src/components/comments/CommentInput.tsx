@@ -45,8 +45,9 @@ export const CommentInput = forwardRef<CommentInputRef, CommentInputProps>(
     const [inputText, setInputText] = useState('');
     const [sending, setSending] = useState(false);
     const inputRef = useRef<any>(null);
+    // A ref closes the tiny gap before React applies the disabled state after a tap.
+    const submitInFlight = useRef(false);
 
-    // iOS Keyboard Gap Fix
     const [keyboardVisible, setKeyboardVisible] = useState(false);
     React.useEffect(() => {
       const showSub = Keyboard.addListener(
@@ -72,9 +73,11 @@ export const CommentInput = forwardRef<CommentInputRef, CommentInputProps>(
     const avatarSource = useMemo(() => ({ uri: userAvatarSource }), [userAvatarSource]);
 
     const handleSend = async () => {
-      if (!inputText.trim() || sending) return;
-      setSending(true);
       const body = inputText.trim();
+      if (!body || submitInFlight.current) return;
+
+      submitInFlight.current = true;
+      setSending(true);
       setInputText('');
 
       try {
@@ -82,8 +85,10 @@ export const CommentInput = forwardRef<CommentInputRef, CommentInputProps>(
         onClearReply();
       } catch (e) {
         console.error(e);
-        setInputText(body);
+        // Keep the draft so a transient network failure never loses a legitimate comment.
+        setInputText((current) => current || body);
       } finally {
+        submitInFlight.current = false;
         setSending(false);
       }
     };
@@ -106,7 +111,7 @@ export const CommentInput = forwardRef<CommentInputRef, CommentInputProps>(
             <Text style={[stylesheet.replyBannerText, { color: theme.colors.MUTED }]}>
               Replying to <Text style={{ fontWeight: 'bold' }}>{replyingTo.name}</Text>
             </Text>
-            <TouchableOpacity onPress={onClearReply} style={stylesheet.clearReplyBtn}>
+            <TouchableOpacity onPress={onClearReply} style={stylesheet.clearReplyBtn} disabled={sending}>
               <Ionicons name="close-circle" size={18} color={theme.colors.MUTED} />
             </TouchableOpacity>
           </View>
@@ -138,11 +143,14 @@ export const CommentInput = forwardRef<CommentInputRef, CommentInputProps>(
               onChangeText={setInputText}
               multiline
               maxLength={500}
+              editable={!sending}
             />
             <TouchableOpacity
               style={stylesheet.sendBtn}
               onPress={handleSend}
               disabled={!inputText.trim() || sending}
+              accessibilityRole="button"
+              accessibilityLabel={sending ? 'Posting comment' : 'Post comment'}
             >
               {sending ? (
                 <ActivityIndicator size="small" color={theme.colors.G} />
