@@ -290,6 +290,13 @@ export default function SettingsScreen() {
               />
               <SettingDivider />
               <SettingRow
+                icon={<Feather name="trash-2" size={16} color={theme.colors.TEXT_PRIMARY} />}
+                label="Account Deletion Requests"
+                sub="Review and track user erasure requests"
+                onPress={() => router.push('/(admin)/requests' as any)}
+              />
+              <SettingDivider />
+              <SettingRow
                 icon={<Feather name="inbox" size={16} color={theme.colors.TEXT_PRIMARY} />}
                 label="Dispute Resolution"
                 sub="Review and resolve marketplace disputes"
