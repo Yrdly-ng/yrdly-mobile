@@ -29,7 +29,7 @@ export default function DeleteAccountScreen() {
           onPress: async () => {
             setLoading(true);
             try {
-              const { error } = await supabase.functions.invoke('account-deletion', {
+              const { error } = await supabase.functions.invoke('process-account-deletion', {
                 body: { action: 'request' },
               });
 
