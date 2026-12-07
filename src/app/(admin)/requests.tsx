@@ -11,12 +11,10 @@ import {
   Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase/supabase';
 import { Avatar } from '../../components/Avatar';
-const ADMIN_EMAIL = 'support@yrdly.ng'; // Replace with actual admin email
 
 type DeletionRequest = {
   id: string;
@@ -130,8 +128,10 @@ export default function DeletionRequestsScreen() {
       .eq('delete_requested', true)
       .order('delete_requested_at', { ascending: false, nullsFirst: false });
 
-    if (!error && data) {
-      setRequests(data as DeletionRequest[]);
+    if (error) {
+      Alert.alert('Unable to load requests', 'Please refresh and try again. The request queue has not been changed.');
+    } else {
+      setRequests((data || []) as DeletionRequest[]);
     }
     setLoading(false);
     setRefreshing(false);
@@ -146,14 +146,6 @@ export default function DeletionRequestsScreen() {
     fetchRequests();
   };
 
-  const handleEmailAll = () => {
-    const userList = requests
-      .map((r) => `• ${r.name} (${r.email || r.phone || 'no contact'})`)
-      .join('%0A');
-    Linking.openURL(
-      `mailto:${ADMIN_EMAIL}?subject=Pending Deletion Requests&body=The following users have requested account deletion:%0A%0A${userList}`
-    );
-  };
 
   return (
     <View style={[stylesheet.container, { paddingTop: insets.top }]}>
@@ -170,11 +162,6 @@ export default function DeletionRequestsScreen() {
             </View>
           )}
         </View>
-        {requests.length > 0 && (
-          <TouchableOpacity onPress={handleEmailAll} style={stylesheet.emailAllBtn}>
-            <Feather name="send" size={18} color={theme.colors.G} />
-          </TouchableOpacity>
-        )}
       </View>
 
       {/* Content */}
@@ -264,16 +251,6 @@ const _stylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
   },
   countTxt: { color: theme.colors.TEXT_PRIMARY, fontFamily: 'Outfit-Bold', fontSize: 12 },
-  emailAllBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.colors.GLASS_BG,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: theme.colors.GLASS_BORDER,
-  },
   centered: {
     flex: 1,
     justifyContent: 'center',
@@ -380,10 +357,6 @@ const _stylesheet = StyleSheet.create((theme) => ({
     backgroundColor: 'rgba(130,219,126,0.08)',
     borderWidth: 1,
     borderColor: 'rgba(130,219,126,0.25)',
-  },
-  resolveBtn: {
-    backgroundColor: 'rgba(239,68,68,0.12)',
-    borderColor: 'rgba(239,68,68,0.3)',
   },
   actionTxt: { fontFamily: 'Outfit-Bold', fontSize: 13 },
 }));
