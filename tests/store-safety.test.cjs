@@ -165,23 +165,27 @@ test('marketplace reporting does not claim success after a database rejection', 
   assert.equal(alerts.length, 1);
   assert.equal(alerts[0][0], 'Error');
 });
-test('deletion request requires an acknowledged profile update before success/sign-out', async () => {
+test('deletion request requires the secure erasure Edge Function to acknowledge before success/sign-out', async () => {
   for (const saved of [false, true]) {
     const alerts = [];
+    const calls = [];
     let signedOut = false;
-    const builder = {
-      update: () => builder,
-      eq: () => builder,
-      select: () => builder,
-      single: async () => ({ data: saved ? { id: 'account' } : null, error: null }),
-    };
     const request = callback(
       'src/app/settings/delete-account.tsx',
       'handleDeleteRequest'
     )({
       user: { id: 'account' },
       setLoading: () => {},
-      supabase: { from: () => builder },
+      supabase: {
+        functions: {
+          invoke: async (name, args) => {
+            calls.push({ name, args });
+            return saved
+              ? { data: { success: true, status: 'pending' }, error: null }
+              : { data: null, error: { message: 'Deletion service unavailable' } };
+          },
+        },
+      },
       Alert: { alert: (...args) => alerts.push(args) },
       signOut: () => {
         signedOut = true;
@@ -189,6 +193,8 @@ test('deletion request requires an acknowledged profile update before success/si
     });
     await request();
     await alerts[0][2].find((action) => action.style === 'destructive').onPress();
+    assert.equal(calls[0]?.name, 'account-deletion');
+    assert.deepEqual(calls[0]?.args, { body: { action: 'request' } });
     assert.equal(alerts[1][0], saved ? 'Request Submitted' : 'Error');
     assert.equal(signedOut, false);
     if (saved) {
