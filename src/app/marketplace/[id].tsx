@@ -610,69 +610,37 @@ function MarketplaceDetailContent() {
         {/* Content Section */}
         <View style={{ paddingHorizontal: 20, paddingTop: 20, gap: 16 }}>
           <View>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                marginBottom: 8,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: 'Outfit-Bold',
-                  fontWeight: '800',
-                  fontSize: 22,
-                  color: theme.colors.TEXT_PRIMARY,
-                  flex: 1,
-                  lineHeight: 26,
-                }}
-              >
-                {post.title || post.text || 'Untitled'}
-              </Text>
-              {post.condition && (
-                <View
-                  style={{
-                    marginLeft: 12,
-                    paddingHorizontal: 10,
-                    paddingVertical: 4,
-                    borderRadius: 8,
-                    backgroundColor: theme.colors.SURFACE,
-                    borderWidth: 1,
-                    borderColor: theme.colors.GLASS_BORDER,
-                    flexShrink: 0,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: 'Inter-SemiBold',
-                      fontSize: 12,
-                      fontWeight: '600',
-                      color: theme.colors.MUTED,
-                    }}
-                  >
-                    {post.condition}
-                  </Text>
-                </View>
-              )}
-            </View>
+            {/* Price leads, then what it is, then condition and area */}
             <Text
               style={{
                 fontFamily: 'Outfit-Bold',
-                fontWeight: '800',
                 fontSize: 28,
-                color: post.is_sold ? theme.colors.LABEL : theme.colors.G,
+                lineHeight: 32,
+                color: post.is_sold ? theme.colors.LABEL : theme.colors.TEXT_PRIMARY,
               }}
             >
-              {post.is_sold ? 'SOLD' : post.price === 0 ? 'FREE' : formatPrice(post.price || 0)}
+              {post.is_sold ? 'Sold' : post.price === 0 ? 'Free' : formatPrice(post.price || 0)}
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+            <Text
+              style={{
+                fontFamily: 'Inter-SemiBold',
+                fontSize: 19,
+                lineHeight: 25,
+                color: theme.colors.TEXT_PRIMARY,
+                marginTop: 4,
+              }}
+            >
+              {post.title || post.text || 'Untitled'}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 6 }}>
+              {!!post.condition && (
+                <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: theme.colors.LABEL }}>
+                  {post.condition} ·
+                </Text>
+              )}
               <Ionicons name="location-outline" size={14} color={theme.colors.LABEL} />
-              <Text
-                style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.LABEL }}
-              >
-                {post.lga ? `${post.lga}, ` : ''}
-                {post.state || 'Location'}
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: theme.colors.LABEL }}>
+                {[post.lga, post.state].filter(Boolean).join(', ') || 'Area not set'}
               </Text>
             </View>
 
@@ -975,7 +943,7 @@ function MarketplaceDetailContent() {
                   flex: 1,
                   height: 52,
                   borderRadius: 16,
-                  backgroundColor: post.is_sold ? 'rgba(255,92,92,0.1)' : 'rgba(130,219,126,0.1)',
+                  backgroundColor: post.is_sold ? 'rgba(255,92,92,0.1)' : theme.colors.LIME_TINT,
                   borderWidth: 1,
                   borderColor: post.is_sold ? 'rgba(255,92,92,0.3)' : 'rgba(130,219,126,0.3)',
                   alignItems: 'center',
@@ -984,7 +952,7 @@ function MarketplaceDetailContent() {
               >
                 <Text
                   style={{
-                    color: post.is_sold ? '#FF5C5C' : theme.colors.G,
+                    color: post.is_sold ? '#FF5C5C' : theme.colors.ACTION,
                     fontFamily: 'Outfit-Bold',
                     fontWeight: '700',
                     fontSize: 15,
@@ -1009,20 +977,20 @@ function MarketplaceDetailContent() {
                 flex: 1,
                 height: 52,
                 borderRadius: 16,
-                backgroundColor: post.is_sold ? theme.colors.SURFACE : theme.colors.G,
+                backgroundColor: post.is_sold ? theme.colors.SURFACE : theme.colors.ACTION_FILL,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
               <Text
                 style={{
-                  color: post.is_sold ? theme.colors.LABEL : '#000',
+                  color: post.is_sold ? theme.colors.LABEL : '#FFFFFF',
                   fontFamily: 'Outfit-Bold',
                   fontWeight: '700',
                   fontSize: 16,
                 }}
               >
-                {post.is_sold ? 'Item Sold' : 'Buy Now'}
+                {post.is_sold ? 'Item sold' : 'Buy now'}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -1039,7 +1007,7 @@ function MarketplaceDetailContent() {
               }}
             >
               <Text style={{ color: theme.colors.MUTED, fontFamily: 'Inter-Medium', fontSize: 14 }}>
-                Message Seller
+                Message
               </Text>
             </TouchableOpacity>
           </>
