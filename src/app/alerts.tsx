@@ -14,6 +14,7 @@ import { AlertService, Alert } from '../lib/alerts/alert-service';
 import { useNotificationRouteAcknowledgement } from '../hooks/notifications/use-notification-route-ack';
 import { AlertBanner } from '../components/alerts/AlertBanner';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '../hooks/use-supabase-auth';
 type SeverityFilter = 'all' | 'urgent' | 'caution' | 'information';
 
 const FILTERS: { key: SeverityFilter; label: string; color: string; bg: string }[] = [
@@ -28,6 +29,12 @@ export default function AlertsScreen() {
   const stylesheet = _stylesheet;
 
   const router = useRouter();
+  const { profile } = useAuth();
+  const areaLabel = useMemo(() => {
+    const p = profile as any;
+    const parts = [p?.home_lga, p?.home_state].filter(Boolean);
+    return parts.length ? parts.join(', ') : 'Your neighbourhood';
+  }, [profile]);
   const insets = useSafeAreaInsets();
 
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -109,7 +116,7 @@ export default function AlertsScreen() {
             Safety Alerts
           </Text>
           <Text style={{ fontFamily: 'Inter', fontSize: 12, color: theme.colors.LABEL }}>
-            Victoria Island & Lekki, Lagos
+            {areaLabel}
           </Text>
         </View>
         <View

@@ -145,7 +145,7 @@ module.exports = {
       versionCode: Number(nativeBuildNumber),
       adaptiveIcon: {
         foregroundImage: "./assets/images/logo.png",
-        backgroundColor: "#E6F4FE"
+        backgroundColor: "#FFFFFF"
       },
       package: "com.yrdly",
       googleServicesFile,

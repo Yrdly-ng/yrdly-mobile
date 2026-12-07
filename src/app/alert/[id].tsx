@@ -113,8 +113,26 @@ export default function AlertDetailsScreen() {
         <View style={stylesheet.emptyContainer}>
           <Ionicons name="alert-circle-outline" size={48} color={theme.colors.MUTED} />
           <Text style={[stylesheet.emptyText, { color: theme.colors.LABEL }]}>
-            Alert not found.
+            This alert is no longer available. It may have expired or been removed.
           </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => router.replace('/alerts')}
+            style={{
+              marginTop: 16,
+              minHeight: 44,
+              paddingHorizontal: 20,
+              borderRadius: 999,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderWidth: 1,
+              borderColor: theme.colors.GLASS_BORDER,
+            }}
+          >
+            <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.TEXT_PRIMARY }}>
+              See current alerts
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
     );

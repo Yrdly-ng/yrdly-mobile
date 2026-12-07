@@ -42,10 +42,14 @@ export default function BookmarksScreen() {
         if (data) {
           const postIds = data.map((b: any) => b.post_id);
           if (postIds.length > 0) {
-            const { data: fullPosts } = await supabase
+            // Same author embed as the feed. The old "profiles" embed pointed at a
+            // table that does not exist, so this query failed and Saved Items
+            // always looked empty even when web showed the same bookmarks.
+            const { data: fullPosts, error: postsError } = await supabase
               .from('posts')
-              .select('*, profiles:user_id(*)')
+              .select('*, user:public_profiles!posts_user_id_fkey(id, name, avatar_url, phone_verified)')
               .in('id', postIds);
+            if (postsError) throw postsError;
 
             // Re-order by bookmark time
             const orderedPosts = postIds

@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useSegments } from 'expo-router';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { acceptTerms, hasAcceptedTerms, isAccountHelpRoute } from '../../lib/legal/terms';
@@ -83,7 +84,7 @@ function AcceptancePrompt({
               onPress={() => setAdultConfirmed(!adultConfirmed)}
               style={styles.choice}
             >
-              <Text style={styles.check}>{adultConfirmed ? '☑' : '☐'}</Text>
+              <Ionicons name={adultConfirmed ? 'checkbox' : 'square-outline'} size={26} color="#197346" />
               <Text style={styles.choiceText}>I am 18 years old or older.</Text>
             </Pressable>
             <Pressable
@@ -94,7 +95,7 @@ function AcceptancePrompt({
               onPress={() => setChecked(!checked)}
               style={styles.choice}
             >
-              <Text style={styles.check}>{checked ? '☑' : '☐'}</Text>
+              <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={26} color="#197346" />
               <Text style={styles.choiceText}>
                 I agree to the Terms of Service and community rules above, and acknowledge the
                 Privacy Policy.

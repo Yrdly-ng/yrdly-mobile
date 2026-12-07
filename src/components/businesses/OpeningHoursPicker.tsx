@@ -65,7 +65,7 @@ export function OpeningHoursPicker({
   return (
     <>
       <TouchableOpacity style={stylesheet.pickerBox} onPress={() => setVisible(true)}>
-        <Text style={{ color: value ? '#fff' : theme.colors.MUTED, fontSize: 15 }}>
+        <Text style={{ color: value ? theme.colors.TEXT_PRIMARY : theme.colors.MUTED, fontSize: 15 }}>
           {value || 'Select Opening Hours'}
         </Text>
         <Ionicons name="time-outline" size={20} color={theme.colors.MUTED} />

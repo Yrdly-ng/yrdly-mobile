@@ -208,7 +208,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontFamily: 'Outfit-Bold', fontSize: 16, color: '#fff' },
+  headerTitle: { fontFamily: 'Outfit-Bold', fontSize: 16, color: theme.colors.TEXT_PRIMARY },
   statusBadge: {
     paddingHorizontal: 12,
     paddingVertical: 6,

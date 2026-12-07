@@ -12,6 +12,7 @@ const destinations=[
  {title:'Daily Engagement Calendar',description:'Choose whether each Nigeria-local day features a Daily Prompt or a Daily Challenge.',webPath:'/admin/daily-engagement',icon:'calendar' as const},
  {title:'Daily Challenges',description:'Create challenges, manage rewards, publish and select winners.',route:'/(admin)/daily-challenges',icon:'award' as const},
  {title:'Challenge Performance',description:'Review participation, engagement and reward fulfilment.',route:'/(admin)/challenge-performance',icon:'bar-chart-2' as const},
+ {title:'Safety Alert',description:'Publish an official safety alert to a neighbourhood.',route:'/(admin)/admin-create-alert',icon:'alert-triangle' as const},
  {title:'Account Deletion Requests',description:'Review user erasure requests and track verified completion.',route:'/(admin)/requests',icon:'trash-2' as const},
 ];
 export default function AdminCentreScreen(){const router=useRouter();const {theme}=useUnistyles();

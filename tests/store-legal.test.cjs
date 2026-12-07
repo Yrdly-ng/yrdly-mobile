@@ -50,6 +50,7 @@ function harness() {
             Alert: { alert() {} },
           };
         if (id === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView' };
+        if (id === '@expo/vector-icons') return { Ionicons: 'Ionicons' };
         if (id === 'expo-router')
           return {
             useRouter: () => ({ push: (route) => navigation.push(route) }),
