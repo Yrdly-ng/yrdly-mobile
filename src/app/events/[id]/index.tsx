@@ -43,10 +43,6 @@ import { Event, TicketTier } from '../../../types/events';
 import { getEventById } from '../../../lib/events/event-service';
 import { api, WEB_APP_URL } from '../../../lib/network/api';
 import { PaylukCheckout } from '../../../components/payments/PaylukCheckout';
-import {
-  PaystackCheckout,
-  isPaystackCheckoutUrl,
-} from '../../../components/payments/PaystackCheckout';
 import * as SecureStore from 'expo-secure-store';
 import { formatPrice } from '../../../lib/shared/utils';
 import { eventScreenStyles as eventUI } from '../../../components/events/event-screen-styles';
@@ -126,9 +122,6 @@ export default function EventDetailScreen() {
   const purchaseInFlight = useRef(false);
   const verifyInFlight = useRef(false);
   const [ticketCheckout, setTicketCheckout] = useState<{
-    provider?: 'payluk' | 'paystack';
-    sandbox?: boolean;
-    authorizationUrl?: string;
     paymentToken: string;
     transactionId: string;
     txRef: string;
@@ -136,29 +129,6 @@ export default function EventDetailScreen() {
     tierName: string;
   } | null>(null);
   const [quantity, setQuantity] = useState(1);
-  const pendingPaymentKey = `event-checkout-${user?.id || 'guest'}-${id}`;
-  useEffect(() => {
-    if (!user?.id || !id) return;
-    let current = true;
-    void SecureStore.getItemAsync(pendingPaymentKey)
-      .then((value) => {
-        if (!current || !value) return;
-        const saved = JSON.parse(value);
-        if (
-          saved?.provider === 'paystack' &&
-          typeof saved.txRef === 'string' &&
-          isPaystackCheckoutUrl(saved.authorizationUrl)
-        ) {
-          setTicketCheckout(saved);
-        }
-      })
-      .catch(() => {
-        /* A stale local record does not block the event. */
-      });
-    return () => {
-      current = false;
-    };
-  }, [user?.id, id, pendingPaymentKey]);
   const [userHasTickets, setUserHasTickets] = useState(false);
   const [ownedTicketCounts, setOwnedTicketCounts] = useState<Record<string, number>>({});
   const ownershipEpoch = useRef(0);
@@ -435,8 +405,6 @@ export default function EventDetailScreen() {
         tx_ref: checkout.txRef,
       });
       if (!result.success) throw new Error('Payment has not been confirmed.');
-      if (checkout.provider === 'paystack')
-        await SecureStore.deleteItemAsync(pendingPaymentKey).catch(() => {});
       setSelectedTier(null);
       showTicketSuccess(checkout.tierName);
     } catch {
@@ -487,25 +455,6 @@ export default function EventDetailScreen() {
         setSelectedTier(null);
         showTicketSuccess(tierName);
       } else if (
-        result.provider === 'paystack' &&
-        result.tx_ref &&
-        result.transactionId &&
-        isPaystackCheckoutUrl(result.authorizationUrl)
-      ) {
-        const checkout = {
-          provider: 'paystack' as const,
-          sandbox: result.sandbox === true,
-          authorizationUrl: result.authorizationUrl as string,
-          paymentToken: '',
-          customerId: '',
-          transactionId: result.transactionId as string,
-          txRef: result.tx_ref as string,
-          tierName: selectedTier.name,
-        };
-        await SecureStore.setItemAsync(pendingPaymentKey, JSON.stringify(checkout));
-        setSelectedTier(null);
-        setTicketCheckout(checkout);
-      } else if (
         result.paylukPaymentToken &&
         result.buyerPaylukId &&
         result.tx_ref &&
@@ -514,7 +463,6 @@ export default function EventDetailScreen() {
         if (!process.env.EXPO_PUBLIC_PAYLUK_PUBLIC_KEY)
           throw new Error('Payment checkout is unavailable. Please contact support.');
         setTicketCheckout({
-          provider: 'payluk',
           paymentToken: result.paylukPaymentToken,
           transactionId: result.transactionId,
           customerId: result.buyerPaylukId,
@@ -1549,16 +1497,7 @@ export default function EventDetailScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      {ticketCheckout?.provider === 'paystack' && ticketCheckout.authorizationUrl && (
-        <PaystackCheckout
-          sandbox={ticketCheckout.sandbox}
-          authorizationUrl={ticketCheckout.authorizationUrl}
-          returnUrl={`${WEB_APP_URL}/events/${id}?paystack_return=1`}
-          onComplete={() => void verifyTicketCheckout()}
-          onClose={() => void verifyTicketCheckout()}
-        />
-      )}
-      {ticketCheckout && ticketCheckout.provider !== 'paystack' && (
+      {ticketCheckout && (
         <PaylukCheckout
           paymentToken={ticketCheckout.paymentToken}
           publicKey={process.env.EXPO_PUBLIC_PAYLUK_PUBLIC_KEY || ''}

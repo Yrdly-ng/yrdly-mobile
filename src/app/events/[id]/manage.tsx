@@ -17,7 +17,6 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../../lib/supabase/supabase';
 import { useAuth } from '../../../hooks/use-supabase-auth';
-import { EventPaystackEarnings } from '../../../components/events/EventPaystackEarnings';
 import type { Event, Ticket } from '../../../types/events';
 import { api } from '../../../lib/network/api';
 
@@ -48,7 +47,6 @@ export default function ManageEventScreen() {
   const refundInFlight = useRef(false);
   const [refundTicketSelection, setRefundTicketSelection] = useState<ManagedTicket | null>(null);
   const [refundReason, setRefundReason] = useState('');
-  const [earningsRevision, setEarningsRevision] = useState(0);
   const [cancelling, setCancelling] = useState(false);
   const cancellationInFlight = useRef(false);
 
@@ -135,7 +133,7 @@ export default function ManageEventScreen() {
     if (
       refundInFlight.current ||
       ticket.status !== 'PAID' ||
-      !['paystack', 'payluk'].includes(ticket.payment_provider || '') ||
+      ticket.payment_provider !== 'payluk' ||
       ticket.refund_status
     )
       return;
@@ -167,8 +165,8 @@ export default function ManageEventScreen() {
           (['failed', 'review', 'needs-attention'].includes(status || '')
             ? 'This refund needs support review. The ticket remains blocked from entry.'
             : status === 'processed'
-              ? 'Paystack has confirmed the refund.'
-              : 'The ticket is blocked from entry while Paystack processes the refund. Refresh to check its status.')
+              ? 'The refund has been confirmed.'
+              : 'The ticket is blocked from entry while the refund is reviewed. Refresh to check its status.')
       );
     } catch (error) {
       Alert.alert(
@@ -177,7 +175,6 @@ export default function ManageEventScreen() {
       );
     } finally {
       await fetchData();
-      setEarningsRevision((value) => value + 1);
       refundInFlight.current = false;
       setRefundingId(null);
     }
@@ -366,7 +363,7 @@ export default function ManageEventScreen() {
         <Text style={[stylesheet.tierText, { color: theme.colors.LABEL }]}>
           {item.tier?.name || 'Ticket'} · ₦{Number(item.amount_paid || 0).toLocaleString()}
         </Text>
-        {['paystack', 'payluk'].includes(item.payment_provider || '') &&
+        {item.payment_provider === 'payluk' &&
           item.status === 'PAID' &&
           !item.refund_status && (
             <TouchableOpacity
@@ -484,7 +481,6 @@ export default function ManageEventScreen() {
                 <Text style={stylesheet.scanButtonText}>Check in guests</Text>
               </TouchableOpacity>
             )}
-            <EventPaystackEarnings key={earningsRevision} eventId={id} />
             {event.status !== 'CANCELLED' && event.status !== 'COMPLETED' && (
               <TouchableOpacity
                 accessibilityRole="button"

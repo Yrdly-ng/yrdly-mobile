@@ -41,7 +41,6 @@ function fixture({ result, error, verifyError, event: eventOverride, tier: tierO
     attendeePhone: '',
     quantity: 2,
     pendingPaymentKey: 'checkout-test',
-    isPaystackCheckoutUrl: value => typeof value === 'string' && new URL(value).origin === 'https://checkout.paystack.com',
     SecureStore: { setItemAsync: async () => {}, deleteItemAsync: async () => {} },
     purchaseInFlight,
     verifyInFlight,
@@ -171,18 +170,7 @@ test('failed verification directs buyer to tickets without issuing success or ma
   assert.equal(app.routes[0], '/tickets');
 });
 
-test('Paystack hosted checkout does not require a Payluk key or claim success before verification', async () => {
-  const app = fixture({ result: { success: true, provider: 'paystack', authorizationUrl: 'https://checkout.paystack.com/test-session', tx_ref: 'ps-reference', transactionId: 'ps-transaction' } });
-  await app.handlePurchase();
-  assert.equal(app.checkout.provider, 'paystack');
-  assert.equal(app.checkout.authorizationUrl, 'https://checkout.paystack.com/test-session');
-  assert.deepEqual(app.success, []);
-  await app.verifyTicketCheckout();
-  assert.deepEqual(app.calls[1].body, { tx_ref: 'ps-reference' });
-  assert.deepEqual(app.success, ['General']);
-});
-
-test('unexpected hosted checkout domains never open or count as paid', async () => {
+test('unsupported hosted checkout results never open or count as paid', async () => {
   const app = fixture({ result: { success: true, provider: 'paystack', authorizationUrl: 'https://attacker.test/session', tx_ref: 'ps-reference', transactionId: 'ps-transaction' } });
   await app.handlePurchase();
   assert.equal(app.checkout, null);
