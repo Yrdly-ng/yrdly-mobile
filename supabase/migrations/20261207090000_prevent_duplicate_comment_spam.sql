@@ -17,9 +17,10 @@ DECLARE
   normalized_text text;
   recent_count integer;
 BEGIN
-  -- Serialize submissions for the same user + post so parallel requests cannot race.
+  -- Serialize all submissions by a user, including comments across different posts.
+  -- This makes both duplicate detection and per-user rate limits race-safe.
   PERFORM pg_advisory_xact_lock(
-    hashtextextended(NEW.user_id::text || ':' || NEW.post_id::text, 0)
+    hashtextextended(NEW.user_id::text, 0)
   );
 
   normalized_text := lower(regexp_replace(btrim(coalesce(NEW.text, '')), '[[:space:]]+', ' ', 'g'));
