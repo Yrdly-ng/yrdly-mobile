@@ -127,8 +127,8 @@ const stylesheet = StyleSheet.create((theme) => ({
     paddingVertical: 12,
     paddingHorizontal: 16,
   },
-  actionBtnPrimary: { backgroundColor: theme.colors.G },
-  actionBtnPrimaryTxt: { fontFamily: 'Outfit-Bold', fontSize: 14, color: '#102110' },
+  actionBtnPrimary: { backgroundColor: theme.colors.ACTION_FILL },
+  actionBtnPrimaryTxt: { fontFamily: 'Outfit-Bold', fontSize: 15, color: '#FFFFFF' },
   actionBtnSecondary: { backgroundColor: theme.colors.SURFACE },
   actionBtnSecondaryTxt: { fontFamily: 'Inter', fontSize: 14, color: theme.colors.TEXT_PRIMARY },
 
@@ -1060,13 +1060,23 @@ export default function BusinessProfileScreen() {
       >
         {/* Cover banner */}
         <View style={sStylesheet.coverContainer}>
-          <BusinessImage
-            uri={coverImg}
-            style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
-            contentFit="cover"
-          />
+          {coverImg ? (
+            <BusinessImage
+              uri={coverImg}
+              style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
+              contentFit="cover"
+            />
+          ) : (
+            // Designed fallback instead of a grey placeholder photo
+            <LinearGradient
+              colors={['#EAF7E6', '#B6E3AC']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
+            />
+          )}
           <LinearGradient
-            colors={['rgba(5,5,5,0.1)', 'rgba(5,5,5,0.72)']}
+            colors={coverImg ? ['rgba(5,5,5,0.1)', 'rgba(5,5,5,0.72)'] : ['rgba(5,5,5,0)', 'rgba(5,5,5,0.35)']}
             style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
           />
 
@@ -1208,7 +1218,7 @@ export default function BusinessProfileScreen() {
                   }
                   style={[sStylesheet.actionBtn, sStylesheet.actionBtnPrimary]}
                 >
-                  <Ionicons name="add" size={18} color="#102110" style={{ marginRight: 4 }} />
+                  <Ionicons name="add" size={18} color="#FFFFFF" style={{ marginRight: 4 }} />
                   <Text style={sStylesheet.actionBtnPrimaryTxt}>
                     {business.mode === 'service' ? 'Add service' : 'Add product'}
                   </Text>
@@ -1231,7 +1241,7 @@ export default function BusinessProfileScreen() {
                 onPress={() => handleMessage()}
                 style={[sStylesheet.actionBtn, sStylesheet.actionBtnPrimary, { flex: 1 }]}
               >
-                <Ionicons name="chatbubbles" size={18} color="#102110" style={{ marginRight: 4 }} />
+                <Ionicons name="chatbubbles" size={18} color="#FFFFFF" style={{ marginRight: 4 }} />
                 <Text style={sStylesheet.actionBtnPrimaryTxt}>Message</Text>
               </TouchableOpacity>
             )}
