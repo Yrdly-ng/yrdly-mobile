@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons, Ionicons, Feather } from '@expo/vector-icons';
@@ -22,42 +22,18 @@ export default function ProfileQuickAccess({ onManageStore }: ProfileQuickAccess
   const styles = _stylesheet;
   const router = useRouter();
 
-  const [activeTooltipIndex, setActiveTooltipIndex] = useState<number | null>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, []);
-
-  const handlePressIn = (index: number) => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
-    setActiveTooltipIndex(index);
-  };
-
-  const handlePressOut = () => {
-    timeoutRef.current = setTimeout(() => {
-      setActiveTooltipIndex(null);
-    }, 1200);
-  };
-
   const items = [
     {
       key: 'bookings',
       label: 'Bookings',
-      sub: 'Your appointments',
+      sub: 'Appointments with local businesses',
       icon: (color: string) => <Ionicons name="calendar-outline" size={18} color={color} />,
       onPress: () => router.push('/bookings' as any),
     },
     {
       key: 'tickets',
       label: 'Tickets',
-      sub: 'Your tickets',
+      sub: "Events you're going to",
       icon: (color: string) => (
         <MaterialCommunityIcons name="ticket-outline" size={18} color={color} />
       ),
@@ -65,103 +41,89 @@ export default function ProfileQuickAccess({ onManageStore }: ProfileQuickAccess
     },
     {
       key: 'events',
-      label: 'Events',
-      sub: 'Events you run',
+      label: 'Hosting',
+      sub: 'Events you organise',
       icon: (color: string) => <Ionicons name="calendar-outline" size={18} color={color} />,
       onPress: () => router.push('/my-events' as any),
     },
     {
       key: 'business',
       label: 'Business',
-      sub: 'Business presence',
+      sub: 'Profile, catalogue and bookings',
       icon: (color: string) => <Ionicons name="storefront-outline" size={18} color={color} />,
       onPress: onManageStore,
     },
     {
       key: 'listings',
       label: 'Listings',
-      sub: 'Manage items',
+      sub: "Things you're selling or giving away",
       icon: (color: string) => <Feather name="shopping-bag" size={18} color={color} />,
       onPress: () => router.push('/my-listings' as any),
     },
+    {
+      key: 'orders',
+      label: 'Orders & payments',
+      sub: 'Purchases, sales and payouts',
+      icon: (color: string) => <Feather name="file-text" size={18} color={color} />,
+      onPress: () => router.push('/transactions' as any),
+    },
   ];
 
+  // "Your activity": one labelled list instead of a row of tiny circles whose
+  // meaning only appeared in a press-and-hold tooltip.
   return (
     <View style={styles.container}>
-      {items.map((item, index) => {
-        const isTooltipVisible = activeTooltipIndex === index;
-        return (
+      <Text style={styles.heading}>Your activity</Text>
+      <View style={styles.list}>
+        {items.map((item, index) => (
           <TouchableOpacity
             key={item.key}
             accessibilityRole="button"
             accessibilityLabel={item.label}
-            style={styles.itemButton}
+            accessibilityHint={item.sub}
+            style={[styles.row, index > 0 && styles.rowDivider]}
             activeOpacity={0.7}
             onPress={item.onPress}
-            onPressIn={() => handlePressIn(index)}
-            onPressOut={handlePressOut}
           >
-            {isTooltipVisible && (
-              <View style={styles.tooltip}>
-                <Text style={styles.tooltipText}>{item.sub}</Text>
-              </View>
-            )}
-            <View style={styles.circleIcon}>{item.icon(theme.colors.G)}</View>
-            <Text style={styles.label} numberOfLines={1} ellipsizeMode="tail">{item.label}</Text>
+            <View style={styles.iconChip}>{item.icon(theme.colors.ACTION)}</View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.label} numberOfLines={1}>{item.label}</Text>
+              <Text style={styles.sub} numberOfLines={1}>{item.sub}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.LABEL} />
           </TouchableOpacity>
-        );
-      })}
+        ))}
+      </View>
     </View>
   );
 }
 
 const _stylesheet = StyleSheet.create((theme) => ({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-around',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+  container: { paddingHorizontal: 16, paddingVertical: 8 },
+  heading: {
+    fontFamily: 'Outfit-SemiBold',
+    fontSize: 16,
+    color: theme.colors.TEXT_PRIMARY,
+    marginBottom: 8,
+    marginLeft: 4,
   },
-  itemButton: {
-    flex: 1,
-    alignItems: 'center',
-    position: 'relative',
+  list: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.LINE,
+    backgroundColor: theme.colors.SURFACE_ALT,
+    overflow: 'hidden',
   },
-  circleIcon: {
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 60 },
+  rowDivider: { borderTopWidth: 1, borderTopColor: theme.colors.LINE },
+  iconChip: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.G + '1F', // ~12% opacity green
+    borderRadius: 12,
+    backgroundColor: theme.colors.LIME_TINT,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: {
-    fontSize: 11,
-    fontFamily: 'Inter-Medium',
-    color: theme.colors.TEXT_PRIMARY,
-    textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 14,
-    height: 20,
-    width: '100%',
-  },
-  tooltip: {
-    position: 'absolute',
-    top: -32,
-    alignSelf: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: theme.colors.SURFACE_ALT,
-    borderWidth: 1,
-    borderColor: theme.colors.G + '40',
-    zIndex: 10,
-    elevation: 4,
-  },
-  tooltipText: {
-    fontSize: 10,
-    fontFamily: 'Inter-Medium',
-    color: theme.colors.ACTION,
-  },
+  label: { fontFamily: 'Inter-SemiBold', fontSize: 15, color: theme.colors.TEXT_PRIMARY },
+  sub: { fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.LABEL, marginTop: 1 },
 }));

@@ -622,7 +622,7 @@ export default function MessagesTab() {
                 <TouchableOpacity
                   style={[
                     stylesheet.convoRow,
-                    item.unreadCount > 0 && { backgroundColor: 'rgba(130,219,126,0.03)' },
+                    
                   ]}
                   onPress={() => router.push(`/chat/${item.id}`)}
                   activeOpacity={0.7}
@@ -705,6 +705,16 @@ export default function MessagesTab() {
                       </View>
                     )}
                   </View>
+                  {/* What the chat is about, at a glance */}
+                  {item.context?.itemTitle &&
+                    item.context.itemImage &&
+                    item.context.itemImage !== item.participantAvatar && (
+                      <Image
+                        source={{ uri: item.context.itemImage }}
+                        style={{ width: 44, height: 44, borderRadius: 10, marginLeft: 10 }}
+                        contentFit="cover"
+                      />
+                    )}
                 </TouchableOpacity>
               </Swipeable>
             );
@@ -1005,7 +1015,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.TEXT_PRIMARY,
     flexShrink: 1,
   },
-  time: { fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.LABEL, flexShrink: 0 },
+  time: { fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.LABEL, flexShrink: 0 },
   convoBottomRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   lastMsg: {
     fontFamily: 'Inter-Regular',
@@ -1018,19 +1028,19 @@ const _stylesheet = StyleSheet.create((theme) => ({
     minWidth: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: theme.colors.G,
+    backgroundColor: theme.colors.ACTION_FILL,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 5,
   },
-  unreadBadgeText: { fontFamily: 'Outfit-Bold', fontSize: 10, color: '#000' },
+  unreadBadgeText: { fontFamily: 'Outfit-Bold', fontSize: 11, color: '#FFFFFF' },
   listingContextPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     marginTop: 4,
   },
-  listingContextText: { fontFamily: 'Inter-Regular', fontSize: 11, color: theme.colors.LABEL },
+  listingContextText: { fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.LABEL },
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
