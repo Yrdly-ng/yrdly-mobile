@@ -20,7 +20,7 @@ export default function DeleteAccountScreen() {
 
     Alert.alert(
       'Are you absolutely sure?',
-      'Request deletion of your account and associated personal data within 30 days. Records required for legal, fraud prevention or financial obligations may be retained. Completed deletion cannot be undone.',
+      'Your account will be suspended immediately. Personal data will be erased or anonymised after checks for outstanding financial, safety and legal obligations. Some records may be retained in pseudonymised form. Completed deletion cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -29,7 +29,7 @@ export default function DeleteAccountScreen() {
           onPress: async () => {
             setLoading(true);
             try {
-              const { error } = await supabase.functions.invoke('process-process-account-deletion', {
+              const { error } = await supabase.functions.invoke('process-account-deletion', {
                 body: { action: 'request' },
               });
 
@@ -37,7 +37,7 @@ export default function DeleteAccountScreen() {
 
               Alert.alert(
                 'Request Submitted',
-                'Your account deletion request has been submitted. You will be signed out now. Our team will process the request within 30 days and contact you when deletion is complete.',
+                'Your account deletion request has been submitted. You will be signed out now. Our team will review outstanding obligations before completing erasure. Some required records may be retained in pseudonymised form.',
                 [
                   {
                     text: 'OK',
