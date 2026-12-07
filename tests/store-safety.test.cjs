@@ -193,7 +193,7 @@ test('deletion request requires the secure erasure Edge Function to acknowledge 
     });
     await request();
     await alerts[0][2].find((action) => action.style === 'destructive').onPress();
-    assert.equal(calls[0]?.name, 'account-deletion');
+    assert.equal(calls[0]?.name, 'process-account-deletion');
     assert.deepEqual(calls[0]?.args, { body: { action: 'request' } });
     assert.equal(alerts[1][0], saved ? 'Request Submitted' : 'Error');
     assert.equal(signedOut, false);
