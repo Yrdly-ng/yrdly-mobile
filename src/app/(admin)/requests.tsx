@@ -121,7 +121,7 @@ function RequestCard({ item, onFinalize, processing }: { item: DeletionRequest; 
           <Feather name="mail" size={15} color={theme.colors.G} />
           <Text style={[stylesheet.actionTxt, { color: theme.colors.G }]}>Contact</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[stylesheet.actionBtn, stylesheet.eraseBtn]} onPress={handleEraseAccount} disabled={processing || item.deletion_status === 'processing'}>
+        <TouchableOpacity style={[stylesheet.actionBtn, stylesheet.eraseBtn]} onPress={handleEraseAccount} disabled={processing}>
           {processing ? <ActivityIndicator color="#EF4444" size="small" /> : <Feather name="trash-2" size={15} color="#EF4444" />}
           <Text style={[stylesheet.actionTxt, { color: '#EF4444' }]}>Erase account</Text>
         </TouchableOpacity>
