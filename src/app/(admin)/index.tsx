@@ -12,6 +12,7 @@ const destinations=[
  {title:'Daily Engagement Calendar',description:'Choose whether each Nigeria-local day features a Daily Prompt or a Daily Challenge.',webPath:'/admin/daily-engagement',icon:'calendar' as const},
  {title:'Daily Challenges',description:'Create challenges, manage rewards, publish and select winners.',route:'/(admin)/daily-challenges',icon:'award' as const},
  {title:'Challenge Performance',description:'Review participation, engagement and reward fulfilment.',route:'/(admin)/challenge-performance',icon:'bar-chart-2' as const},
+ {title:'Account Deletion Requests',description:'Review user erasure requests and track verified completion.',route:'/(admin)/requests',icon:'trash-2' as const},
 ];
 export default function AdminCentreScreen(){const router=useRouter();const {theme}=useUnistyles();
  const openWebTool=async(path:string)=>{try{await WebBrowser.openBrowserAsync(ADMIN_WEB_URL+path);}catch{Alert.alert('Unable to open admin tool','Please try again or open app.yrdly.ng in your browser.');}};
