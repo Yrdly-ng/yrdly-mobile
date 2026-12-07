@@ -664,8 +664,19 @@ export default function EventDetailScreen() {
               })}
             </ScrollView>
           ) : (
-            <View style={[stylesheet.placeholderImage, { backgroundColor: theme.colors.SURFACE }]}>
-              <Ionicons name="calendar-outline" size={64} color={theme.colors.LABEL} />
+            // Designed fallback: the date is the picture.
+            <View style={[stylesheet.placeholderImage, { backgroundColor: theme.colors.LIME_TINT }]}>
+              {dateInfo ? (
+                <View style={stylesheet.fallbackDate}>
+                  <Text style={[stylesheet.fallbackMonth, { color: theme.colors.ACTION }]}>{dateInfo.month}</Text>
+                  <Text style={stylesheet.fallbackDay}>{dateInfo.day}</Text>
+                  <Text style={stylesheet.fallbackWeekday}>
+                    {new Date(event.start_time).toLocaleDateString('en-NG', { weekday: 'long' })}
+                  </Text>
+                </View>
+              ) : (
+                <Ionicons name="calendar-outline" size={64} color={theme.colors.ACTION} />
+              )}
             </View>
           )}
           {imageUrls.length > 1 && (
@@ -1556,7 +1567,7 @@ export default function EventDetailScreen() {
           >
             <View style={stylesheet.successHandleBar} />
             <View style={{ alignItems: 'center', marginVertical: 20 }}>
-              <Ionicons name="checkmark-circle" size={100} color="#82DB7E" />
+              <Ionicons name="checkmark-circle" size={100} color={theme.colors.ACTION} />
             </View>
             <Animated.View
               style={[
@@ -1635,6 +1646,16 @@ const _stylesheet = StyleSheet.create((theme, rt) => ({
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
   },
+  fallbackDate: {
+    alignItems: 'center',
+    paddingHorizontal: 32,
+    paddingVertical: 20,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+  },
+  fallbackMonth: { fontFamily: 'Inter-SemiBold', fontSize: 15, letterSpacing: 1.5 },
+  fallbackDay: { fontFamily: 'Outfit-Bold', fontSize: 64, lineHeight: 70, color: '#111511' },
+  fallbackWeekday: { fontFamily: 'Inter-Medium', fontSize: 15, color: '#5D665F' },
   placeholderImage: {
     width: rt.screen.width,
     height: rt.screen.width * 0.9,
