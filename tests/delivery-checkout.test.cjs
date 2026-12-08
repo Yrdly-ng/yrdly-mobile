@@ -117,7 +117,7 @@ test('the order screen shows only the courier view and hides manual hand-over fo
   assert.equal(view.courierDeliveryView({ option: 'shipbubble', tracking_url: 'http://x' }).tracking_url, null);
 
   const screen = read('src/app/transactions/[id]/index.tsx');
-  assert.match(screen, /const \{ delivery_details: deliveryDetails, \.\.\.row \} = data;/);
+  assert.match(screen, /const \{ d_option, d_status, d_courier, d_fee, d_tracking, d_shipment, \.\.\.row \} = data;/);
   assert.match(screen, /delivery: courierDeliveryView\(deliveryDetails\)/);
   assert.match(screen, /const canMarkSent = !tx\.delivery && isSeller && tx\.status === 'paid';/);
   const card = read('src/components/transactions/CourierDeliveryCard.tsx');
@@ -142,4 +142,15 @@ test('the seller books a courier for a cart order on the order screen instead of
   const orders = read('src/app/business-orders/[businessId].tsx');
   assert.match(orders, /order\.status === 'paid' && order\.delivery_details\?\.option !== 'shipbubble' && \(/);
   assert.match(orders, /router\.push\(`\/transactions\/\$\{order\.escrow_transaction_id\}`/);
+});
+
+test('the transaction screen never downloads the sealed courier quote', () => {
+  const screen = readFileSync('src/app/transactions/[id]/index.tsx', 'utf8');
+  const view = readFileSync('src/lib/marketplace/delivery-view.ts', 'utf8');
+  assert.match(screen, /COURIER_DETAIL_COLUMNS/);
+  assert.doesNotMatch(screen, /seller_id,\s*delivery_details/);
+  assert.doesNotMatch(view.split('COURIER_DETAIL_COLUMNS')[1], /->>quote|->quote|->>recipient|->recipient/);
+  for (const key of ['option', 'delivery_status', 'courier_name', 'fee_kobo', 'tracking_url', 'shipment_id']) {
+    assert.match(view, new RegExp('delivery_details->>' + key));
+  }
 });

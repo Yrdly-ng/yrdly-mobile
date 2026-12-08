@@ -26,3 +26,16 @@ export function courierDeliveryView(details: unknown): CourierDeliveryView | nul
     booked: Boolean(str(value.shipment_id)),
   };
 }
+
+/**
+ * The only parts of an order's delivery_details the app asks for. The stored row also holds the
+ * sealed courier quote and the buyer's address, which a phone never needs.
+ */
+export const COURIER_DETAIL_COLUMNS = [
+  'd_option:delivery_details->>option',
+  'd_status:delivery_details->>delivery_status',
+  'd_courier:delivery_details->>courier_name',
+  'd_fee:delivery_details->>fee_kobo',
+  'd_tracking:delivery_details->>tracking_url',
+  'd_shipment:delivery_details->>shipment_id',
+].join(', ');
