@@ -132,6 +132,7 @@ function mount(file, options = {}) {
       useLocalSearchParams: () =>
         options.params || { id: 'biz', businessId: 'biz', serviceId: 'service' },
     },
+    '@/components/toast': { useToast: () => ({ showToast: () => {} }) },
     '@expo/vector-icons': { Ionicons: 'Icon', Feather: 'Icon', MaterialCommunityIcons: 'Icon' },
     'expo-image': { Image: 'Image' },
     'react-native-image-crop-picker': {

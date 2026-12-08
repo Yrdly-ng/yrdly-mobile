@@ -97,6 +97,8 @@ async function editBusiness(location) {
       context.saved = saved;
     },
     setTimeout: () => {},
+    router: { back: () => { context.navigated = 'back'; }, replace: (route) => { context.navigated = route; } },
+    showToast: (toast) => { context.toast = toast; },
     StorageService: {
       uploadBusinessImage: () => {
         throw new Error('Text-only edit must not upload');

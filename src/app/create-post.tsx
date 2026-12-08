@@ -14,6 +14,7 @@ import {
   Alert,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useToast } from '@/components/toast';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, Feather } from '@expo/vector-icons';
@@ -40,6 +41,7 @@ export default function CreatePostScreen() {
   const stylesheet = _stylesheet;
 
   const router = useRouter();
+  const { showToast } = useToast();
   const params = useLocalSearchParams<{ dailyPrompt?: string; dailyChallenge?: string }>();
   // A prompt answer must never overwrite an unrelated ordinary post draft.
   const draftCacheKey = params.dailyPrompt ? `post_daily_prompt_${params.dailyPrompt}` : params.dailyChallenge ? `post_daily_challenge_${params.dailyChallenge}` : 'post';
@@ -367,6 +369,9 @@ export default function CreatePostScreen() {
       for (const image of images) void discardEditedImage(image);
       setModerationStatus((result?.moderationStatus as any) || 'approved');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // Back to the feed, where the new post sits on top.
+      showToast({ message: result?.moderationStatus === 'pending' ? 'Sent for review. It appears once approved.' : 'Posted' });
+      router.replace('/(tabs)');
     } catch (error: any) {
       setPosting(false);
       setUploadProgress(0);
@@ -383,42 +388,10 @@ export default function CreatePostScreen() {
   const hasContent = text.trim().length > 0 || attachedFiles.length > 0;
 
   if (posted) {
-    if (moderationStatus === 'pending') {
-      return (
-        <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
-          <View
-            style={[
-              stylesheet.successIcon,
-              {
-                backgroundColor: 'rgba(255, 165, 0, 0.12)',
-                borderColor: 'rgba(255, 165, 0, 0.25)',
-              },
-            ]}
-          >
-            <Feather name="clock" size={34} color="#FFA500" />
-          </View>
-          <Text style={stylesheet.successTitle}>Sent for Moderation</Text>
-          <Text style={stylesheet.successDesc}>
-            Your post was flagged and has been sent for admin review. It will appear on the feed
-            once approved.
-          </Text>
-          <TouchableOpacity style={stylesheet.backButton} onPress={() => router.replace('/(tabs)')}>
-            <Text style={stylesheet.backButtonText}>Back to Feed</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
+    // The screen hands over to the new item straight away.
     return (
-      <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
-        <View style={stylesheet.successIcon}>
-          <Feather name="check" size={34} color={theme.colors.ACTION} />
-        </View>
-        <Text style={stylesheet.successTitle}>Posted!</Text>
-        <Text style={stylesheet.successDesc}>Your post is now live in your neighbourhood.</Text>
-        <TouchableOpacity style={stylesheet.backButton} onPress={() => router.replace('/(tabs)')}>
-          <Text style={stylesheet.backButtonText}>Back to Feed</Text>
-        </TouchableOpacity>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.DARK }}>
+        <ActivityIndicator color={theme.colors.ACTION} />
       </View>
     );
   }

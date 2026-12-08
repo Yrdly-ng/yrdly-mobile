@@ -14,6 +14,7 @@ import {
   Switch,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useToast } from '@/components/toast';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,6 +30,7 @@ export default function CreateCatalogItemScreen() {
   const sStylesheet = stylesheet;
 
   const router = useRouter();
+  const { showToast } = useToast();
   const {
     business_id: businessId,
     id,
@@ -215,6 +217,9 @@ export default function CreateCatalogItemScreen() {
       const { data, error } = await query.select('id').single();
       if (error || !data) throw error || new Error('The item was not saved. Please try again.');
       setAdded(true);
+      // Back to the storefront, where the item now shows.
+      showToast({ message: isEditMode ? 'Item updated' : 'Item added to your storefront' });
+      router.back();
     } catch (e: any) {
       Alert.alert('Error', e.message || 'Could not save item.');
     } finally {
@@ -233,15 +238,8 @@ export default function CreateCatalogItemScreen() {
 
   if (added) {
     return (
-      <View style={[sStylesheet.root, sStylesheet.addedScreen]}>
-        <View style={sStylesheet.addedIconBox}>
-          <Ionicons name="checkmark" size={24} color={theme.colors.ACTION} />
-        </View>
-        <Text style={sStylesheet.addedTitle}>Item {isEditMode ? 'Updated' : 'Added'}!</Text>
-        <Text style={sStylesheet.addedSubtitle}>"{title}" is now on your storefront.</Text>
-        <TouchableOpacity style={sStylesheet.addedBtn} onPress={() => router.back()}>
-          <Text style={sStylesheet.addedBtnTxt}>Back to Storefront</Text>
-        </TouchableOpacity>
+      <View style={[sStylesheet.root, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator color={theme.colors.ACTION} />
       </View>
     );
   }

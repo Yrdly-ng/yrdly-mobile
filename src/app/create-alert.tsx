@@ -1,7 +1,8 @@
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import React, { useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Platform, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Platform, Alert, ActivityIndicator } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useToast } from '@/components/toast';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, Feather } from '@expo/vector-icons';
@@ -38,6 +39,7 @@ export default function CreateAlertScreen() {
   const stylesheet = _stylesheet;
 
   const router = useRouter();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
 
@@ -85,6 +87,8 @@ export default function CreateAlertScreen() {
         () => undefined
       );
       setPublished(true);
+      showToast({ message: 'Alert sent for review. It goes live once approved.' });
+      router.replace('/alerts' as any);
     } catch (err) {
       Alert.alert(
         'Could not submit alert',
@@ -97,24 +101,10 @@ export default function CreateAlertScreen() {
   };
 
   if (published) {
+    // Hand over to the alerts list straight away.
     return (
-      <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
-        <View style={stylesheet.successIcon}>
-          <Feather name="check" size={34} color={theme.colors.ACTION} />
-        </View>
-        <Text style={stylesheet.successTitle}>Alert Submitted</Text>
-        <Text style={stylesheet.successDesc}>
-          The alert has been submitted to admins for review. It will be live once approved.
-        </Text>
-        <TouchableOpacity
-          style={stylesheet.btnPrimary}
-          onPress={() => router.replace('/catalog' as any)}
-        >
-          <Text style={stylesheet.btnPrimaryText}>Back to Explore</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => router.replace('/(tabs)')} style={{ marginTop: 8 }}>
-          <Text style={stylesheet.btnText}>Back to Feed</Text>
-        </TouchableOpacity>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.DARK }}>
+        <ActivityIndicator color={theme.colors.ACTION} />
       </View>
     );
   }

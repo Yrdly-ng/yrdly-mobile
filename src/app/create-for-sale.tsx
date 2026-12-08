@@ -15,6 +15,7 @@ import {
   Alert,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useToast } from '@/components/toast';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, Feather } from '@expo/vector-icons';
@@ -31,7 +32,6 @@ import { MarketplaceItemCard } from '../components/marketplace/MarketplaceItemCa
 import { ImageCarousel } from '../components/ImageCarousel';
 import { GooglePlacesAutocomplete } from '@/components/location/PlacesAutocomplete';
 import { useVideoEditor, discardEditedVideo } from '@/hooks/media/use-video-editor';
-import LottieView from 'lottie-react-native';
 import { logError } from '../lib/shared/error-logger';
 import * as FileSystem from 'expo-file-system/legacy';
 import { formatPrice } from '../lib/shared/utils';
@@ -46,6 +46,7 @@ export default function CreateForSaleScreen() {
   const stylesheet = _stylesheet;
 
   const router = useRouter();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { user, profile } = useAuth();
 
@@ -372,6 +373,15 @@ export default function CreateForSaleScreen() {
           void discardEditedImage(file);
         }
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        // Open the new listing so the seller can check and share it.
+        if (newPost?.moderation_status === 'approved') {
+          showToast({ message: 'Listing published' });
+          if (newPost.id) router.replace(`/marketplace/${newPost.id}` as any);
+          else router.replace({ pathname: '/(tabs)/catalog', params: { tab: 'Marketplace' } });
+        } else {
+          showToast({ message: 'Sent for review. It appears once approved.' });
+          router.replace({ pathname: '/(tabs)/catalog', params: { tab: 'Marketplace' } });
+        }
       } catch (err: any) {
         setListing(false);
         setUploadProgress(0);
@@ -390,71 +400,10 @@ export default function CreateForSaleScreen() {
   };
 
   if (listed) {
-    if (moderationStatus === 'pending') {
-      return (
-        <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
-          <View
-            style={[
-              stylesheet.successIcon,
-              {
-                backgroundColor: 'rgba(255, 165, 0, 0.12)',
-                borderColor: 'rgba(255, 165, 0, 0.25)',
-              },
-            ]}
-          >
-            <Feather name="clock" size={34} color="#FFA500" />
-          </View>
-          <Text style={stylesheet.successTitle}>Sent for Moderation</Text>
-          <Text style={stylesheet.successDesc}>
-            Your listing was flagged and has been sent for admin review. It will appear on the feed
-            once approved.
-          </Text>
-          <TouchableOpacity
-            style={[stylesheet.btnPrimary, { width: '100%', marginTop: 24 }]}
-            onPress={() => {
-              router.replace({ pathname: '/(tabs)/catalog', params: { tab: 'Marketplace' } });
-            }}
-          >
-            <Text style={stylesheet.btnPrimaryText}>View Marketplace</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => {
-              router.replace('/(tabs)');
-            }}
-          >
-            <Text style={stylesheet.btnText}>Back to Feed</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
+    // The screen hands over to the new item straight away.
     return (
-      <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
-        <LottieView
-          source={require('../../assets/success.json')}
-          autoPlay
-          loop={false}
-          style={{ width: 140, height: 140, marginBottom: 8 }}
-        />
-        <Text style={stylesheet.successTitle}>Item Listed!</Text>
-        <Text style={stylesheet.successDesc}>
-          Your listing is now live in the neighbourhood marketplace.
-        </Text>
-        <TouchableOpacity
-          style={[stylesheet.btnPrimary, { width: '100%', marginTop: 24 }]}
-          onPress={() => {
-            router.replace({ pathname: '/(tabs)/catalog', params: { tab: 'Marketplace' } });
-          }}
-        >
-          <Text style={stylesheet.btnPrimaryText}>View Marketplace</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => {
-            router.replace('/(tabs)');
-          }}
-        >
-          <Text style={stylesheet.btnText}>Back to Feed</Text>
-        </TouchableOpacity>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.DARK }}>
+        <ActivityIndicator color={theme.colors.ACTION} />
       </View>
     );
   }

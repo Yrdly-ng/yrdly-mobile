@@ -12,6 +12,7 @@ import {
   Platform,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useToast } from '@/components/toast';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -47,6 +48,7 @@ export default function BusinessEditScreen() {
 
   const { id } = useLocalSearchParams<{ id?: string }>();
   const router = useRouter();
+  const { showToast } = useToast();
   const { user } = useAuth();
   const selectedLocationRef = useRef<string | null>(null);
   const locationRequestRef = useRef(0);
@@ -314,13 +316,10 @@ export default function BusinessEditScreen() {
       trackEvent('business_saved');
       if (!id && businessId) void googleMeasurement.conversion('business_created',businessId);
       setSaved(true);
-      setTimeout(() => {
-        if (id) {
-          router.back();
-        } else {
-          router.replace(`/businesses/${businessId}` as any);
-        }
-      }, 1000);
+      // Go straight to the business page; no pause on a "Saved" button.
+      showToast({ message: id ? 'Business updated' : 'Business created' });
+      if (id) router.back();
+      else router.replace(`/businesses/${businessId}` as any);
     } catch (e: any) {
       captureAppError(e, 'business.save');
       Alert.alert('Error', e.message || 'Could not save business');
