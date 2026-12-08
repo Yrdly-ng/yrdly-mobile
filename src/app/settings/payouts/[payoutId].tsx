@@ -30,6 +30,7 @@ import {
   payoutStatusText,
   type PayoutReceipt,
 } from '../../../lib/payments/payout-receipt';
+import { ShareIcon } from '../../../components/SvgIcons';
 
 async function assetDataUri(moduleId: number): Promise<string> {
   const asset = Asset.fromModule(moduleId);
@@ -271,7 +272,7 @@ export default function PayoutReceiptScreen() {
             {exporting ? (
               <ActivityIndicator color={theme.colors.TEXT_PRIMARY} />
             ) : (
-              <Ionicons name="share-outline" size={20} color={theme.colors.TEXT_PRIMARY} />
+              <ShareIcon size={20} color={theme.colors.TEXT_PRIMARY} />
             )}
             <Text style={s.buttonText}>{exporting ? 'Preparing receipt…' : 'Share receipt'}</Text>
           </TouchableOpacity>

@@ -193,3 +193,20 @@ export function ProfileIcon({ color, size = 24 }: SvgIconProps) {
     </Svg>
   );
 }
+
+/** YRDLY's share icon: an arrow rising out of an open box. Use it for every share action. */
+export function ShareIcon({ color, size = 24, strokeWidth = 1.75 }: SvgIconProps & { strokeWidth?: number }) {
+  const { theme } = useUnistyles();
+  const stroke = color || theme.colors.TEXT_PRIMARY;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M12 2V15" stroke={stroke} strokeWidth={strokeWidth} />
+      <Path d="M8 6L12 2L16 6" stroke={stroke} strokeWidth={strokeWidth} strokeLinejoin="miter" />
+      <Path
+        d="M9.5 8H6a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-10A1.5 1.5 0 0 0 18 8h-3.5"
+        stroke={stroke}
+        strokeWidth={strokeWidth}
+      />
+    </Svg>
+  );
+}

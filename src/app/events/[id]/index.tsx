@@ -51,6 +51,7 @@ import { getTicketSaleAvailability } from '../../../lib/events/event-availabilit
 import { AttendeeAvatars } from '../../../components/events/AttendeeAvatars';
 import { VerifiedBadge } from '../../../components/VerifiedBadge';
 import { directionsHref } from '../../../lib/location/directions';
+import { ShareIcon } from '../../../components/SvgIcons';
 
 const DARK_STYLE = [
   { elementType: 'geometry', stylers: [{ color: '#0d1117' }] },
@@ -609,7 +610,7 @@ export default function EventDetailScreen() {
               onPress={handleShare}
               style={[stylesheet.iconBtn, { backgroundColor: 'rgba(0,0,0,0.4)', marginRight: 8 }]}
             >
-              <Feather name="share" size={20} color="#fff" />
+              <ShareIcon size={20} color="#fff" />
             </TouchableOpacity>
             <TouchableOpacity
               accessibilityRole="button"

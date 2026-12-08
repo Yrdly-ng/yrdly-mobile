@@ -38,6 +38,7 @@ import { useServiceOfferings } from '../../hooks/bookings/use-bookings';
 import { captureAppError } from '../../lib/telemetry';
 import { api } from '../../lib/network/api';
 import { FlashList } from '@shopify/flash-list';
+import { ShareIcon } from '../../components/SvgIcons';
 
 /** Placeholder row for the owner's "Add Item" tile at the end of the product grid. */
 const ADD_ITEM_ROW = '__add_item__';
@@ -985,11 +986,7 @@ export default function BusinessProfileScreen() {
                           { backgroundColor: theme.colors.SURFACE },
                         ]}
                       >
-                        <Ionicons
-                          name="share-social-outline"
-                          size={16}
-                          color={theme.colors.MUTED}
-                        />
+                        <ShareIcon size={16} color={theme.colors.MUTED} />
                       </View>
                       <Text
                         style={[sStylesheet.sheetActionTxt, { color: theme.colors.TEXT_PRIMARY }]}
@@ -1270,12 +1267,9 @@ export default function BusinessProfileScreen() {
                   ]}
                   onPress={handleShareProfile}
                 >
-                  <Ionicons
-                    name="share-social"
-                    size={16}
-                    color={theme.colors.MUTED}
-                    style={{ marginRight: 4 }}
-                  />
+                  <View style={{ marginRight: 4 }}>
+                    <ShareIcon size={16} color={theme.colors.MUTED} />
+                  </View>
                   <Text style={sStylesheet.actionBtnSecondaryTxt}>Share</Text>
                 </TouchableOpacity>
               </View>

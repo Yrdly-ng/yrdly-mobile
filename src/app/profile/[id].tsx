@@ -25,6 +25,7 @@ import { FontAwesome, MaterialIcons } from '@expo/vector-icons';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
 import { Avatar } from '../../components/Avatar';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
+import { ShareIcon } from '../../components/SvgIcons';
 
 function timeAgo(dateString: string): string {
   try {
@@ -605,12 +606,9 @@ function OtherUserProfileContent() {
                 accessibilityRole="button"
                 accessibilityLabel="Share profile"
               >
-                <Ionicons
-                  name="share-outline"
-                  size={16}
-                  color={theme.colors.TEXT_PRIMARY}
-                  style={{ marginRight: 6 }}
-                />
+                <View style={{ marginRight: 6 }}>
+                  <ShareIcon size={16} color={theme.colors.TEXT_PRIMARY} />
+                </View>
                 <Text style={[stylesheet.btnActionTxt, { color: theme.colors.TEXT_PRIMARY }]}>
                   Share
                 </Text>

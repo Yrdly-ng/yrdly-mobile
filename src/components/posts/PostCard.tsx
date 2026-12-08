@@ -25,7 +25,7 @@ import { Image } from 'expo-image';
 import { useRecyclingState } from '@shopify/flash-list';
 import { VideoView,useVideoPlayer } from 'expo-video';
 import { useEventListener } from 'expo';
-import { Ionicons,Entypo } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { VerifiedBadge } from '../VerifiedBadge';
 import { Post } from '../../types/index';
@@ -42,6 +42,7 @@ import { Avatar } from '../Avatar';
 import { useToast } from '../toast/index';
 import { AppState } from 'react-native';
 import { useIsFocused } from 'expo-router/react-navigation';
+import { ShareIcon } from '../SvgIcons';
 
 interface PostCardProps {
   post: Post;
@@ -1328,7 +1329,7 @@ export const PostCard = React.memo(
                 handleShare();
               }}
             >
-              <Entypo name="forward" size={19} color={theme.colors.MUTED} />
+              <ShareIcon size={19} color={theme.colors.MUTED} />
               {shareCount > 0 && (
                 <Text
                   style={{

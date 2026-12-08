@@ -4,6 +4,7 @@ import { View, Text, TouchableOpacity, ScrollView, Share, Alert } from 'react-na
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons, Feather } from '@expo/vector-icons';
+import { ShareIcon } from '../../components/SvgIcons';
 
 export default function InviteScreen() {
   const { theme } = useUnistyles();
@@ -54,7 +55,9 @@ export default function InviteScreen() {
           </Text>
 
           <TouchableOpacity style={s.actionBtn} onPress={handleShare}>
-            <Feather name="share" size={18} color="#0B0D0B" style={{ marginRight: 8 }} />
+            <View style={{ marginRight: 8 }}>
+              <ShareIcon size={18} color="#0B0D0B" />
+            </View>
             <Text style={s.actionTxt}>Share Invite Link</Text>
           </TouchableOpacity>
         </View>
