@@ -34,13 +34,16 @@ test('delivery is offered only when enabled, for catalog items, to a signed-in b
   assert.match(screen, /item\.user_id !== user\.id/);
 });
 
-test('buyers cannot pay while delivery is selected, because the server does not accept a delivery fee yet', () => {
+test('buyers cannot pay for delivery until delivery payment is switched on and a courier is chosen', () => {
   const screen = read('src/app/checkout/[id].tsx');
-  assert.match(screen, /const paymentBlocked = deliverySelected/);
+  assert.match(screen, /EXPO_PUBLIC_SHIPBUBBLE_DELIVERY_PAYMENT_ENABLED === 'true'/);
+  assert.match(screen, /const paymentBlocked = deliverySelected && \(!DELIVERY_PAYMENT_OPEN \|\| !fulfilment\.quote\);/);
   assert.match(screen, /if \(paymentBlocked\) return;/);
   assert.match(screen, /disabled=\{paymentBlocked\}/);
-  const initialise = screen.slice(screen.indexOf("api.post<InitializeResponse>"), screen.indexOf("api.post<InitializeResponse>") + 400);
-  assert.doesNotMatch(initialise, /quote|delivery|fulfilment/i);
+  // The chosen courier's sealed token is the only delivery detail sent to payment initialisation.
+  const at = screen.indexOf('api.post<InitializeResponse>');
+  const initialise = screen.slice(at, screen.indexOf('});', at));
+  assert.deepEqual(initialise.match(/delivery\w*|fulfilment\.\w+/gi), ['deliverySelected', 'fulfilment.quote', 'deliveryQuoteToken', 'fulfilment.quote']);
 });
 
 test('the delivery form refreshes expired or edited quotes and sends only what the buyer typed', () => {
@@ -96,7 +99,7 @@ test('buyers are offered delivery only for items with a package size', () => {
 
 test('the checkout total matches what the server charges: the platform fee is the seller\'s', () => {
   const screen = read('src/app/checkout/[id].tsx');
-  assert.match(screen, /paylukTotalAmount > 0 \? paylukTotalAmount : \(item\?\.price \?\? 0\),/);
+  assert.match(screen, /paylukTotalAmount > 0 \? paylukTotalAmount : totalWithDelivery\(item\?\.price \?\? 0, deliveryFeeKobo\)/);
   assert.doesNotMatch(screen, /\(item\?\.price \?\? 0\) \+ commission/);
   assert.match(screen, /\{formatPrice\(commission\)\} \(seller pays\)/);
 });

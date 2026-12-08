@@ -18,6 +18,8 @@ import { isPackageSize } from '../../lib/marketplace/package-sizes';
 const COMMISSION_RATE = MARKETPLACE_CONSTANTS.COMMISSION_RATE;
 const PAYLUK_PUBLIC_KEY = process.env.EXPO_PUBLIC_PAYLUK_PUBLIC_KEY ?? '';
 const DELIVERY_ENABLED = process.env.EXPO_PUBLIC_SHIPBUBBLE_DELIVERY_ENABLED === 'true';
+// Paying for delivery has its own switch, off until Payluk confirms how the fee settles.
+const DELIVERY_PAYMENT_OPEN = process.env.EXPO_PUBLIC_SHIPBUBBLE_DELIVERY_PAYMENT_ENABLED === 'true';
 // The column exists only once its migration is applied, so read it only when delivery is on.
 const CATALOG_CHECKOUT_COLUMNS = DELIVERY_ENABLED
   ? 'id, title, price, images, business_id, delivery_package_size, businesses(owner_id, name)'
@@ -221,6 +223,9 @@ export default function CheckoutScreen() {
         sellerId: item.user_id,
         price: item.price ?? 0,
         itemType: type === 'catalog_item' ? 'catalog_item' : 'post',
+        ...(deliverySelected && fulfilment.quote
+          ? { deliveryQuoteToken: fulfilment.quote.token }
+          : {}),
       });
       if (!result.success || !result.transactionId)
         throw new Error('Could not initialize payment.');
@@ -272,15 +277,12 @@ export default function CheckoutScreen() {
     item.user_id !== user.id;
   const deliverySelected = deliveryAvailable && fulfilment.method === 'delivery';
   const deliveryFeeKobo = deliverySelected ? (fulfilment.quote?.feeKobo ?? 0) : 0;
-  // Delivery payment is not open yet: the server does not accept a delivery fee, so
-  // never let a buyer pay while delivery is selected.
-  const paymentBlocked = deliverySelected;
-  const totalAmount = totalWithDelivery(
-    // The platform fee is taken from the seller, so a new checkout charges the item price.
-    // The server's total (set once payment starts) wins, e.g. for a resumed older checkout.
-    paylukTotalAmount > 0 ? paylukTotalAmount : (item?.price ?? 0),
-    deliveryFeeKobo
-  );
+  // Until delivery payment is open and a courier is chosen, the buyer cannot pay for delivery.
+  const paymentBlocked = deliverySelected && (!DELIVERY_PAYMENT_OPEN || !fulfilment.quote);
+  // The platform fee is taken from the seller, so a new checkout charges the item price plus
+  // any delivery. The server's total (set once payment starts, delivery included) wins.
+  const totalAmount =
+    paylukTotalAmount > 0 ? paylukTotalAmount : totalWithDelivery(item?.price ?? 0, deliveryFeeKobo);
   const thumbnail = item?.image_urls?.[0] || item?.image_url;
 
   // ── Loading ──────────────────────────────────────────────────
@@ -449,11 +451,13 @@ export default function CheckoutScreen() {
           >
             <Text style={stylesheet.payBtnText}>
               {paymentBlocked
-                ? 'Paying for delivery is not open yet'
+                ? DELIVERY_PAYMENT_OPEN
+                  ? 'Get a delivery quote to continue'
+                  : 'Paying for delivery is not open yet'
                 : `Pay ${formatPrice(totalAmount)}`}
             </Text>
           </TouchableOpacity>
-          {paymentBlocked && (
+          {paymentBlocked && !DELIVERY_PAYMENT_OPEN && (
             <Text style={[stylesheet.itemMeta, { textAlign: 'center', marginTop: 8 }]}>
               You can preview the delivery fee now. Choose meet-up to pay for the item today.
             </Text>
