@@ -103,3 +103,24 @@ test('the checkout total matches what the server charges: the platform fee is th
   assert.doesNotMatch(screen, /\(item\?\.price \?\? 0\) \+ commission/);
   assert.match(screen, /\{formatPrice\(commission\)\} \(seller pays\)/);
 });
+
+test('the order screen shows only the courier view and hides manual hand-over for courier orders', () => {
+  const view = {};
+  new Function('exports', ts.transpileModule(read('src/lib/marketplace/delivery-view.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(view);
+  const shown = view.courierDeliveryView({
+    option: 'shipbubble', quote: 'sealed', delivery_status: 'in_transit', courier_name: 'Bubble Express', fee_kobo: 93100,
+    shipment_id: 'SB-1', tracking_url: 'https://trackshipment.shipbubble.com/shipment/SB-1', review_note: 'x',
+  });
+  assert.deepEqual(shown, { option: 'shipbubble', delivery_status: 'in_transit', courier_name: 'Bubble Express', fee_kobo: 93100, tracking_url: 'https://trackshipment.shipbubble.com/shipment/SB-1', booked: true });
+  assert.equal(view.courierDeliveryView({ option: 'face_to_face' }), null);
+  assert.equal(view.courierDeliveryView({ option: 'shipbubble', tracking_url: 'http://x' }).tracking_url, null);
+
+  const screen = read('src/app/transactions/[id]/index.tsx');
+  assert.match(screen, /const \{ delivery_details: deliveryDetails, \.\.\.row \} = data;/);
+  assert.match(screen, /delivery: courierDeliveryView\(deliveryDetails\)/);
+  assert.match(screen, /const canMarkSent = !tx\.delivery && isSeller && tx\.status === 'paid';/);
+  const card = read('src/components/transactions/CourierDeliveryCard.tsx');
+  assert.match(card, /const canRequestPickup = role === 'seller' && paid && status === 'awaiting_seller';/);
+  assert.match(card, /\/api\/transactions\/\$\{transactionId\}\/delivery\/pickup/);
+  assert.doesNotMatch(card, /AsyncStorage|SecureStore|console\./, 'PINs are shown, never kept or logged');
+});
