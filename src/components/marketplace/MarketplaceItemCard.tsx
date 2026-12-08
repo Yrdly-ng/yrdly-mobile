@@ -76,6 +76,8 @@ export function MarketplaceItemCard({ item, onPress }: Props) {
               style={[stylesheet.img, item.is_sold && { opacity: 0.6 }]}
               contentFit="cover"
               transition={200}
+              recyclingKey={imageUrl}
+              cachePolicy="memory-disk"
             />
           ) : (
             <View style={[stylesheet.imgPlaceholder, { backgroundColor: theme.colors.LIME_TINT }]}>

@@ -89,6 +89,8 @@ export function ProfilePostGridItem({ post, onPress, width }: ProfilePostGridIte
             source={{ uri: StorageService.getOptimizedImageUrl(displayImageUrl, 300) || displayImageUrl }}
             style={styles.image}
             contentFit="cover"
+            recyclingKey={displayImageUrl}
+            cachePolicy="memory-disk"
           />
           {hasImages && parsedUrls.length > 1 && !hasVideo && (
             <View style={styles.iconOverlay}>

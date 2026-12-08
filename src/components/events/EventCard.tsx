@@ -138,6 +138,8 @@ export function EventCard({ event, onPress, compact = false }: EventCardProps) {
               style={styles.rowThumb}
               contentFit="cover"
               transition={150}
+              recyclingKey={image}
+              cachePolicy="memory-disk"
             />
           ) : null}
         </TouchableOpacity>
@@ -161,6 +163,8 @@ export function EventCard({ event, onPress, compact = false }: EventCardProps) {
               style={styles.image}
               contentFit="cover"
               transition={150}
+              recyclingKey={image}
+              cachePolicy="memory-disk"
             />
           ) : (
             <View style={styles.placeholder}>

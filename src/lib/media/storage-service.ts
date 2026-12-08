@@ -14,6 +14,7 @@ import {
 import { supabase, supabaseUrl, supabaseAnonKey } from '../supabase/supabase';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
+import { prepareImageForUpload } from './upload-image-prep';
 export interface MobileFile {
   uri: string;
   name: string;
@@ -86,7 +87,14 @@ export class StorageService {
       }
 
       if (options?.signal?.aborted) throw new Error('Upload cancelled');
-      const mimeType = options?.contentType || this.getMimeType(file.name, file.type);
+      const prepared = await prepareImageForUpload(
+        bucket,
+        file,
+        options?.contentType || this.getMimeType(file.name, file.type)
+      );
+      file = prepared.file;
+      const mimeType = prepared.mime;
+      if (options?.signal?.aborted) throw new Error('Upload cancelled');
 
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData?.session?.access_token || supabaseAnonKey;

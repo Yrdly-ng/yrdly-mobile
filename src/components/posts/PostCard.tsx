@@ -177,6 +177,8 @@ const ActivePostVideo = React.memo(function ActivePostVideo({
           source={{ uri: post.video_thumbnail_url }}
           style={{ position: 'absolute', width: '100%', height: '100%', zIndex: 1 }}
           contentFit={expanded ? 'contain' : 'cover'}
+          recyclingKey={post.video_thumbnail_url}
+          cachePolicy="memory-disk"
         />
       )}
       <TouchableOpacity
@@ -248,7 +250,13 @@ const PostVideo = React.memo(function PostVideo(props: React.ComponentProps<type
   // Pausing alone leaves decoders and video surfaces allocated for every slide.
   if (props.isVisible === false || !focused || !active) {
     return props.post.video_thumbnail_url ? (
-      <Image source={{ uri: props.post.video_thumbnail_url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+      <Image
+        source={{ uri: props.post.video_thumbnail_url }}
+        style={{ width: '100%', height: '100%' }}
+        contentFit="cover"
+        recyclingKey={props.post.video_thumbnail_url}
+        cachePolicy="memory-disk"
+      />
     ) : <View style={{ width: '100%', height: '100%', backgroundColor: '#101510' }} />;
   }
   return <ActivePostVideo {...props} />;
@@ -285,6 +293,9 @@ function MarketplaceFeedCollage({
         source={{ uri: StorageService.getOptimizedImageUrl(url, 720) || url }}
         style={{ width: '100%', height: '100%' }}
         contentFit="cover"
+        recyclingKey={url}
+        cachePolicy="memory-disk"
+        transition={120}
       />
       {showMore && more > 0 && (
         <View
@@ -1161,6 +1172,9 @@ export const PostCard = React.memo(
                       }}
                       style={{ width: '100%', height: '100%' }}
                       contentFit="contain"
+                      recyclingKey={item.url}
+                      cachePolicy="memory-disk"
+                      transition={120}
                       onLoad={(event) => {
                         if (event.source.width && event.source.height)
                           setImageHeights((previous) => ({

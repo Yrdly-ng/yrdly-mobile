@@ -375,6 +375,9 @@ export default function TabLayout() {
       <Tabs
         screenOptions={{
           headerShown: false,
+          // A tab you are not looking at stops re-rendering until you come back to it,
+          // so a new message or like does not redraw the feed, catalog and profile at once.
+          freezeOnBlur: true,
           tabBarShowLabel: true,
           // Solid bar: a translucent one let content show through the labels.
           tabBarBackground: () => <View style={{ flex: 1, backgroundColor: theme.colors.SURFACE_ALT }} />,
