@@ -3,22 +3,25 @@ import { privateMediaReference } from '@/lib/media/private-media';
 import { usePrivateMedia } from '@/hooks/media/use-private-media';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { Swipeable } from 'react-native-gesture-handler';
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
   FlatList,
   TextInput,
   TouchableOpacity,
+  Pressable,
   Modal,
   Platform,
   ActivityIndicator,
   Alert,
   Keyboard,
+  type ViewToken,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
+import * as Haptics from 'expo-haptics';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import ImagePicker from 'react-native-image-crop-picker';
@@ -143,6 +146,180 @@ const ChatVideo = React.memo(
     );
   }
 );
+
+type MessageRowActions = {
+  longPress: (message: Message) => void;
+  reply: (message: Message) => void;
+  retry: (message: Message) => void;
+  openImage: (url: string) => void;
+};
+
+const MINE_TEXT = '#0B140C';
+
+const formatBubbleTime = (createdAt: string) =>
+  new Date(createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+/**
+ * One chat bubble. Memoised so typing, a new arrival or a read receipt re-renders only
+ * the rows that changed, not the whole conversation.
+ *
+ * Layout notes, both from real bugs:
+ * - The 80% width cap lives on a wrapper whose parent is the full-width row. Inside a
+ *   shrink-to-fit wrapper the percentage resolved against the bubble's own text, so
+ *   "Yeah" wrapped to "Yea / h" and the reflowed line was clipped under the time.
+ * - The time sits in the bubble's bottom-right corner like WhatsApp. An invisible copy of
+ *   it is appended to the text, so short messages stay on one line next to their time and
+ *   long ones push the time onto its own line instead of overlapping it.
+ */
+const MessageRow = React.memo(function MessageRow({
+  item,
+  isMine,
+  replyTo,
+  replyIsMine,
+  imgUrl,
+  vidUrl,
+  hasMedia,
+  isFocused,
+  actions,
+}: {
+  item: Message;
+  isMine: boolean;
+  replyTo: Message | null;
+  replyIsMine: boolean;
+  imgUrl: string | null;
+  vidUrl: string | null;
+  hasMedia: boolean;
+  isFocused: boolean;
+  actions: React.MutableRefObject<MessageRowActions>;
+}) {
+  const { theme } = useUnistyles();
+  const stylesheet = _stylesheet;
+  const swipeRef = useRef<Swipeable>(null);
+  const msgText = item.text || item.content || '';
+  const time = formatBubbleTime(item.created_at);
+  const sending = isMine && item.local_status === 'sending';
+  const failed = isMine && item.local_status === 'failed';
+  const status = failed ? 'Not sent · Tap to retry' : '';
+  // Same characters as the visible meta, plus room for the tick or clock icon. Every
+  // space is non-breaking so the reserved slot never splits across lines.
+  const spacer = `  ${time}${status ? ` · ${status}` : ''}${isMine && !status ? '     ' : ''}`.replace(
+    /\s/g,
+    '\u00A0'
+  );
+  // Own bubbles are lime in both themes, so their text stays dark in both themes.
+  const textColor = isMine ? MINE_TEXT : theme.colors.TEXT_PRIMARY;
+  const metaColor = failed ? '#8E1B1B' : isMine ? 'rgba(11,20,12,0.6)' : theme.colors.MUTED;
+  const mediaOnly = hasMedia && !msgText;
+
+  const bubbleStyle = [
+    stylesheet.bubble,
+    isMine ? stylesheet.bubbleMine : stylesheet.bubbleTheirs,
+    isMine
+      ? { backgroundColor: theme.colors.G }
+      : { backgroundColor: theme.colors.SURFACE, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER },
+    mediaOnly ? stylesheet.bubbleMediaOnly : hasMedia ? stylesheet.bubbleWithMedia : null,
+    failed ? { opacity: 0.85 } : null,
+  ];
+
+  return (
+    <Swipeable
+      ref={swipeRef}
+      renderLeftActions={() => (
+        <View style={stylesheet.replyAction}>
+          <Ionicons name="arrow-undo" size={18} color={theme.colors.ACTION} />
+        </View>
+      )}
+      overshootLeft={false}
+      friction={1.6}
+      leftThreshold={56}
+      onSwipeableWillOpen={() => {
+        void Haptics.selectionAsync().catch(() => {});
+        actions.current.reply(item);
+      }}
+      onSwipeableOpen={() => swipeRef.current?.close()}
+    >
+      <View style={[stylesheet.msgRow, isMine ? stylesheet.msgRowRight : stylesheet.msgRowLeft]}>
+        <View style={stylesheet.bubbleWrap}>
+          <Pressable
+            onLongPress={() => actions.current.longPress(item)}
+            onPress={failed ? () => actions.current.retry(item) : undefined}
+            delayLongPress={280}
+            style={bubbleStyle}
+            accessibilityHint={failed ? 'Double tap to retry sending' : undefined}
+          >
+            {replyTo ? (
+              <View
+                style={[
+                  stylesheet.replyQuote,
+                  {
+                    borderLeftColor: isMine ? 'rgba(0,0,0,0.45)' : theme.colors.G,
+                    backgroundColor: isMine ? 'rgba(0,0,0,0.07)' : theme.colors.SURFACE_ALT,
+                  },
+                ]}
+              >
+                <Text numberOfLines={1} style={[stylesheet.replyName, { color: isMine ? MINE_TEXT : theme.colors.ACTION }]}>
+                  {replyIsMine ? 'You' : 'Reply'}
+                </Text>
+                <Text numberOfLines={2} style={[stylesheet.replyText, { color: textColor }]}>
+                  {replyTo.text || replyTo.content || 'Attachment'}
+                </Text>
+              </View>
+            ) : null}
+            {hasMedia && !imgUrl && !vidUrl ? (
+              <View style={stylesheet.mediaPlaceholder}>
+                <ActivityIndicator color={isMine ? MINE_TEXT : theme.colors.ACTION} />
+              </View>
+            ) : null}
+            {imgUrl ? (
+              <Pressable onPress={() => actions.current.openImage(imgUrl)} onLongPress={() => actions.current.longPress(item)}>
+                <Image
+                  source={{ uri: imgUrl }}
+                  style={[stylesheet.bubbleImage, { marginBottom: msgText ? 6 : 0 }]}
+                  contentFit="cover"
+                  transition={150}
+                  recyclingKey={item.id}
+                />
+                {!msgText ? (
+                  <View style={stylesheet.mediaTime}>
+                    <Text style={stylesheet.mediaTimeText}>{time}</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            ) : null}
+            {vidUrl ? (
+              <ChatVideo url={vidUrl} width={220} height={220} borderRadius={14} marginBottom={msgText ? 6 : 0} isFocused={isFocused} />
+            ) : null}
+            {msgText ? (
+              <Text style={[stylesheet.bubbleText, { color: textColor }, hasMedia ? stylesheet.bubbleTextWithMedia : null]}>
+                {msgText}
+                <Text style={stylesheet.bubbleTimeSpacer}>{spacer}</Text>
+              </Text>
+            ) : null}
+            {msgText ? (
+              <View style={[stylesheet.bubbleMeta, hasMedia ? { right: 10 } : null]} pointerEvents="none">
+                <Text style={[stylesheet.bubbleTime, { color: metaColor }]}>
+                  {time}
+                  {status ? ` · ${status}` : ''}
+                </Text>
+                {isMine && sending ? (
+                  <Ionicons accessibilityLabel="Sending" name="time-outline" size={13} color={metaColor} style={{ marginLeft: 3 }} />
+                ) : isMine && !status ? (
+                  <Ionicons
+                    accessibilityLabel={item.is_read ? 'Read' : item.delivered_by?.length ? 'Delivered' : 'Sent'}
+                    name={item.is_read || item.delivered_by?.length ? 'checkmark-done' : 'checkmark'}
+                    size={14}
+                    color={item.is_read ? '#0B5FAF' : 'rgba(11,20,12,0.5)'}
+                    style={{ marginLeft: 3 }}
+                  />
+                ) : null}
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
+      </View>
+    </Swipeable>
+  );
+});
 
 function ChatContent() {
   const { theme } = useUnistyles();
@@ -577,7 +754,7 @@ function ChatContent() {
               : [...previous, confirmed];
           });
           if (autoScroll.current)
-            setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
+            requestAnimationFrame(() => flatListRef.current?.scrollToOffset({ offset: 0, animated: true }));
 
           // Arrival proves delivery. Read acknowledgement waits for visible rows.
           void acknowledge([payload.new as Message]);
@@ -672,8 +849,9 @@ function ChatContent() {
     return conversationCreation.current;
   };
 
+  const reachedStart = useRef(false);
   const loadOlder = async () => {
-    if (loadingOlder || !id || id === 'new') return;
+    if (loadingOlder || reachedStart.current || !id || id === 'new') return;
     const first = messages.find(
       (message) => !message.local_status || message.local_status === 'sent'
     );
@@ -691,6 +869,7 @@ function ChatContent() {
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .limit(50);
+      if (!error && data && data.length < 50) reachedStart.current = true;
       if (!error && data)
         setMessages((previous) =>
           Array.from(
@@ -937,7 +1116,7 @@ function ChatContent() {
     persistOutbox();
     autoScroll.current = true;
     setMessages((previous) => [...previous, message]);
-    requestAnimationFrame(() => flatListRef.current?.scrollToEnd({ animated: true }));
+    requestAnimationFrame(() => flatListRef.current?.scrollToOffset({ offset: 0, animated: true }));
     void deliverMessage(message);
   };
 
@@ -1123,20 +1302,45 @@ function ChatContent() {
     Alert.alert('Message Options', 'Choose an action for this message', options);
   };
 
-  const renderMessage = ({ item }: { item: any }) => {
+  // Latest handlers for the memoised rows, so a row never re-renders just because a
+  // callback was recreated.
+  const rowActions = useRef<MessageRowActions>({
+    longPress: () => {},
+    // State setters never change, so this one can be wired once.
+    reply: (message) => setReplyToMessage(message),
+    retry: () => {},
+    openImage: () => {},
+  });
+  useLayoutEffect(() => {
+    rowActions.current = {
+      ...rowActions.current,
+      longPress: handleMessageLongPress,
+      retry: (message) => void deliverMessage(message),
+      openImage: openViewer,
+    };
+  });
+  // FlatList requires these to keep one identity for the list's lifetime.
+  const acknowledgeRef = useRef(acknowledge);
+  useLayoutEffect(() => {
+    acknowledgeRef.current = acknowledge;
+  });
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    void acknowledgeRef.current(
+      viewableItems.map((row) => row.item as Message).filter((row) => !!row?.sender_id),
+      true
+    );
+  }, []);
+  const viewabilityConfig = useMemo(() => ({ itemVisiblePercentThreshold: 60, minimumViewTime: 500 }), []);
+  const messagesById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
+  // Newest first: the list is inverted, so the conversation opens on the latest message
+  // with no scroll-to-bottom jump, and new messages slot in without re-measuring.
+  const listData = useMemo(() => [...messagesWithDates].reverse(), [messagesWithDates]);
+
+  const renderMessage = useCallback(({ item }: { item: any }) => {
     if (item.isDateHeader) {
       return (
-        <View style={{ alignItems: 'center', marginVertical: 12 }}>
-          <Text
-            style={{
-              color: theme.colors.MUTED,
-              fontSize: 12,
-              fontWeight: '500',
-              fontFamily: 'Inter',
-            }}
-          >
-            {item.dateText}
-          </Text>
+        <View style={{ alignItems: 'center', marginVertical: 10 }}>
+          <Text style={stylesheet.dateChip}>{item.dateText}</Text>
         </View>
       );
     }
@@ -1157,203 +1361,26 @@ function ChatContent() {
     }
 
     const isMine = item.sender_id === user?.id;
-    const msgText = item.text || item.content || '';
     const reference = item.media_url || item.image_url || item.video_url;
     const mediaType =
       item.media_type || (item.video_url ? 'video' : item.image_url ? 'image' : undefined);
-    const imgUrl =
-      mediaType === 'image'
-        ? item.local_asset?.uri || (reference ? mediaUrls[reference] : null)
-        : null;
-    const vidUrl =
-      mediaType === 'video'
-        ? item.local_asset?.uri || (reference ? mediaUrls[reference] : null)
-        : null;
-    const hasMedia = !!reference || !!item.local_asset;
+    const resolved = item.local_asset?.uri || (reference ? mediaUrls[reference] : null) || null;
+    const replyTo = item.reply_to_message_id ? messagesById.get(item.reply_to_message_id) ?? null : null;
 
     return (
-      <Swipeable
-        renderLeftActions={() => (
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Reply to message"
-            onPress={() => setReplyToMessage(item)}
-            style={{ justifyContent: 'center', paddingHorizontal: 18, marginVertical: 6, borderRadius: 14, backgroundColor: theme.colors.SURFACE_ALT }}
-          >
-            <Ionicons name="arrow-undo" size={20} color={theme.colors.ACTION} />
-            <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>Reply</Text>
-          </TouchableOpacity>
-        )}
-        overshootLeft={false}
-        onSwipeableOpen={() => setReplyToMessage(item)}
-        enabled={!item.isDateHeader && item.message_type !== 'system'}
-      >
-      <View style={[stylesheet.msgRow, isMine ? stylesheet.msgRowRight : stylesheet.msgRowLeft]}>
-        <View>
-        <View>
-        <TouchableOpacity
-          activeOpacity={0.9}
-          onLongPress={() => handleMessageLongPress(item)}
-          style={[
-            stylesheet.bubble,
-            isMine ? stylesheet.bubbleMine : stylesheet.bubbleTheirs,
-            isMine
-              ? { backgroundColor: theme.colors.G, borderWidth: 0 }
-              : {
-                  backgroundColor: theme.colors.SURFACE,
-                  borderWidth: 1,
-                  borderColor: theme.colors.GLASS_BORDER,
-                },
-            hasMedia &&
-              !msgText && {
-                backgroundColor: 'transparent',
-                paddingHorizontal: 0,
-                paddingVertical: 0,
-                paddingBottom: 0,
-              },
-            hasMedia && msgText && { paddingHorizontal: 4, paddingVertical: 4, paddingBottom: 6 },
-          ]}
-        >
-          {item.reply_to_message_id && (() => {
-            const original = messages.find((candidate) => candidate.id === item.reply_to_message_id);
-            return original ? (
-              <View style={{ borderLeftWidth: 3, borderLeftColor: isMine ? 'rgba(0,0,0,0.45)' : theme.colors.G, paddingLeft: 8, paddingVertical: 4, marginBottom: 6, backgroundColor: isMine ? 'rgba(0,0,0,0.06)' : theme.colors.SURFACE_ALT, borderRadius: 6 }}>
-                <Text numberOfLines={1} style={{ color: isMine ? theme.colors.DARK : theme.colors.G, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>{original.sender_id === user?.id ? 'You' : 'Reply'}</Text>
-                <Text numberOfLines={2} style={{ color: isMine ? theme.colors.DARK : theme.colors.TEXT_PRIMARY, fontSize: 12 }}>{original.text || 'Attachment'}</Text>
-              </View>
-            ) : null;
-          })()}
-          {hasMedia && !imgUrl && !vidUrl && (
-            <Text style={stylesheet.bubbleText}>Attachment unavailable or loading…</Text>
-          )}
-          {imgUrl && (
-            <TouchableOpacity
-              onPress={() => openViewer(imgUrl)}
-              onLongPress={() => handleMessageLongPress(item)}
-            >
-              <View style={{ position: 'relative' }}>
-                <Image
-                  source={{ uri: imgUrl }}
-                  style={[
-                    { width: 240, height: 300, borderRadius: 16, marginBottom: msgText ? 6 : 0 },
-                    !isMine && !msgText && { backgroundColor: 'transparent' },
-                  ]}
-                  contentFit="contain"
-                />
-                {!msgText && (
-                  <View
-                    style={{
-                      position: 'absolute',
-                      bottom: 8,
-                      right: 8,
-                      backgroundColor: 'rgba(0,0,0,0.5)',
-                      paddingHorizontal: 6,
-                      paddingVertical: 2,
-                      borderRadius: 10,
-                    }}
-                  >
-                    <Text style={{ fontSize: 10, color: theme.colors.TEXT_PRIMARY }}>
-                      {new Date(item.created_at).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </TouchableOpacity>
-          )}
-          {vidUrl && (
-            <TouchableOpacity activeOpacity={0.9} onLongPress={() => handleMessageLongPress(item)}>
-              <ChatVideo
-                url={vidUrl}
-                width={220}
-                height={220}
-                borderRadius={14}
-                marginBottom={msgText ? 6 : 0}
-                isFocused={isFocused}
-              />
-            </TouchableOpacity>
-          )}
-          {!!msgText && (
-            <Text
-              style={[
-                stylesheet.bubbleText,
-                {
-                  color: isMine ? theme.colors.DARK : theme.colors.TEXT_PRIMARY,
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  fontWeight: isMine ? '600' : '400',
-                },
-                hasMedia && { paddingHorizontal: 6 },
-              ]}
-            >
-              {msgText}
-            </Text>
-          )}
-          {!!msgText && (
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-                marginTop: 2,
-                paddingHorizontal: hasMedia ? 6 : 0,
-              }}
-            >
-              <Text
-                style={[
-                  stylesheet.bubbleTime,
-                  {
-                    color: isMine ? 'rgba(0,0,0,0.6)' : theme.colors.MUTED,
-                    fontFamily: 'Inter',
-                    fontSize: 10,
-                  },
-                ]}
-              >
-                {new Date(item.created_at).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </Text>
-              {isMine && (item.local_status === 'sending' || item.local_status === 'failed') ? (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    item.local_status === 'failed' ? 'Retry failed message' : 'Sending message'
-                  }
-                  disabled={item.local_status === 'sending'}
-                  onPress={() => void deliverMessage(item)}
-                  style={{ padding: 6 }}
-                >
-                  <Text style={{ color: '#17351C', fontSize: 11 }}>
-                    {item.local_status === 'failed' ? 'Failed · Retry' : 'Sending…'}
-                  </Text>
-                </TouchableOpacity>
-              ) : (
-                isMine && (
-                  <Ionicons
-                    accessibilityLabel={
-                      item.is_read ? 'Read' : item.delivered_by?.length ? 'Delivered' : 'Sent'
-                    }
-                    name={
-                      item.is_read || item.delivered_by?.length ? 'checkmark-done' : 'checkmark'
-                    }
-                    size={14}
-                    color={item.is_read ? theme.colors.TEXT_PRIMARY : theme.colors.LABEL}
-                    style={{ marginLeft: 4 }}
-                  />
-                )
-              )}
-            </View>
-          )}
-        </TouchableOpacity>
-        </View>
-        </View>
-      </View>
-      </Swipeable>
+      <MessageRow
+        item={item}
+        isMine={isMine}
+        replyTo={replyTo}
+        replyIsMine={!!replyTo && replyTo.sender_id === user?.id}
+        imgUrl={mediaType === 'image' ? resolved : null}
+        vidUrl={mediaType === 'video' ? resolved : null}
+        hasMedia={!!reference || !!item.local_asset}
+        isFocused={isFocused}
+        actions={rowActions}
+      />
     );
-  };
+  }, [user?.id, mediaUrls, messagesById, isFocused, theme, stylesheet]);
 
   const handleViewListing = useCallback(async () => {
     if (!meta) return;
@@ -1759,8 +1786,9 @@ function ChatContent() {
         ) : (
           <FlatList
             ref={flatListRef}
-            data={messagesWithDates}
-            ListHeaderComponent={
+            data={listData}
+            inverted
+            ListFooterComponent={
               id !== 'new' && messages.length >= 50 ? (
                 <TouchableOpacity
                   disabled={loadingOlder}
@@ -1777,29 +1805,25 @@ function ChatContent() {
             renderItem={renderMessage}
             contentContainerStyle={stylesheet.msgListContent}
             showsVerticalScrollIndicator={false}
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            initialNumToRender={18}
+            maxToRenderPerBatch={12}
+            updateCellsBatchingPeriod={30}
+            windowSize={11}
+            removeClippedSubviews={Platform.OS === 'android'}
+            maintainVisibleContentPosition={{ minIndexForVisible: 1, autoscrollToTopThreshold: 80 }}
             onScroll={(event) => {
-              const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-              autoScroll.current =
-                contentSize.height - contentOffset.y - layoutMeasurement.height < 100;
+              // Inverted: offset 0 is the newest message at the bottom.
+              autoScroll.current = event.nativeEvent.contentOffset.y < 100;
             }}
-            scrollEventThrottle={100}
-            onViewableItemsChanged={({ viewableItems }) => {
-              void acknowledge(
-                viewableItems.map((row) => row.item as Message).filter((row) => !!row.sender_id),
-                true
-              );
+            scrollEventThrottle={64}
+            onEndReachedThreshold={0.4}
+            onEndReached={() => {
+              if (id !== 'new' && messages.length >= 50 && !loadingOlder && !reachedStart.current) void loadOlder();
             }}
-            viewabilityConfig={{ itemVisiblePercentThreshold: 60, minimumViewTime: 500 }}
-            onContentSizeChange={() => {
-              if (autoScroll.current && messagesWithDates.length > 0) {
-                setTimeout(() => flatListRef.current?.scrollToEnd({ animated: false }), 50);
-              }
-            }}
-            onLayout={() => {
-              if (autoScroll.current && messagesWithDates.length > 0) {
-                setTimeout(() => flatListRef.current?.scrollToEnd({ animated: false }), 50);
-              }
-            }}
+            onViewableItemsChanged={onViewableItemsChanged}
+            viewabilityConfig={viewabilityConfig}
           />
         )}
 
@@ -2174,21 +2198,48 @@ const _stylesheet = StyleSheet.create((theme) => ({
   contextImage: { width: 44, height: 44, borderRadius: 8, marginRight: 10 },
   contextTitle: { fontSize: 13, fontWeight: '600' },
   contextPrice: { fontSize: 14, fontWeight: 'bold', marginTop: 2 },
-  msgListContent: { padding: 16, paddingBottom: 8, flexGrow: 1, justifyContent: 'flex-start' },
-  msgRow: { marginVertical: 4 },
+  msgListContent: { paddingHorizontal: 12, paddingVertical: 10, flexGrow: 1 },
+  msgRow: { marginVertical: 2, width: '100%' },
   msgRowLeft: { alignItems: 'flex-start' },
   msgRowRight: { alignItems: 'flex-end' },
+  // The width cap lives here, against the full-width row, never on the bubble itself.
+  bubbleWrap: { maxWidth: '80%' },
   bubble: {
-    maxWidth: '78%',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingLeft: 12,
+    paddingRight: 10,
+    paddingTop: 7,
+    paddingBottom: 7,
     borderRadius: 18,
   },
-  bubbleMine: { borderBottomRightRadius: 4 },
-  bubbleTheirs: { borderBottomLeftRadius: 4 },
-  bubbleText: { fontSize: 15, lineHeight: 21 },
+  bubbleMine: { borderBottomRightRadius: 6 },
+  bubbleTheirs: { borderBottomLeftRadius: 6 },
+  bubbleMediaOnly: { backgroundColor: 'transparent', borderWidth: 0, padding: 0, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 },
+  bubbleWithMedia: { paddingLeft: 4, paddingRight: 4, paddingTop: 4, paddingBottom: 6 },
+  bubbleText: { fontFamily: 'Inter', fontSize: 15, lineHeight: 20 },
+  bubbleTextWithMedia: { paddingHorizontal: 6 },
   bubbleTextMine: {},
-  bubbleTime: { fontSize: 10, marginTop: 3, alignSelf: 'flex-end' },
+  // Invisible copy of the time that reserves its space on the last line.
+  bubbleTimeSpacer: { fontFamily: 'Inter', fontSize: 11, color: 'transparent' },
+  bubbleMeta: { position: 'absolute', right: 10, bottom: 6, flexDirection: 'row', alignItems: 'center' },
+  bubbleTime: { fontFamily: 'Inter', fontSize: 11 },
+  bubbleImage: { width: 240, height: 300, borderRadius: 14 },
+  mediaPlaceholder: { width: 240, height: 200, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  mediaTime: { position: 'absolute', bottom: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 },
+  mediaTimeText: { fontSize: 11, color: '#FFFFFF', fontFamily: 'Inter' },
+  replyAction: { justifyContent: 'center', alignItems: 'center', width: 52 },
+  replyQuote: { borderLeftWidth: 3, paddingLeft: 8, paddingRight: 8, paddingVertical: 5, marginBottom: 5, borderRadius: 8 },
+  replyName: { fontSize: 12, fontFamily: 'Inter-SemiBold' },
+  replyText: { fontSize: 13, fontFamily: 'Inter', opacity: 0.85 },
+  dateChip: {
+    fontSize: 12,
+    fontFamily: 'Inter-Medium',
+    color: theme.colors.MUTED,
+    backgroundColor: theme.colors.SURFACE,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
