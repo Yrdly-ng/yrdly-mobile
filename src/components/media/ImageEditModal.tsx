@@ -17,6 +17,7 @@ import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { captureAppError } from '@/lib/telemetry';
 import type { MobileFile } from '@/lib/media/storage-service';
 import { centeredVideoCrop, moveVideoCrop, type VideoCrop } from '@/lib/media/video-editing';
+import { exportImageCrop } from '@/lib/media/crop-export';
 import { CropFrame } from './CropFrame';
 
 const presets = [
@@ -220,21 +221,9 @@ export function ImageEditModal({
       if (!FileSystem.cacheDirectory) throw new Error('Photo storage unavailable');
       const directory = FileSystem.cacheDirectory + 'yrdly-image-edits/';
       await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
-      const originX = Math.min(dimensions.width - 1, Math.max(0, Math.round(crop.x * dimensions.width)));
-      const originY = Math.min(dimensions.height - 1, Math.max(0, Math.round(crop.y * dimensions.height)));
-      const width = Math.max(1, Math.min(dimensions.width - originX, Math.round(crop.width * dimensions.width)));
-      const height = Math.max(1, Math.min(dimensions.height - originY, Math.round(crop.height * dimensions.height)));
       const png = file.type === 'image/png';
-      const output = await manipulateAsync(
-        source.uri,
-        [
-          { crop: { originX, originY, width, height } },
-          ...(Math.max(width, height) > 2048
-            ? [{ resize: width >= height ? { width: 2048 } : { height: 2048 } }]
-            : []),
-        ],
-        { compress: 0.88, format: png ? SaveFormat.PNG : SaveFormat.JPEG }
-      );
+      // Measured on the full-size photo, not the preview: see exportImageCrop.
+      const output = await exportImageCrop(source.uri, crop, { png });
       tempUri = output.uri;
       if (!mounted.current) return;
       outputUri = directory + Crypto.randomUUID() + (png ? '.png' : '.jpg');

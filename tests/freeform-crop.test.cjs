@@ -26,6 +26,7 @@ function mount(file, props) {
   const jsx = (type, props) => ({ type, props: props || {} });
   const noop = () => {};
   const metadata = { width: 800, height: 600, duration: 5 };
+  const releases = [];
   const player = { pause: noop, play: noop, addListener: () => ({ remove: noop }) };
   const native = Object.fromEntries(
     [
@@ -76,6 +77,30 @@ function mount(file, props) {
         calls.push({ operation: 'image-manipulate', uri, actions, options });
         return { uri: 'file:///edited.jpg', width: 240, height: 180 };
       },
+      // The real photo is 4x the size the preview reports, as on Android where the
+      // preview is decoded for the screen. Crops must be measured on the real photo.
+      ImageManipulator: {
+        manipulate: (source) => {
+          const actions = [];
+          const context = {
+            crop: (crop) => (actions.push({ crop }), context),
+            resize: (resize) => (actions.push({ resize }), context),
+            release: () => releases.push('context'),
+            renderAsync: async () => {
+              if (typeof source === 'string') return { width: 3200, height: 2400, release: () => releases.push('original') };
+              calls.push({ operation: 'image-manipulate', uri: source, actions });
+              return {
+                release: () => releases.push('image'),
+                saveAsync: async (options) => {
+                  calls.push({ operation: 'image-save', options });
+                  return { uri: 'file:///edited.jpg', width: 240, height: 180 };
+                },
+              };
+            },
+          };
+          return context;
+        },
+      },
       SaveFormat: { JPEG: 'jpeg', PNG: 'png' },
     },
     'expo-video': { VideoView: 'VideoView', useVideoPlayer: () => player },
@@ -124,6 +149,7 @@ function mount(file, props) {
       (name) => {
         if (name in mocks) return mocks[name];
         if (name === '@/lib/media/video-editing') return load('src/lib/media/video-editing.ts');
+        if (name === '@/lib/media/crop-export') return load('src/lib/media/crop-export.ts');
         throw Error('Unexpected dependency: ' + name);
       },
       module,
@@ -288,10 +314,11 @@ for (const media of ['Image', 'Video'])
       ? h.calls.find((call) => call.operation === 'image-manipulate').actions.find((action) => action.crop)?.crop
       : h.calls.find((call) => call.operation === 'video-export').edit.crop;
     if (media === 'Image') {
-      assert.equal(output.originX, Math.round(child.props.crop.x * 800));
-      assert.equal(output.originY, Math.round(child.props.crop.y * 600));
-      assert.equal(output.width, Math.round(child.props.crop.width * 800));
-      assert.equal(output.height, Math.round(child.props.crop.height * 600));
+      // Measured on the full 3200x2400 photo, not the 800x600 preview size.
+      assert.equal(output.originX, Math.round(child.props.crop.x * 3200));
+      assert.equal(output.originY, Math.round(child.props.crop.y * 2400));
+      assert.equal(output.width, Math.round(child.props.crop.width * 3200));
+      assert.equal(output.height, Math.round(child.props.crop.height * 2400));
     } else {
       for (const key of ['x', 'y', 'width', 'height'])
         assert.equal(output[key], child.props.crop[key]);
