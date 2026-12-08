@@ -26,6 +26,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
+import { useRecyclingState } from '@shopify/flash-list';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useEventListener } from 'expo';
 import { Ionicons, Entypo } from '@expo/vector-icons';
@@ -434,7 +435,9 @@ export const PostCard = React.memo(
     const [imageHeights, setImageHeights] = useState<Record<string, number>>({});
     const [mediaWidth, setMediaWidth] = useState(width);
     const imageDisplayWidth = mediaWidth;
-    const [isExpanded, setIsExpanded] = useState(false);
+    // FlashList reuses this card for other posts: these reset when the post changes, so a
+    // recycled card never opens expanded or on another post's third photo.
+    const [isExpanded, setIsExpanded] = useRecyclingState(false, [post.id]);
 
     const [likesCount, setLikesCount] = useState(post.liked_by?.length || 0);
     const [isLiked, setIsLiked] = useState(
@@ -481,7 +484,7 @@ export const PostCard = React.memo(
       };
     }, [post.id, currentUser?.id]);
 
-    const [activeImageIndex, setActiveImageIndex] = useState(0);
+    const [activeImageIndex, setActiveImageIndex] = useRecyclingState(0, [post.id]);
     const [isVideoMuted, setIsVideoMuted] = useState(true);
     const [videoAspectRatio, setVideoAspectRatio] = useState<number | null>(null);
     const [videoAspects, setVideoAspects] = useState<Record<string, number>>({});

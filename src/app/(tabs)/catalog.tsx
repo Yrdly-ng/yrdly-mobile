@@ -2,6 +2,7 @@ import { captureAppError } from '@/lib/telemetry';
 import { diagnosticMessage } from '@/lib/telemetry/diagnostics';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { FlashList, useRecyclingState } from '@shopify/flash-list';
 import {
   View,
   Text,
@@ -13,7 +14,6 @@ import {
   Dimensions,
   useWindowDimensions,
   Animated,
-  FlatList,
   ActivityIndicator,
   Alert,
   RefreshControl,
@@ -424,16 +424,15 @@ function MarketplaceSection({
 
   return (
     <View style={sStylesheet.sectionContainer}>
-      <FlatList
+      <FlashList
         key={columns}
         data={loading ? [] : items}
         keyExtractor={(i) => i.id}
         numColumns={columns}
         showsVerticalScrollIndicator={false}
-        columnWrapperStyle={columns === 2 ? { justifyContent: 'space-between' } : undefined}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 110, gap: 16 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 110 }}
         ListHeaderComponent={
-          <View style={{ gap: 12, paddingTop: 12, paddingBottom: 12 }}>
+          <View style={{ gap: 12, paddingTop: 12, paddingBottom: 28 }}>
             <View>
               <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 23, color: theme.colors.TEXT_PRIMARY }}>
                 Buy & sell nearby
@@ -487,8 +486,14 @@ function MarketplaceSection({
             </View>
           )
         }
-        renderItem={({ item }) => (
-          <View style={[sStylesheet.marketplaceCard, { width: columns === 1 ? '100%' : '48%' }]}>
+        renderItem={({ item, index }) => (
+          // FlashList gives each column an equal cell: the card fills it, with a 14pt gutter.
+          <View
+            style={[
+              sStylesheet.marketplaceCard,
+              columns === 2 && (index % 2 === 0 ? { marginRight: 7 } : { marginLeft: 7 }),
+            ]}
+          >
             <TouchableOpacity
               onPress={() => router.push(`/marketplace/${item.id}` as any)}
               activeOpacity={0.9}
@@ -763,9 +768,11 @@ function MarketplaceSection({
 
 function CatalogEventCard({ item, router, theme, sStylesheet }: any) {
   const { user } = useAuth();
-  const [saved, setSaved] = useState(false);
+  // Resets when FlashList hands this card another event.
+  const [saved, setSaved] = useRecyclingState(false, [item.id]);
 
   useEffect(() => {
+    let active = true;
     if (user && item.id) {
       supabase
         .from('event_bookmarks')
@@ -773,9 +780,14 @@ function CatalogEventCard({ item, router, theme, sStylesheet }: any) {
         .eq('event_id', item.id)
         .eq('user_id', user.id)
         .maybeSingle()
-        .then(({ data }) => setSaved(!!data));
+        .then(({ data }) => {
+          if (active) setSaved(!!data);
+        });
     }
-  }, [user, item.id]);
+    return () => {
+      active = false;
+    };
+  }, [user, item.id, setSaved]);
 
   const toggleSave = async () => {
     if (!user) return;
@@ -1049,7 +1061,7 @@ function EventsSection({
     !!(events[0]?.cover_image_url || events[0]?.image_urls?.[0]);
   return (
     <View style={eventUI.page}>
-      <FlatList
+      <FlashList
         data={showSpotlight ? events.slice(1) : events}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
@@ -1217,6 +1229,8 @@ function EventsSection({
 // ─── PLACES SECTION ──────────────────────────────────────────────────────────
 let placesChannelGeneration = 0;
 
+const PlaceGap = () => <View style={{ height: 18 }} />;
+
 function PlacesSection({
   currentLoc,
   search,
@@ -1300,13 +1314,14 @@ function PlacesSection({
 
   return (
     <View style={sStylesheet.sectionContainer}>
-      <FlatList
+      <FlashList
         data={loading ? [] : businesses}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100, gap: 18 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }}
+        ItemSeparatorComponent={PlaceGap}
         ListHeaderComponent={
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: 10, paddingBottom: 18 }}>
             <View style={[sStylesheet.placesHeader, { paddingHorizontal: 0 }]}>
               <Text style={businessUI.eyebrow}>THE LOCAL DIRECTORY</Text>
               <Text style={businessUI.title}>Good things. Close to home.</Text>
@@ -1944,7 +1959,7 @@ const stylesheet = StyleSheet.create((theme) => ({
   },
 
   marketplaceCard: {
-    width: '48%',
+    marginBottom: 16,
     backgroundColor: theme.colors.SURFACE,
     borderWidth: 1,
     borderColor: theme.colors.GLASS_BORDER,

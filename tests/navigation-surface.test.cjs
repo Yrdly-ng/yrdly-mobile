@@ -115,13 +115,13 @@ test('Community directory has a back path to Explore when opened from a deep lin
 test('Explore Marketplace keeps its title, category controls and listings in one vertical scroll surface', () => {
   const catalog = fs.readFileSync('src/app/(tabs)/catalog.tsx', 'utf8');
   const marketplace = catalog.slice(catalog.indexOf('function MarketplaceSection'), catalog.indexOf('// ─── EVENTS SECTION'));
-  assert.match(marketplace, /<FlatList/);
+  assert.match(marketplace, /<FlashList/);
   assert.match(marketplace, /ListHeaderComponent=/);
   assert.match(marketplace, /Buy & sell nearby/);
   assert.match(marketplace, /DiscoveryCategoryChips values=\{CATS\}/);
-  assert.match(marketplace, /renderItem=\{\(\{ item \}\)/);
-  // The primary listing surface is the FlatList; nested ScrollViews are allowed inside filter sheets/modals.
-  assert.match(marketplace, /<FlatList[\s\S]*ListHeaderComponent=[\s\S]*renderItem=/);
+  assert.match(marketplace, /renderItem=\{\(\{ item, index \}\)/);
+  // The primary listing surface is the FlashList; nested ScrollViews are allowed inside filter sheets/modals.
+  assert.match(marketplace, /<FlashList[\s\S]*ListHeaderComponent=[\s\S]*renderItem=/);
 });
 
 test('Businesses directories scroll as one list and the Explore Businesses tab omits the redundant slideshow', () => {
@@ -130,7 +130,7 @@ test('Businesses directories scroll as one list and the Explore Businesses tab o
   const places = catalog.slice(catalog.indexOf('function PlacesSection'), catalog.indexOf('// ─── MAIN EXPLORE TAB'));
   assert.doesNotMatch(catalog, /ParticipatingBusinessesShowcase/);
   assert.match(catalog, /activeTab === 'Businesses'[\s\S]*?<PlacesSection/);
-  assert.match(places, /<FlatList/);
+  assert.match(places, /<FlashList/);
   assert.match(places, /ListHeaderComponent=/);
   assert.match(businessHub, /const directoryHeader =/);
   assert.match(businessHub, /<FlatList[\s\S]*ListHeaderComponent=\{directoryHeader\}/);

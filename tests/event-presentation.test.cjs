@@ -103,6 +103,8 @@ test('actual event cards preserve readable identity and independent open/save ac
         if (name === 'react-native-unistyles')
           return { StyleSheet: { create: (fn) => fn(theme) }, useUnistyles: () => ({ theme }) };
         if (name === 'expo-image') return { Image: 'Image' };
+        // Outside a FlashList, recycling state behaves like useState.
+        if (name === '@shopify/flash-list') return { useRecyclingState: (initial) => hook(initial) };
         if (name === '@expo/vector-icons') return { Ionicons: 'Icon' };
         if (name.endsWith('/utils')) return { formatPrice: format };
         if (name.endsWith('/use-supabase-auth'))

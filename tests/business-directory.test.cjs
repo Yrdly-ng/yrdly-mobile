@@ -90,6 +90,8 @@ function fixture() {
     View: 'View',
     Text: 'Text',
     FlatList: 'FlatList',
+    FlashList: 'FlashList',
+    PlaceGap: 'PlaceGap',
     TouchableOpacity: 'Button',
     ActivityIndicator: 'Spinner',
     CategoryDropdown: 'CategoryDropdown',
@@ -158,7 +160,7 @@ const text = (tree) =>
     : tree && typeof tree === 'object'
       ? text(tree.props?.children)
       : String(tree ?? '');
-const findList = (tree) => nodes(tree).find((node) => node.type === 'FlatList');
+const findList = (tree) => nodes(tree).find((node) => node.type === 'FlashList');
 test('directory lists approved active local businesses and preserves actual storefront navigation', async () => {
   const app = fixture();
   app.render('shop');

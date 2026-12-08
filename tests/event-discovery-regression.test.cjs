@@ -158,6 +158,8 @@ async function mount(t, fixtures = rows, legacy = false, clock = now) {
     View: 'View',
     Text: 'Text',
     FlatList: 'FlatList',
+    FlashList: 'FlashList',
+    PlaceGap: 'PlaceGap',
     ScrollView: 'ScrollView',
     RefreshControl: 'RefreshControl',
     TouchableOpacity: 'Button',
@@ -178,7 +180,8 @@ async function mount(t, fixtures = rows, legacy = false, clock = now) {
   t.after(async () => {
     await act(async () => root.unmount());
   });
-  const list = () => root.root.findByType('FlatList');
+  // The Explore tab's events list is a FlashList; the older EventList component is a FlatList.
+  const list = () => root.root.find((node) => node.type === 'FlashList' || node.type === 'FlatList');
   const nodes = (tree) =>
     Array.isArray(tree)
       ? tree.flatMap(nodes)

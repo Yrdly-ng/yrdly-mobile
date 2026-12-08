@@ -66,6 +66,8 @@ function fixture() {
     View: 'View',
     Text: 'Text',
     FlatList: 'FlatList',
+    FlashList: 'FlashList',
+    PlaceGap: 'PlaceGap',
     ScrollView: 'ScrollView',
     RefreshControl: 'RefreshControl',
     TouchableOpacity: 'Button',
@@ -105,7 +107,7 @@ const text = (tree) =>
     : tree && typeof tree === 'object'
       ? text(tree.props?.children)
       : String(tree ?? '');
-const list = (tree) => nodes(tree).find((node) => node.type === 'FlatList');
+const list = (tree) => nodes(tree).find((node) => node.type === 'FlashList');
 
 test('event discovery shortcuts open real attendee and organizer routes', () => {
   const app = fixture();

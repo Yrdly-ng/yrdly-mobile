@@ -1,5 +1,6 @@
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
+import { useRecyclingState } from '@shopify/flash-list';
 import { View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,8 +35,9 @@ export function EventCard({ event, onPress, compact = false }: EventCardProps) {
   const { theme } = useUnistyles();
   const { width } = useWindowDimensions();
   const { user } = useAuth();
-  const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
+  // Reset when a FlashList hands this card another event.
+  const [saved, setSaved] = useRecyclingState(false, [event.id]);
+  const [saving, setSaving] = useRecyclingState(false, [event.id]);
   const title = event.title || 'Untitled event';
   const image = event.image_urls?.[0] || event.image_url;
   const date = getEventDateInfo(event.event_date);
@@ -46,7 +48,6 @@ export function EventCard({ event, onPress, compact = false }: EventCardProps) {
 
   useEffect(() => {
     let active = true;
-    setSaved(false);
     if (user?.id && event.id) {
       supabase
         .from('event_bookmarks')
@@ -61,7 +62,7 @@ export function EventCard({ event, onPress, compact = false }: EventCardProps) {
     return () => {
       active = false;
     };
-  }, [user?.id, event.id]);
+  }, [user?.id, event.id, setSaved]);
 
   const toggleSave = () => {
     if (!user || saving) return;
