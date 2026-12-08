@@ -39,7 +39,6 @@ import { useAppTheme } from '../../context/ThemeContext';
 import { formatPrice } from '../../lib/shared/utils';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
-import { GroupChatDetailsSheet } from '../../components/messages/GroupChatDetailsSheet';
 import { setActiveConversationId } from '../../lib/offline/active-chat-tracker';
 import { useVideoEditor, discardEditedVideo } from '@/hooks/media/use-video-editor';
 import { captureAppError, trackEvent, trackOnboardingMeaningfulAction } from '@/lib/telemetry';
@@ -70,7 +69,7 @@ interface Message {
 
 interface ConversationMeta {
   id: string;
-  type: 'friend' | 'marketplace' | 'briefcase' | 'event' | 'business' | 'group';
+  type: 'friend' | 'marketplace' | 'briefcase' | 'event' | 'business';
   title?: string | null;
   description?: string | null;
   avatar_url?: string | null;
@@ -183,11 +182,7 @@ function ChatContent() {
   }, [isFocused, id]);
 
   const [meta, setMeta] = useState<ConversationMeta | null>(null);
-  const [groupRole, setGroupRole] = useState<'owner' | 'admin' | 'member' | null>(null);
-  const [groupMemberNames, setGroupMemberNames] = useState<Record<string, string>>({});
-  const [groupMembers, setGroupMembers] = useState<Array<{ id: string; name: string; username?: string | null; avatar_url?: string | null }>>([]);
   const [replyToMessage, setReplyToMessage] = useState<Message | null>(null);
-  const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [otherUser, setOtherUser] = useState<{
     name: string;
     avatar_url: string | null;
@@ -206,10 +201,6 @@ function ChatContent() {
   const [loading, setLoading] = useState(true);
   useNotificationRouteAcknowledgement(!loading && !!meta && id !== 'new');
   const [inputText, setInputText] = useState('');
-  const mentionMatch = inputText.match(/(?:^|\s)@([a-zA-Z0-9_.-]*)$/);
-  const mentionSuggestions = meta?.type === 'group' && mentionMatch
-    ? groupMembers.filter((member) => !!member.username && member.id !== user?.id && member.username.toLowerCase().startsWith(mentionMatch[1].toLowerCase())).slice(0, 6)
-    : [];
   const [sending, setSending] = useState(false);
   const pendingMessages = useRef(new Map<string, Message>());
   const inFlightMessages = useRef(new Set<string>());
@@ -417,12 +408,8 @@ function ChatContent() {
     const { data } = await supabase.from('conversations').select('*').eq('id', id).single();
     if (context !== requestContext.current) return;
     if (data) {
-      if (data.type === 'group') {
-        setOtherUser(null);
-        void supabase.rpc('unhide_group_conversation', { p_conversation_id: data.id }).then(() => {});
-      }
       let resolvedMeta: ConversationMeta = { ...data };
-      const otherId = data.type === 'group' ? null : data.participant_ids?.find((pid: string) => pid !== user.id);
+      const otherId = data.participant_ids?.find((pid: string) => pid !== user.id);
 
       // If business chat and missing business name/image, attempt lookup
       if ((data.type === 'business' || data.type === 'briefcase' || data.business_id) && otherId) {
@@ -549,40 +536,12 @@ function ChatContent() {
   }, [fetchMeta]);
 
   useEffect(() => {
-    if (!user?.id || meta?.type !== 'group') {
-      setGroupRole(null);
-      setGroupMemberNames({});
-      setGroupMembers([]);
-      return;
-    }
-    let active = true;
-    void supabase.from('conversation_members')
-      .select('user_id,role')
-      .eq('conversation_id', meta.id)
-      .eq('status', 'active')
-      .then(async ({ data }) => {
-        if (!active) return;
-        const rows = data || [];
-        setGroupRole((rows.find((row: any) => row.user_id === user.id)?.role as 'owner' | 'admin' | 'member' | undefined) || null);
-        const ids = rows.map((row: any) => row.user_id);
-        const { data: profiles } = ids.length
-          ? await supabase.from('public_profiles').select('id,name,username,avatar_url').in('id', ids)
-          : { data: [] as any[] };
-        if (active) {
-          setGroupMemberNames(Object.fromEntries((profiles || []).map((profile: any) => [profile.id, profile.name || 'YRDLY member'])));
-          setGroupMembers((profiles || []).map((profile: any) => ({ id: profile.id, name: profile.name || 'YRDLY member', username: profile.username || null, avatar_url: profile.avatar_url || null })));
-        }
-      });
-    return () => { active = false; };
-  }, [meta?.id, meta?.type, user?.id]);
-
-  useEffect(() => {
     if (!id || id === 'new' || !user || !isFocused) return;
     supabase
       .from('notifications')
       .delete()
       .eq('user_id', user.id)
-      .in('type', ['message', 'group_message', 'group_invite', 'group_mention'])
+      .in('type', ['message'])
       .eq('related_id', id)
       .then();
   }, [id, user, isFocused]);
@@ -863,30 +822,26 @@ function ChatContent() {
           row.id === message.id ? { ...confirmed, local_status: 'sent' } : row
         )
       );
-      if (meta?.type !== 'group') {
-        void supabase
-          .from('conversations')
-          .update({
-            last_message_text: message.text,
-            updated_at: confirmed.created_at,
-            deleted_by: [],
-          })
-          .eq('id', currentConvId)
-          .then();
-      }
-      const recipient = meta?.type === 'group' ? null : meta?.participant_ids?.find((pid) => pid !== owner) || paramParticipantId;
+      void supabase
+        .from('conversations')
+        .update({
+          last_message_text: message.text,
+          updated_at: confirmed.created_at,
+          deleted_by: [],
+        })
+        .eq('id', currentConvId)
+        .then();
+      const recipient = meta?.participant_ids?.find((pid) => pid !== owner) || paramParticipantId;
       if (message.local_asset) {
         void discardEditedVideo(message.local_asset);
         void discardEditedImage(message.local_asset);
       }
       if (result.data) {
         void import('../../lib/notifications/notification-triggers')
-          .then(({ NotificationTriggers }) => meta?.type === 'group'
-            ? NotificationTriggers.onGroupMessageSent(currentConvId, message.id)
-            : recipient
-              ? NotificationTriggers.onMessageSent(recipient, currentConvId)
-              : Promise.resolve())
-          .catch((error) => captureAppError(error, 'chat.group_notification_delivery'));
+          .then(({ NotificationTriggers }) => recipient
+            ? NotificationTriggers.onMessageSent(recipient, currentConvId)
+            : Promise.resolve())
+          .catch((error) => captureAppError(error, 'chat.notification_delivery'));
       }
       if (id === 'new' && pendingMessages.current.size === 0 && inFlightMessages.current.size === 1)
         router.replace({ pathname: '/chat/[id]', params: { id: currentConvId } });
@@ -1102,8 +1057,7 @@ function ChatContent() {
     const msgTime = new Date(item.created_at).getTime();
     const now = new Date().getTime();
     const diffMins = (now - msgTime) / (1000 * 60);
-    const canDeleteForEveryone = (isMine && diffMins <= 15) ||
-      (!isMine && meta?.type === 'group' && (groupRole === 'owner' || groupRole === 'admin') && diffMins <= 30);
+    const canDeleteForEveryone = isMine && diffMins <= 15;
 
     const options: import('react-native').AlertButton[] = [
       {
@@ -1191,7 +1145,7 @@ function ChatContent() {
       return (
         <View style={{ alignItems: 'center', paddingVertical: 7, paddingHorizontal: 24 }}>
           <Text style={{ color: theme.colors.LABEL, fontSize: 11, textAlign: 'center', backgroundColor: theme.colors.SURFACE_ALT, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16 }}>
-            {item.text || 'Group update'}
+            {item.text || 'Update'}
           </Text>
         </View>
       );
@@ -1203,8 +1157,6 @@ function ChatContent() {
     }
 
     const isMine = item.sender_id === user?.id;
-    const senderName = meta?.type === 'group' && !isMine ? groupMemberNames[item.sender_id] || 'YRDLY member' : null;
-    const senderAvatar = meta?.type === 'group' && !isMine ? groupMembers.find((member) => member.id === item.sender_id)?.avatar_url : null;
     const msgText = item.text || item.content || '';
     const reference = item.media_url || item.image_url || item.video_url;
     const mediaType =
@@ -1237,24 +1189,8 @@ function ChatContent() {
         enabled={!item.isDateHeader && item.message_type !== 'system'}
       >
       <View style={[stylesheet.msgRow, isMine ? stylesheet.msgRowRight : stylesheet.msgRowLeft]}>
-        <View style={!isMine && senderName ? { flexDirection: 'row', alignItems: 'flex-end', gap: 7, maxWidth: '100%' } : undefined}>
-        {!isMine && senderName ? (
-          senderAvatar ? (
-            <Image
-              source={{ uri: senderAvatar }}
-              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.colors.SURFACE_ALT, marginBottom: 4 }}
-              contentFit="cover"
-            />
-          ) : (
-            <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.colors.SURFACE_ALT, marginBottom: 4, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 12, fontWeight: '700' }}>{senderName.charAt(0).toUpperCase()}</Text>
-            </View>
-          )
-        ) : null}
-        <View style={!isMine && senderName ? { flex: 1, alignItems: 'flex-start' } : undefined}>
-        {!isMine && senderName ? (
-          <Text style={{ color: theme.colors.LABEL, fontSize: 11, marginLeft: 8, marginBottom: 3 }}>{senderName}</Text>
-        ) : null}
+        <View>
+        <View>
         <TouchableOpacity
           activeOpacity={0.9}
           onLongPress={() => handleMessageLongPress(item)}
@@ -1282,7 +1218,7 @@ function ChatContent() {
             const original = messages.find((candidate) => candidate.id === item.reply_to_message_id);
             return original ? (
               <View style={{ borderLeftWidth: 3, borderLeftColor: isMine ? 'rgba(0,0,0,0.45)' : theme.colors.G, paddingLeft: 8, paddingVertical: 4, marginBottom: 6, backgroundColor: isMine ? 'rgba(0,0,0,0.06)' : theme.colors.SURFACE_ALT, borderRadius: 6 }}>
-                <Text numberOfLines={1} style={{ color: isMine ? theme.colors.DARK : theme.colors.G, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>{groupMemberNames[original.sender_id] || (original.sender_id === user?.id ? 'You' : 'Reply')}</Text>
+                <Text numberOfLines={1} style={{ color: isMine ? theme.colors.DARK : theme.colors.G, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>{original.sender_id === user?.id ? 'You' : 'Reply'}</Text>
                 <Text numberOfLines={2} style={{ color: isMine ? theme.colors.DARK : theme.colors.TEXT_PRIMARY, fontSize: 12 }}>{original.text || 'Attachment'}</Text>
               </View>
             ) : null;
@@ -1560,16 +1496,12 @@ function ChatContent() {
 
   const isBusinessChat =
     meta?.type === 'briefcase' || meta?.type === 'business' || !!meta?.business_id;
-  const title = meta?.type === 'group'
-    ? meta.title || 'Group chat'
-    : isBusinessChat
-      ? meta?.business_name || meta?.item_title || otherUser?.name || 'Business'
-      : otherUser?.name || 'Chat';
-  const displayAvatar = meta?.type === 'group'
-    ? meta.avatar_url
-    : isBusinessChat
-      ? meta?.business_image || meta?.item_image || otherUser?.avatar_url
-      : otherUser?.avatar_url;
+  const title = isBusinessChat
+    ? meta?.business_name || meta?.item_title || otherUser?.name || 'Business'
+    : otherUser?.name || 'Chat';
+  const displayAvatar = isBusinessChat
+    ? meta?.business_image || meta?.item_image || otherUser?.avatar_url
+    : otherUser?.avatar_url;
 
   return (
     <KeyboardAvoidingView
@@ -1623,9 +1555,7 @@ function ChatContent() {
             marginHorizontal: 8,
           }}
           onPress={() => {
-            if (meta?.type === 'group') {
-              setShowGroupDetails(true);
-            } else if (isBusinessChat && meta?.business_id) {
+            if (isBusinessChat && meta?.business_id) {
               router.push(`/businesses/${meta.business_id}` as any);
             } else {
               const otherId = meta?.participant_ids?.find((pid: string) => pid !== user?.id);
@@ -1674,7 +1604,7 @@ function ChatContent() {
               {!isBusinessChat && otherUser?.phone_verified && <VerifiedBadge size={15} />}
             </View>
             <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.LABEL }}>
-              {meta?.type === 'group' ? `${meta.participant_ids.length} members · Group chat` : `@${otherUser?.username || otherUser?.name || 'user'}`}
+              {`@${otherUser?.username || otherUser?.name || 'user'}`}
             </Text>
           </View>
         </TouchableOpacity>
@@ -1692,10 +1622,6 @@ function ChatContent() {
               alignItems: 'center',
             }}
             onPress={() => {
-              if (meta?.type === 'group') {
-                setShowGroupDetails(true);
-                return;
-              }
               Alert.alert('Options', '', [
                 { text: 'Cancel', style: 'cancel' },
                 {
@@ -1736,18 +1662,6 @@ function ChatContent() {
           </TouchableOpacity>
         )}
       </View>
-
-      {meta?.type === 'group' && user && (
-        <GroupChatDetailsSheet
-          visible={showGroupDetails}
-          onClose={() => setShowGroupDetails(false)}
-          conversationId={meta.id}
-          currentUserId={user.id}
-          theme={theme}
-          onUpdated={() => { void fetchMeta(); }}
-          onLeave={() => router.replace('/(tabs)/messages' as any)}
-        />
-      )}
 
       {/* Item context banner */}
       {meta?.item_title && (
@@ -1954,25 +1868,10 @@ function ChatContent() {
             {replyToMessage && (
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 7, marginBottom: 6, borderLeftWidth: 3, borderLeftColor: theme.colors.G, backgroundColor: theme.colors.SURFACE_ALT, borderRadius: 8 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>Replying to {groupMemberNames[replyToMessage.sender_id] || (replyToMessage.sender_id === user?.id ? 'yourself' : 'message')}</Text>
+                  <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>Replying to {replyToMessage.sender_id === user?.id ? 'yourself' : 'message'}</Text>
                   <Text numberOfLines={1} style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 12 }}>{replyToMessage.text || 'Attachment'}</Text>
                 </View>
                 <TouchableOpacity onPress={() => setReplyToMessage(null)} accessibilityLabel="Cancel reply"><Ionicons name="close" size={18} color={theme.colors.LABEL} /></TouchableOpacity>
-              </View>
-            )}
-            {mentionSuggestions.length > 0 && (
-              <View style={{ marginBottom: 6, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER, backgroundColor: theme.colors.SURFACE, overflow: 'hidden' }}>
-                {mentionSuggestions.map((member) => (
-                  <TouchableOpacity key={member.id} onPress={() => {
-                    const match = inputText.match(/(?:^|\s)@([a-zA-Z0-9_.-]*)$/);
-                    if (!match) return;
-                    const tokenStart = inputText.lastIndexOf('@');
-                    setInputText(inputText.slice(0, tokenStart) + '@' + member.username + ' ');
-                  }} style={{ paddingHorizontal: 12, paddingVertical: 9, flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold', fontSize: 13 }}>{member.name}</Text>
-                    <Text style={{ color: theme.colors.ACTION, fontSize: 12 }}>@{member.username}</Text>
-                  </TouchableOpacity>
-                ))}
               </View>
             )}
             {editingMessage && (
@@ -2018,7 +1917,7 @@ function ChatContent() {
                   maxHeight: 96,
                   padding: 0,
                 }}
-                placeholder={meta?.type === "group" ? "Message… use @username to mention" : "Message…"}
+                placeholder="Message…"
                 placeholderTextColor={theme.colors.LABEL}
                 value={inputText}
                 onChangeText={setInputText}

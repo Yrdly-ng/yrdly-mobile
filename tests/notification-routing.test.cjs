@@ -445,15 +445,6 @@ test('daily-question destinations keep the original question across typed, URL-o
 });
 
 
-test('group message push notifications open the matching group conversation', () => {
-  const destination = route({
-    type: 'group_message',
-    relatedId: 'fortnite-conversation',
-    relatedType: 'conversation',
-  });
-  assert.equal(destination, '/chat/fortnite-conversation');
-});
-
 test('winner approval notifications route directly to the private claim screen',()=>{
  const route=fs.readFileSync('src/lib/notifications/notification-routing.ts','utf8');
  assert.match(route,/daily-challenge-winner-claim\?winnerId=/);

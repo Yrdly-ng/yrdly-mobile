@@ -24,10 +24,6 @@ export type NotificationType =
   | 'friend_request_declined'
   | 'new_follower'
   | 'message'
-  | 'group_message'
-  | 'group_invite'
-  | 'group_update'
-  | 'group_mention'
   | 'message_reaction'
   | 'post_like'
   | 'post_comment'
@@ -104,14 +100,6 @@ export class NotificationService {
   static async createNotification(params: CreateNotificationParams): Promise<string> {
     const result = await api.post<{ id: string }>('/api/notifications/actor', params);
     return result.id;
-  }
-
-  static async createGroupMessageNotifications(conversationId: string, messageId: string): Promise<void> {
-    await api.post('/api/notifications/group-message', { conversationId, messageId });
-  }
-
-  static async createGroupEventNotifications(conversationId: string, action: string): Promise<void> {
-    await api.post('/api/notifications/group-event', { conversationId, action });
   }
 
   /**
