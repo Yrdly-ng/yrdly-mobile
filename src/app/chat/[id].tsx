@@ -15,10 +15,10 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
-  Keyboard,
   type ViewToken,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardChatScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { ChatDraftField, ChatSendButton, createChatDraft } from '../../components/chat/ChatComposer';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
@@ -377,7 +377,8 @@ function ChatContent() {
   );
   const [loading, setLoading] = useState(true);
   useNotificationRouteAcknowledgement(!loading && !!meta && id !== 'new');
-  const [inputText, setInputText] = useState('');
+  // Typed text lives in a small store so a keystroke re-renders only the field.
+  const [draft] = useState(createChatDraft);
   const [sending, setSending] = useState(false);
   const pendingMessages = useRef(new Map<string, Message>());
   const inFlightMessages = useRef(new Set<string>());
@@ -499,22 +500,34 @@ function ChatContent() {
     return result;
   }, [messages]);
 
-  // iOS Keyboard Gap Fix
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
-  useEffect(() => {
-    const showSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      () => setKeyboardVisible(true)
-    );
-    const hideSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => setKeyboardVisible(false)
-    );
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
+  // The composer rides on the keyboard (KeyboardStickyView) and the messages lift with it
+  // (KeyboardChatScrollView). Both move on the UI thread every frame, so nothing re-renders
+  // or re-measures while the keyboard opens. Closed, the composer keeps the home-indicator
+  // space below it; open, it sits 10pt above the keyboard.
+  const composerBottom = Math.max(insets.bottom, 24);
+  const composerLift = composerBottom - 10;
+  // iOS lifts an inverted list with a top content inset, so the newest message sits at
+  // offset -inset instead of 0. Android's inset is synthetic and never shows in offsets.
+  const listInsetTop = useRef(0);
+  const scrollToNewest = useCallback(() => {
+    flatListRef.current?.scrollToOffset({
+      offset: Platform.OS === 'ios' ? -listInsetTop.current : 0,
+      animated: true,
+    });
   }, []);
+  const renderChatScroll = useCallback(
+    (props: React.ComponentProps<typeof KeyboardChatScrollView>) => (
+      <KeyboardChatScrollView
+        {...props}
+        inverted
+        offset={composerLift}
+        onContentInsetChange={(inset) => {
+          listInsetTop.current = inset.top;
+        }}
+      />
+    ),
+    [composerLift]
+  );
 
   useEffect(() => {
     pendingMessages.current.clear();
@@ -524,7 +537,7 @@ function ChatContent() {
     setMessages([]);
     setOtherUser(null);
     setMeta(null);
-    setInputText('');
+    draft.set('');
     setEditingMessage(null);
     autoScroll.current = true;
     newConversationId.current = null;
@@ -754,7 +767,7 @@ function ChatContent() {
               : [...previous, confirmed];
           });
           if (autoScroll.current)
-            requestAnimationFrame(() => flatListRef.current?.scrollToOffset({ offset: 0, animated: true }));
+            requestAnimationFrame(scrollToNewest);
 
           // Arrival proves delivery. Read acknowledgement waits for visible rows.
           void acknowledge([payload.new as Message]);
@@ -1047,7 +1060,7 @@ function ChatContent() {
   const sendMessage = async () => {
     if (
       submitting.current ||
-      !inputText.trim() ||
+      !draft.get().trim() ||
       !user ||
       !id ||
       sending ||
@@ -1059,8 +1072,8 @@ function ChatContent() {
     queueMicrotask(() => {
       submitting.current = false;
     });
-    const body = inputText.trim();
-    setInputText('');
+    const body = draft.get().trim();
+    draft.set('');
     if (editingMessage) {
       setSending(true);
       try {
@@ -1080,7 +1093,7 @@ function ChatContent() {
               : editErr.message?.includes('sender')
                 ? 'You can only edit your own messages.'
                 : 'Failed to edit message. Please try again.';
-            setInputText(body);
+            draft.set(body);
             Alert.alert('Cannot Edit', msg);
             setSending(false);
             return;
@@ -1095,7 +1108,7 @@ function ChatContent() {
           return;
         }
       } catch {
-        setInputText(body);
+        draft.set(body);
         Alert.alert('Could not edit', 'Please try again.');
       } finally {
         setSending(false);
@@ -1116,7 +1129,7 @@ function ChatContent() {
     persistOutbox();
     autoScroll.current = true;
     setMessages((previous) => [...previous, message]);
-    requestAnimationFrame(() => flatListRef.current?.scrollToOffset({ offset: 0, animated: true }));
+    requestAnimationFrame(scrollToNewest);
     void deliverMessage(message);
   };
 
@@ -1264,7 +1277,7 @@ function ChatContent() {
         text: 'Edit',
         onPress: () => {
           setEditingMessage(item);
-          setInputText((item.text || item.content || '').replace(' (Edited)', ''));
+          draft.set((item.text || item.content || '').replace(' (Edited)', ''));
         },
       });
     }
@@ -1531,11 +1544,7 @@ function ChatContent() {
     : otherUser?.avatar_url;
 
   return (
-    <KeyboardAvoidingView
-      style={[stylesheet.container, { backgroundColor: theme.colors.DARK, paddingTop: insets.top }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={0}
-    >
+    <View style={[stylesheet.container, { backgroundColor: theme.colors.DARK, paddingTop: insets.top }]}>
       {videoEditor}
       {/* Header */}
       <View
@@ -1788,6 +1797,7 @@ function ChatContent() {
             ref={flatListRef}
             data={listData}
             inverted
+            renderScrollComponent={renderChatScroll}
             ListFooterComponent={
               id !== 'new' && messages.length >= 50 ? (
                 <TouchableOpacity
@@ -1815,7 +1825,9 @@ function ChatContent() {
             maintainVisibleContentPosition={{ minIndexForVisible: 1, autoscrollToTopThreshold: 80 }}
             onScroll={(event) => {
               // Inverted: offset 0 is the newest message at the bottom.
-              autoScroll.current = event.nativeEvent.contentOffset.y < 100;
+              const fromNewest =
+                event.nativeEvent.contentOffset.y + (Platform.OS === 'ios' ? listInsetTop.current : 0);
+              autoScroll.current = fromNewest < 100;
             }}
             scrollEventThrottle={64}
             onEndReachedThreshold={0.4}
@@ -1828,164 +1840,106 @@ function ChatContent() {
         )}
 
         {/* Input */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'flex-end',
-            paddingHorizontal: 16,
-            paddingTop: 12,
-            paddingBottom: keyboardVisible ? 10 : Math.max(insets.bottom, 24),
-            backgroundColor: theme.colors.DARK,
-            borderTopWidth: 1,
-            borderTopColor: theme.colors.GLASS_BORDER,
-            gap: 12,
-          }}
-        >
-          <TouchableOpacity
+        <KeyboardStickyView offset={{ closed: 0, opened: composerLift }}>
+          <View
             style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: theme.colors.SURFACE_ALT,
-              borderWidth: 1,
-              borderColor: theme.colors.GLASS_BORDER,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-            onPress={pickMedia}
-            disabled={uploadingMedia}
-          >
-            {uploadingMedia ? (
-              <ActivityIndicator size="small" color={theme.colors.ACTION} />
-            ) : (
-              <Feather name="plus" size={18} color={theme.colors.MUTED} />
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Choose a GIF"
-            onPress={() => {
-              setGifQuery('');
-              setGifError('');
-              setGifPickerVisible(true);
-            }}
-            disabled={uploadingMedia || !!sendingGifId}
-            style={{
-              height: 40,
-              paddingHorizontal: 10,
-              borderRadius: 14,
-              backgroundColor: theme.colors.SURFACE_ALT,
-              borderWidth: 1,
-              borderColor: theme.colors.GLASS_BORDER,
-              justifyContent: 'center',
-              alignItems: 'center',
-              opacity: uploadingMedia || sendingGifId ? 0.5 : 1,
+              flexDirection: 'row',
+              alignItems: 'flex-end',
+              paddingHorizontal: 16,
+              paddingTop: 12,
+              paddingBottom: composerBottom,
+              backgroundColor: theme.colors.DARK,
+              borderTopWidth: 1,
+              borderTopColor: theme.colors.GLASS_BORDER,
+              gap: 12,
             }}
           >
-            <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit-Bold', fontSize: 12 }}>
-              GIF
-            </Text>
-          </TouchableOpacity>
-
-          <View style={{ flex: 1, flexDirection: 'column' }}>
-            {replyToMessage && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 7, marginBottom: 6, borderLeftWidth: 3, borderLeftColor: theme.colors.G, backgroundColor: theme.colors.SURFACE_ALT, borderRadius: 8 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>Replying to {replyToMessage.sender_id === user?.id ? 'yourself' : 'message'}</Text>
-                  <Text numberOfLines={1} style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 12 }}>{replyToMessage.text || 'Attachment'}</Text>
-                </View>
-                <TouchableOpacity onPress={() => setReplyToMessage(null)} accessibilityLabel="Cancel reply"><Ionicons name="close" size={18} color={theme.colors.LABEL} /></TouchableOpacity>
-              </View>
-            )}
-            {editingMessage && (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: 6,
-                  paddingHorizontal: 4,
-                }}
-              >
-                <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>
-                  Editing message
-                </Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    setEditingMessage(null);
-                    setInputText('');
-                  }}
-                >
-                  <Ionicons name="close-circle" size={16} color={theme.colors.LABEL} />
-                </TouchableOpacity>
-              </View>
-            )}
-            <View
+            <TouchableOpacity
               style={{
-                backgroundColor: theme.colors.SURFACE_ALT,
-                borderWidth: 1,
-                borderColor: inputText.trim()
-                  ? 'rgba(130,219,126,0.22)'
-                  : theme.colors.GLASS_BORDER,
-                borderRadius: 22,
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-              }}
-            >
-              <TextInput
-                style={{
-                  color: theme.colors.TEXT_PRIMARY,
-                  fontFamily: 'Inter-Regular',
-                  fontSize: 15,
-                  maxHeight: 96,
-                  padding: 0,
-                }}
-                placeholder="Message…"
-                placeholderTextColor={theme.colors.LABEL}
-                value={inputText}
-                onChangeText={setInputText}
-                multiline
-                onSubmitEditing={sendMessage}
-              />
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={[
-              {
                 width: 40,
                 height: 40,
                 borderRadius: 20,
+                backgroundColor: theme.colors.SURFACE_ALT,
                 borderWidth: 1,
+                borderColor: theme.colors.GLASS_BORDER,
                 justifyContent: 'center',
                 alignItems: 'center',
-              },
-              inputText.trim()
-                ? { backgroundColor: theme.colors.G, borderColor: theme.colors.G }
-                : {
-                    backgroundColor: theme.colors.SURFACE_ALT,
-                    borderColor: theme.colors.GLASS_BORDER,
-                  },
-            ]}
-            onPress={sendMessage}
-            disabled={!inputText.trim() || sending}
-          >
-            {sending ? (
-              <ActivityIndicator
-                size="small"
-                color={inputText.trim() ? '#000' : theme.colors.MUTED}
-              />
-            ) : (
-              <Feather
-                name="send"
-                size={16}
-                color={inputText.trim() ? '#000' : theme.colors.MUTED}
-                style={{ marginLeft: -2, marginTop: 2 }}
-              />
-            )}
-          </TouchableOpacity>
-        </View>
+              }}
+              onPress={pickMedia}
+              disabled={uploadingMedia}
+            >
+              {uploadingMedia ? (
+                <ActivityIndicator size="small" color={theme.colors.ACTION} />
+              ) : (
+                <Feather name="plus" size={18} color={theme.colors.MUTED} />
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Choose a GIF"
+              onPress={() => {
+                setGifQuery('');
+                setGifError('');
+                setGifPickerVisible(true);
+              }}
+              disabled={uploadingMedia || !!sendingGifId}
+              style={{
+                height: 40,
+                paddingHorizontal: 10,
+                borderRadius: 14,
+                backgroundColor: theme.colors.SURFACE_ALT,
+                borderWidth: 1,
+                borderColor: theme.colors.GLASS_BORDER,
+                justifyContent: 'center',
+                alignItems: 'center',
+                opacity: uploadingMedia || sendingGifId ? 0.5 : 1,
+              }}
+            >
+              <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit-Bold', fontSize: 12 }}>
+                GIF
+              </Text>
+            </TouchableOpacity>
+
+            <View style={{ flex: 1, flexDirection: 'column' }}>
+              {replyToMessage && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 7, marginBottom: 6, borderLeftWidth: 3, borderLeftColor: theme.colors.G, backgroundColor: theme.colors.SURFACE_ALT, borderRadius: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>Replying to {replyToMessage.sender_id === user?.id ? 'yourself' : 'message'}</Text>
+                    <Text numberOfLines={1} style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 12 }}>{replyToMessage.text || 'Attachment'}</Text>
+                  </View>
+                  <TouchableOpacity onPress={() => setReplyToMessage(null)} accessibilityLabel="Cancel reply"><Ionicons name="close" size={18} color={theme.colors.LABEL} /></TouchableOpacity>
+                </View>
+              )}
+              {editingMessage && (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 6,
+                    paddingHorizontal: 4,
+                  }}
+                >
+                  <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>
+                    Editing message
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setEditingMessage(null);
+                      draft.set('');
+                    }}
+                  >
+                    <Ionicons name="close-circle" size={16} color={theme.colors.LABEL} />
+                  </TouchableOpacity>
+                </View>
+              )}
+              <ChatDraftField draft={draft} onSubmit={sendMessage} />
+            </View>
+
+            <ChatSendButton draft={draft} sending={sending} onPress={sendMessage} />
+          </View>
+        </KeyboardStickyView>
       </View>
 
       <ImageViewing
@@ -2167,7 +2121,7 @@ function ChatContent() {
           </View>
         </View>
       </Modal>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
