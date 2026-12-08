@@ -17,6 +17,14 @@ interface EventCardProps {
   compact?: boolean;
 }
 
+/** Outside the component so the React Compiler can optimise EventCard (it skips try/finally). */
+async function setEventBookmark(eventId: string, userId: string, saved: boolean) {
+  const { error } = saved
+    ? await supabase.from('event_bookmarks').insert({ event_id: eventId, user_id: userId })
+    : await supabase.from('event_bookmarks').delete().match({ event_id: eventId, user_id: userId });
+  return !error;
+}
+
 export function EventCardCompact(props: EventCardProps) {
   return <EventCard {...props} compact />;
 }
@@ -55,24 +63,17 @@ export function EventCard({ event, onPress, compact = false }: EventCardProps) {
     };
   }, [user?.id, event.id]);
 
-  const toggleSave = async () => {
+  const toggleSave = () => {
     if (!user || saving) return;
     const next = !saved;
     setSaving(true);
     setSaved(next);
-    try {
-      const { error } = next
-        ? await supabase.from('event_bookmarks').insert({ event_id: event.id, user_id: user.id })
-        : await supabase
-            .from('event_bookmarks')
-            .delete()
-            .match({ event_id: event.id, user_id: user.id });
-      if (error) setSaved(!next);
-    } catch {
-      setSaved(!next);
-    } finally {
-      setSaving(false);
-    }
+    setEventBookmark(event.id, user.id, next)
+      .then((ok) => {
+        if (!ok) setSaved(!next);
+      })
+      .catch(() => setSaved(!next))
+      .finally(() => setSaving(false));
   };
 
   const saveButton = !!user && (

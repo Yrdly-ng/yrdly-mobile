@@ -14,7 +14,8 @@ test('long names shrink to one line and keep the badge beside them', () => {
 
 test('time comes first and time · place stay on one line', () => {
   const meta = header.slice(header.indexOf('marginTop: 2'));
-  assert.ok(meta.indexOf('timeAgo(') < meta.indexOf('post.ward'), 'time is never the part that gets cut');
+  assert.ok(meta.indexOf('timeAgo(') < meta.indexOf('postPlace'), 'time is never the part that gets cut');
   assert.match(meta, /\.join\(' · '\)/);
   assert.match(header, /<Text\s+numberOfLines=\{1\}\s+style=\{\{\s*marginTop: 2/);
+  assert.match(card, /const postPlace = \[postWard, postArea\]\.filter\(Boolean\)\.join\(', '\) \|\| '@neighbour'/);
 });

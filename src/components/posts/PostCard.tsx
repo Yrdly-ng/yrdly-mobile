@@ -346,6 +346,73 @@ function MarketplaceFeedCollage({
   );
 }
 
+type PostLikeResult = { liked_by?: string[] | null; is_liked: boolean; likes_count: number } | null;
+
+// Network calls live outside the component so the React Compiler can optimise PostCard:
+// it skips any component whose body has try/finally, a throw inside try, or import().
+async function togglePostLikeRemote(postId: string, userId: string): Promise<PostLikeResult> {
+  const { data, error } = await supabase.rpc('toggle_post_like', {
+    p_post_id: postId,
+    p_user_id: userId,
+  });
+  if (error) throw error;
+  return data as PostLikeResult;
+}
+
+function notifyPostLike(postId: string, userId: string, liked: boolean) {
+  void import('../../lib/notifications/notification-triggers')
+    .then(({ NotificationTriggers }) =>
+      liked
+        ? NotificationTriggers.onPostLiked(postId, userId)
+        : NotificationTriggers.onPostUnliked(postId, userId)
+    )
+    .catch(() => {});
+}
+
+async function setPostBookmarkRemote(postId: string, userId: string, saved: boolean) {
+  const result = saved
+    ? await supabase.from('post_bookmarks').insert({ post_id: postId, user_id: userId })
+    : await supabase.from('post_bookmarks').delete().match({ post_id: postId, user_id: userId });
+  // 23505: already saved, which is what the user asked for.
+  if (result.error && !(saved && result.error.code === '23505')) throw result.error;
+}
+
+async function deletePostEverywhere(postId: string) {
+  await Promise.allSettled([
+    supabase.from('comments').delete().eq('post_id', postId),
+    supabase.from('post_likes').delete().eq('post_id', postId),
+    supabase.from('saved_posts').delete().eq('post_id', postId),
+    supabase.from('notifications').delete().eq('post_id', postId),
+    supabase.from('moderation_queue').delete().eq('content_id', postId).eq('table_name', 'posts'),
+  ]);
+  const { error } = await supabase.from('posts').delete().eq('id', postId);
+  if (error) throw error;
+}
+
+/** Opens the share sheet; resolves true when the user actually shared. */
+async function sharePostLink(post: Post) {
+  const shareKind =
+    post.category === 'For Sale' || post.category === 'Giveaway'
+      ? 'marketplace'
+      : post.category === 'Event'
+        ? 'events'
+        : 'posts';
+  const shareUrl = `https://app.yrdly.ng/${shareKind}/${post.id}`;
+  const title = post.title || (post.text ? post.text.substring(0, 60) : 'Check this post out');
+
+  // Include URL in message body so WhatsApp and other apps render it
+  // as a tappable deep link on both iOS and Android
+  const result = await Share.share(
+    {
+      message: Platform.OS === 'android' ? `${title}\n${shareUrl}` : title,
+      url: shareUrl, // iOS-only field, ignored on Android
+      title: 'YRDLY Post',
+    },
+    { dialogTitle: 'Share post' }
+  );
+  return result.action === Share.sharedAction;
+}
+
 export const PostCard = React.memo(
   function PostCard({
     post,
@@ -543,17 +610,21 @@ export const PostCard = React.memo(
     };
 
     const triggerHeartAnimation = () => {
-      heartScale.value = withSequence(
-        withTiming(0, { duration: 0 }),
-        withSpring(1.2, { damping: 10, stiffness: 100 }),
-        withTiming(1, { duration: 100 }),
-        withTiming(0, { duration: 200 })
+      heartScale.set(
+        withSequence(
+          withTiming(0, { duration: 0 }),
+          withSpring(1.2, { damping: 10, stiffness: 100 }),
+          withTiming(1, { duration: 100 }),
+          withTiming(0, { duration: 200 })
+        )
       );
-      heartOpacity.value = withSequence(
-        withTiming(0, { duration: 0 }),
-        withTiming(1, { duration: 100 }),
-        withTiming(1, { duration: 400 }),
-        withTiming(0, { duration: 200 })
+      heartOpacity.set(
+        withSequence(
+          withTiming(0, { duration: 0 }),
+          withTiming(1, { duration: 100 }),
+          withTiming(1, { duration: 400 }),
+          withTiming(0, { duration: 200 })
+        )
       );
     };
 
@@ -599,92 +670,77 @@ export const PostCard = React.memo(
       }
     };
 
-    const handleLike = async () => {
+    const handleLike = () => {
       if (!allowSocial || !currentUser || likePending.current) return;
       likePending.current = true;
 
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const newIsLiked = !isLiked;
       if (newIsLiked) {
-        likePop.value = withSequence(
-          withTiming(1.35, { duration: 120 }),
-          withSpring(1, { damping: 8, stiffness: 220 })
+        likePop.set(
+          withSequence(
+            withTiming(1.35, { duration: 120 }),
+            withSpring(1, { damping: 8, stiffness: 220 })
+          )
         );
       }
       setIsLiked(newIsLiked);
       setLikesCount((prev) => (newIsLiked ? prev + 1 : prev - 1));
       if (onLike) onLike();
 
-      try {
-        const { data, error } = await supabase.rpc('toggle_post_like', {
-          p_post_id: post.id,
-          p_user_id: currentUser.id,
+      togglePostLikeRemote(post.id, currentUser.id)
+        .then((data) => {
+          const newLikedBy = (data?.liked_by || []) as string[];
+          if (data) {
+            setIsLiked(data.is_liked);
+            setLikesCount(data.likes_count);
+          }
+
+          localCache.updatePost(post.id, { liked_by: newLikedBy });
+          DeviceEventEmitter.emit('post_updated', {
+            postId: post.id,
+            updates: { liked_by: newLikedBy },
+          });
+          notifyPostLike(post.id, currentUser.id, newIsLiked);
+        })
+        .catch((e) => {
+          console.error('Error liking post:', e);
+          // Revert optimistic update on failure
+          setIsLiked(!newIsLiked);
+          setLikesCount((prev) => (newIsLiked ? prev - 1 : prev + 1));
+          DeviceEventEmitter.emit('post_updated', {
+            postId: post.id,
+            updates: { liked_by: post.liked_by || [] },
+          });
+        })
+        .finally(() => {
+          likePending.current = false;
         });
-
-        if (error) throw error;
-
-        const newLikedBy = (data?.liked_by || []) as string[];
-        if (data) {
-          setIsLiked(data.is_liked);
-          setLikesCount(data.likes_count);
-        }
-
-        localCache.updatePost(post.id, { liked_by: newLikedBy });
-        DeviceEventEmitter.emit('post_updated', {
-          postId: post.id,
-          updates: { liked_by: newLikedBy },
-        });
-
-        void import('../../lib/notifications/notification-triggers')
-          .then(({ NotificationTriggers }) =>
-            newIsLiked
-              ? NotificationTriggers.onPostLiked(post.id, currentUser.id)
-              : NotificationTriggers.onPostUnliked(post.id, currentUser.id)
-          )
-          .catch(() => {});
-      } catch (e) {
-        console.error('Error liking post:', e);
-        // Revert optimistic update on failure
-        setIsLiked(!newIsLiked);
-        setLikesCount((prev) => (newIsLiked ? prev - 1 : prev + 1));
-        DeviceEventEmitter.emit('post_updated', {
-          postId: post.id,
-          updates: { liked_by: post.liked_by || [] },
-        });
-      } finally {
-        likePending.current = false;
-      }
     };
 
-    const handleBookmark = async () => {
+    const handleBookmark = () => {
       if (!currentUser || bookmarkPending.current) return;
       bookmarkPending.current = true;
       bookmarkRevision.current++;
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const next = !isBookmarked;
       setIsBookmarked(next);
-      try {
-        const result = next
-          ? await supabase
-              .from('post_bookmarks')
-              .insert({ post_id: post.id, user_id: currentUser.id })
-          : await supabase
-              .from('post_bookmarks')
-              .delete()
-              .match({ post_id: post.id, user_id: currentUser.id });
-        if (result.error && !(next && result.error.code === '23505')) throw result.error;
-        DeviceEventEmitter.emit('post_bookmark_updated', {
-          postId: post.id,
-          userId: currentUser.id,
-          saved: next,
+      setPostBookmarkRemote(post.id, currentUser.id, next)
+        .then(() => {
+          DeviceEventEmitter.emit('post_bookmark_updated', {
+            postId: post.id,
+            userId: currentUser.id,
+            saved: next,
+          });
+          if (next) showToast({ message: 'Saved' });
+        })
+        .catch(() => {
+          setIsBookmarked(!next);
+          showToast({ message: 'Could not update saved post. Try again.' });
+        })
+        .finally(() => {
+          bookmarkPending.current = false;
         });
-        if (next) showToast({ message: 'Saved' });
-      } catch {
-        setIsBookmarked(!next);
-        showToast({ message: 'Could not update saved post. Try again.' });
-      } finally {
-        bookmarkPending.current = false;
-      }
     };
 
     const handleMoreOptions = () => {
@@ -732,29 +788,17 @@ export const PostCard = React.memo(
           style: 'destructive',
           onPress: async () => {
             if (!currentUser) return;
-            try {
-              if (onDelete) {
-                onDelete(post.id);
-              } else {
-                await Promise.allSettled([
-                  supabase.from('comments').delete().eq('post_id', post.id),
-                  supabase.from('post_likes').delete().eq('post_id', post.id),
-                  supabase.from('saved_posts').delete().eq('post_id', post.id),
-                  supabase.from('notifications').delete().eq('post_id', post.id),
-                  supabase
-                    .from('moderation_queue')
-                    .delete()
-                    .eq('content_id', post.id)
-                    .eq('table_name', 'posts'),
-                ]);
-                const { error } = await supabase.from('posts').delete().eq('id', post.id);
-                if (error) throw error;
+            if (onDelete) {
+              onDelete(post.id);
+              return;
+            }
+            await deletePostEverywhere(post.id).then(
+              () => {
                 DeviceEventEmitter.emit('post_deleted', post.id);
                 Alert.alert('Success', 'Post deleted.');
-              }
-            } catch (e: any) {
-              Alert.alert('Error', e.message || 'Failed to delete post.');
-            }
+              },
+              (e: any) => Alert.alert('Error', e?.message || 'Failed to delete post.')
+            );
           },
         },
       ]);
@@ -796,52 +840,37 @@ export const PostCard = React.memo(
       ]);
     };
 
-    const handleShare = async () => {
-      try {
-        const shareKind =
-          post.category === 'For Sale' || post.category === 'Giveaway'
-            ? 'marketplace'
-            : post.category === 'Event'
-              ? 'events'
-              : 'posts';
-        const shareUrl = `https://app.yrdly.ng/${shareKind}/${post.id}`;
-        const title =
-          post.title || (post.text ? post.text.substring(0, 60) : 'Check this post out');
-
-        // Include URL in message body so WhatsApp and other apps render it
-        // as a tappable deep link on both iOS and Android
-        const result = await Share.share(
-          {
-            message: Platform.OS === 'android' ? `${title}\n${shareUrl}` : title,
-            url: shareUrl, // iOS-only field, ignored on Android
-            title: 'YRDLY Post',
-          },
-          { dialogTitle: 'Share post' }
-        );
-
-        // Increment share count locally and in db only if actually shared
-        if (result.action === Share.sharedAction) {
-          const newCount = (post.share_count || 0) + 1;
-          setShareCount(newCount);
-          supabase
-            .from('posts')
-            .update({ share_count: newCount })
-            .eq('id', post.id)
-            .then(
-              () => {},
-              (err) => console.error('Error updating share count:', err)
-            );
-        }
-
-        if (onShare) onShare();
-      } catch (error) {
-        console.error('Error sharing post:', error);
-      }
+    const handleShare = () => {
+      sharePostLink(post)
+        .then((shared) => {
+          // Increment share count locally and in db only if actually shared
+          if (shared) {
+            const newCount = (post.share_count || 0) + 1;
+            setShareCount(newCount);
+            supabase
+              .from('posts')
+              .update({ share_count: newCount })
+              .eq('id', post.id)
+              .then(
+                () => {},
+                (err) => console.error('Error updating share count:', err)
+              );
+          }
+          if (onShare) onShare();
+        })
+        .catch((error) => console.error('Error sharing post:', error));
     };
 
     const getInitials = (name?: string) => {
       return name ? name.charAt(0).toUpperCase() : '?';
     };
+
+    // Ward, then the widest area we know. Plain statements: the React Compiler cannot
+    // handle this chain of || inside JSX.
+    const postWard = post.ward || post.user?.location?.ward;
+    let postArea = post.lga || post.user?.location?.lga;
+    if (!postArea) postArea = post.state || post.user?.location?.state;
+    const postPlace = [postWard, postArea].filter(Boolean).join(', ') || '@neighbour';
 
     return (
       <View
@@ -922,20 +951,7 @@ export const PostCard = React.memo(
                   color: theme.colors.LABEL,
                 }}
               >
-                {[
-                  timeAgo(post.timestamp || post.created_at),
-                  [
-                    post.ward || post.user?.location?.ward,
-                    post.lga ||
-                      post.user?.location?.lga ||
-                      post.state ||
-                      post.user?.location?.state,
-                  ]
-                    .filter(Boolean)
-                    .join(', ') || '@neighbour',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                {[timeAgo(post.timestamp || post.created_at), postPlace].filter(Boolean).join(' · ')}
               </Text>
             </View>
           </TouchableOpacity>

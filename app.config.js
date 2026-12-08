@@ -302,7 +302,10 @@ module.exports = {
     ],
     newArchEnabled: true,
     experiments: {
-      typedRoutes: true
+      typedRoutes: true,
+      // Memoises components automatically. Components that break React's rules are
+      // skipped and run exactly as before.
+      reactCompiler: true
     },
     extra: {
       router: {},

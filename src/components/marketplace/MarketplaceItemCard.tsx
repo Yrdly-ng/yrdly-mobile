@@ -1,6 +1,6 @@
 import { mediaUrls } from '../../lib/media/media-urls';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useRef } from 'react';
+import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Animated, Dimensions, Pressable } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons, Feather } from '@expo/vector-icons';
@@ -41,7 +41,7 @@ export function MarketplaceItemCard({ item, onPress }: Props) {
   const { user } = useAuth();
   const router = useRouter();
   const isOwner = user?.id === item.user_id;
-  const pressScale = useRef(new Animated.Value(1)).current;
+  const [pressScale] = useState(() => new Animated.Value(1));
 
   const parsedUrls = mediaUrls(item.image_urls);
   const imageUrl =
