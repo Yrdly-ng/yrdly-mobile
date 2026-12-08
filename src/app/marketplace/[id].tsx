@@ -3,6 +3,7 @@ import { directionsHref } from '../../lib/location/directions';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useCallback } from 'react';
+import { localCache } from '@/lib/offline/local-cache';
 import {
   View,
   Text,
@@ -90,9 +91,11 @@ function MarketplaceDetailContent() {
   const { showToast } = useToast();
   const isFocused = useIsFocused();
 
-  const [post, setPost] = useState<Post | null>(null);
-  const [postUser, setPostUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Open straight away with the listing the card already had (seller name and photo
+  // included); the full listing still loads below and replaces it.
+  const [post, setPost] = useState<Post | null>(() => (id ? localCache.getPost(id) : null));
+  const [postUser, setPostUser] = useState<User | null>(() => (post?.user as User | undefined) ?? null);
+  const [loading, setLoading] = useState(() => !post);
   useNotificationRouteAcknowledgement(!loading && !!post);
 
   // Gallery state
@@ -472,9 +475,10 @@ function MarketplaceDetailContent() {
                   const index = Math.round(
                     e.nativeEvent.contentOffset.x / Dimensions.get('window').width
                   );
-                  setActiveScrollIndex(index);
+                  // Only when the photo changes: this screen is large to re-render per frame.
+                  if (index !== activeScrollIndex) setActiveScrollIndex(index);
                 }}
-                scrollEventThrottle={16}
+                scrollEventThrottle={32}
               >
                 {mediaItems.map((media, i) => {
                   return (

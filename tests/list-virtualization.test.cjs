@@ -31,3 +31,17 @@ test('recycled cards never show the previous item\'s state', () => {
   // A late bookmark lookup for the previous event must not land on the recycled card.
   assert.match(catalog, /if \(active\) setSaved\(!!data\);/);
 });
+
+test('a listing opens instantly with the data its card already had', () => {
+  const listing = read('src/app/marketplace/[id].tsx');
+  assert.match(listing, /useState<Post \| null>\(\(\) => \(id \? localCache\.getPost\(id\) : null\)\)/);
+  assert.match(listing, /const \[loading, setLoading\] = useState\(\(\) => !post\)/);
+  // The full listing still loads and replaces the snapshot.
+  assert.match(listing, /\.select\(`\*, user:public_profiles!posts_user_id_fkey\(\*\)`\)/);
+  assert.match(catalog, /localCache\.putPost\(item\);\s*router\.push\(`\/marketplace\/\$\{item\.id\}`/);
+});
+
+test('swiping listing photos re-renders only when the photo changes', () => {
+  const listing = read('src/app/marketplace/[id].tsx');
+  assert.match(listing, /if \(index !== activeScrollIndex\) setActiveScrollIndex\(index\);/);
+});

@@ -3,6 +3,7 @@ import { diagnosticMessage } from '@/lib/telemetry/diagnostics';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { FlashList, useRecyclingState } from '@shopify/flash-list';
+import { localCache } from '@/lib/offline/local-cache';
 import {
   View,
   Text,
@@ -495,7 +496,11 @@ function MarketplaceSection({
             ]}
           >
             <TouchableOpacity
-              onPress={() => router.push(`/marketplace/${item.id}` as any)}
+              onPress={() => {
+                // The listing page opens with this card's data while it loads the rest.
+                localCache.putPost(item);
+                router.push(`/marketplace/${item.id}` as any);
+              }}
               activeOpacity={0.9}
               accessibilityRole="link"
               accessibilityLabel={[
