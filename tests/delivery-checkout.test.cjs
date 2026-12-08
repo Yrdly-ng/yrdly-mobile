@@ -46,9 +46,20 @@ test('buyers cannot pay while delivery is selected, because the server does not 
 test('the delivery form refreshes expired or edited quotes and sends only what the buyer typed', () => {
   const options = read('src/components/checkout/DeliveryOptions.tsx');
   assert.match(options, /quote\.expiresAt - Date\.now\(\)/);
-  assert.match(options, /setQuote\(null\);\s*\n\s*setError\(''\);\s*\n\s*\};/);
+  assert.match(options, /setQuote\(null\);\s*\n\s*setCouriers\(\[\]\);\s*\n\s*setError\(''\);\s*\n\s*\};/);
   assert.match(options, /'\/api\/marketplace\/delivery-quote', \{\s*itemId,\s*name: form\.name\.trim\(\),\s*phone: form\.phone\.trim\(\),\s*address: form\.address\.trim\(\),\s*\}/);
   assert.doesNotMatch(options, /feeKobo\s*[:=]\s*\d/);
+});
+
+test('the buyer picks one of the quoted couriers, cheapest selected first', () => {
+  const options = read('src/components/checkout/DeliveryOptions.tsx');
+  assert.match(options, /api\.post<QuoteResponse>/);
+  assert.match(options, /setCouriers\(list\);\s*\n\s*setQuote\(list\[0\]\);/);
+  assert.match(options, /expiresAt: result\.expiresAt/);
+  assert.match(options, /accessibilityRole="radio"[\s\S]*onPress=\{\(\) => setQuote\(option\)\}/);
+  assert.match(options, /option\.cheapest && 'Cheapest'/);
+  assert.match(options, /option\.fastest && 'Fastest'/);
+  assert.doesNotMatch(options, /kwik/i);
 });
 
 test('the mobile app holds no courier secrets', () => {

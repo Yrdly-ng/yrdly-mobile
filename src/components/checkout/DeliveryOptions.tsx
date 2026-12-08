@@ -6,11 +6,15 @@ import { formatKobo } from '../../lib/marketplace/delivery-total';
 
 export type BuyerDeliveryQuote = {
   feeKobo: number;
+  courierName: string;
   eta: string | null;
-  kwik: boolean;
+  pickupEta: string | null;
+  cheapest: boolean;
+  fastest: boolean;
   token: string;
   expiresAt: number;
 };
+type QuoteResponse = { expiresAt: number; options: Omit<BuyerDeliveryQuote, 'expiresAt'>[] };
 export type Fulfilment = { method: 'meetup' | 'delivery'; quote: BuyerDeliveryQuote | null };
 
 const PHONE = /^(?:\+234|0)[789][01]\d{8}$/;
@@ -29,6 +33,7 @@ export function DeliveryOptions({
 }) {
   const { theme } = useUnistyles();
   const [method, setMethod] = useState<Fulfilment['method']>('meetup');
+  const [couriers, setCouriers] = useState<BuyerDeliveryQuote[]>([]);
   const [quote, setQuote] = useState<BuyerDeliveryQuote | null>(null);
   const [form, setForm] = useState({ name: '', phone: '', address: '' });
   const [error, setError] = useState('');
@@ -44,6 +49,7 @@ export function DeliveryOptions({
     const timer = setTimeout(
       () => {
         setQuote(null);
+        setCouriers([]);
         setError('Your delivery quote expired. Get a new one.');
       },
       Math.max(0, quote.expiresAt - Date.now())
@@ -54,11 +60,14 @@ export function DeliveryOptions({
   const edit = (key: keyof typeof form) => (text: string) => {
     setForm((current) => ({ ...current, [key]: text }));
     setQuote(null);
+    setCouriers([]);
     setError('');
   };
 
   const complete =
-    form.name.trim().length >= 3 && form.address.trim().length >= 12 && PHONE.test(form.phone.trim());
+    form.name.trim().length >= 3 &&
+    form.address.trim().length >= 12 &&
+    PHONE.test(form.phone.trim());
 
   const requestQuote = async () => {
     if (loading || disabled) return;
@@ -67,16 +76,23 @@ export function DeliveryOptions({
       return;
     }
     setQuote(null);
+    setCouriers([]);
     setError('');
     setLoading(true);
     try {
-      const result = await api.post<BuyerDeliveryQuote>('/api/marketplace/delivery-quote', {
+      const result = await api.post<QuoteResponse>('/api/marketplace/delivery-quote', {
         itemId,
         name: form.name.trim(),
         phone: form.phone.trim(),
         address: form.address.trim(),
       });
-      setQuote(result);
+      const list = (Array.isArray(result?.options) ? result.options : []).map((option) => ({
+        ...option,
+        expiresAt: result.expiresAt,
+      }));
+      if (!list.length) throw new Error('No courier can collect from this seller to your address.');
+      setCouriers(list);
+      setQuote(list[0]); // cheapest first
     } catch (failure) {
       setError(
         failure instanceof Error && failure.message
@@ -183,20 +199,71 @@ export function DeliveryOptions({
               <ActivityIndicator size="small" color={theme.colors.TEXT_PRIMARY} />
             ) : (
               <Text style={[styles.quoteBtnText, { color: theme.colors.TEXT_PRIMARY }]}>
-                {quote ? 'Refresh quote' : 'Get delivery quote'}
+                {couriers.length ? 'Refresh quotes' : 'Get delivery quotes'}
               </Text>
             )}
           </TouchableOpacity>
           {!!error && (
-            <Text accessibilityRole="alert" style={[styles.message, { color: theme.colors.DANGER }]}>
+            <Text
+              accessibilityRole="alert"
+              style={[styles.message, { color: theme.colors.DANGER }]}
+            >
               {error}
             </Text>
           )}
-          {quote && (
-            <Text accessibilityRole="text" style={[styles.message, { color: theme.colors.TEXT_PRIMARY }]}>
-              Delivery {formatKobo(quote.feeKobo)}
-              {quote.eta ? ` · ${quote.eta}` : ''}
-            </Text>
+          {couriers.length > 0 && (
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Choose a courier"
+              style={styles.couriers}
+            >
+              {couriers.map((option) => {
+                const selected = quote?.token === option.token;
+                const details = [
+                  option.eta && `Delivery ${option.eta.toLowerCase()}`,
+                  option.cheapest && 'Cheapest',
+                  option.fastest && 'Fastest',
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                return (
+                  <TouchableOpacity
+                    key={option.token}
+                    activeOpacity={0.7}
+                    style={[styles.courierRow, selected && { borderColor: theme.colors.G }]}
+                    disabled={disabled}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected, disabled }}
+                    onPress={() => setQuote(option)}
+                  >
+                    <View
+                      style={[
+                        styles.radioOuter,
+                        { borderColor: selected ? theme.colors.G : theme.colors.GLASS_BORDER },
+                      ]}
+                    >
+                      {selected && <View style={styles.radioInner} />}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.courierHead}>
+                        <Text
+                          style={[
+                            styles.optionTitle,
+                            { color: theme.colors.TEXT_PRIMARY, flex: 1 },
+                          ]}
+                        >
+                          {option.courierName}
+                        </Text>
+                        <Text style={[styles.optionTitle, { color: theme.colors.TEXT_PRIMARY }]}>
+                          {formatKobo(option.feeKobo)}
+                        </Text>
+                      </View>
+                      {!!details && <Text style={styles.optionDesc}>{details}</Text>}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           )}
         </View>
       )}
@@ -232,7 +299,12 @@ const styles = StyleSheet.create((theme) => ({
   },
   radioInner: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.G },
   optionTitle: { fontFamily: 'Inter-SemiBold', fontSize: 14 },
-  optionDesc: { fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.LABEL, marginTop: 2 },
+  optionDesc: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 12,
+    color: theme.colors.LABEL,
+    marginTop: 2,
+  },
   form: { gap: 10, marginTop: 4 },
   input: {
     backgroundColor: theme.colors.SURFACE,
@@ -258,4 +330,15 @@ const styles = StyleSheet.create((theme) => ({
   },
   quoteBtnText: { fontFamily: 'Inter-SemiBold', fontSize: 13 },
   message: { fontFamily: 'Inter-Regular', fontSize: 13 },
+  couriers: { gap: 8 },
+  courierRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.GLASS_BORDER,
+    borderRadius: 12,
+    padding: 12,
+  },
+  courierHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 }));
