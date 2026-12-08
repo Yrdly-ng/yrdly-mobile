@@ -28,7 +28,7 @@ export const darkTheme = {
     GLASS_BG: 'rgba(8,8,8,0.74)',
     GLASS_BORDER: 'rgba(255,255,255,0.09)',
     SURFACE: 'rgba(255,255,255,0.055)',
-    LABEL: 'rgba(255,255,255,0.38)',
+    LABEL: 'rgba(255,255,255,0.5)', // was 0.38: 3.4:1 on the dark ground, below the 4.5:1 minimum for small text
     MUTED: 'rgba(255,255,255,0.55)',
     SKELETON: 'rgba(255,255,255,0.14)',
     TEXT_PRIMARY: '#FFFFFF',

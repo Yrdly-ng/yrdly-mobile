@@ -31,3 +31,15 @@ test('iOS builds without analytics leave the Firebase pods out, so pod install p
 test('an approved analytics build keeps Firebase linked', () => {
   assert.deepEqual(load('true').dependencies, {});
 });
+
+test('a Firebase iOS build opts out of SPM, as the library requires with static frameworks', () => {
+  const fs = require('node:fs');
+  const plugin = fs.readFileSync('plugins/withFirebaseCocoaPods.js', 'utf8');
+  assert.match(plugin, /\$RNFirebaseDisableSPM = true/);
+  // Placed before the first target block.
+  assert.match(plugin, /replace\(\/\^\(target\\s\+'\)\/m/);
+  const config = fs.readFileSync('app.config.js', 'utf8');
+  // Only in the analytics-on branch of the plugin list.
+  const analyticsPlugins = config.slice(config.indexOf('...(googleAnalyticsEnabled ? ['), config.indexOf('"./plugins/withGoogleAnalyticsPrivacy.js"'));
+  assert.ok(analyticsPlugins.includes('"./plugins/withFirebaseCocoaPods.js"'));
+});

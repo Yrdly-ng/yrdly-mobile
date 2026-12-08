@@ -197,7 +197,7 @@ module.exports = {
       favicon: "./assets/images/favicon.png"
     },
     plugins: [
-      ...(googleAnalyticsEnabled ? ["@react-native-firebase/app", ["@react-native-firebase/analytics", {ios: {withoutAdIdSupport: true}}]] : []),
+      ...(googleAnalyticsEnabled ? ["@react-native-firebase/app", ["@react-native-firebase/analytics", {ios: {withoutAdIdSupport: true}}], "./plugins/withFirebaseCocoaPods.js"] : []),
       "./plugins/withGoogleAnalyticsPrivacy.js",
       "expo-apple-authentication",
       [
