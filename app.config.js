@@ -227,6 +227,7 @@ module.exports = {
           mode: process.env.EAS_BUILD_PROFILE === "production" ? "production" : "development",
           icon: "./assets/images/logo.png",
           color: "#82DB7E",
+          sounds: ["./assets/sounds/yrdly.wav"],
           androidMode: "default",
           androidCollapsedTitle: "Yrdly"
         }

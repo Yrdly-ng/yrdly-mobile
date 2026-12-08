@@ -54,6 +54,14 @@ async function registerForPushNotificationsAsync(
         vibrationPattern: [0, 250, 250, 250],
         lightColor: '#FF231F7C',
       });
+      // Android fixes a channel's sound once it exists, so the Yrdly chime needs its own channel.
+      await Notifications.setNotificationChannelAsync('yrdly-alerts', {
+        name: 'Yrdly alerts',
+        importance: Notifications.AndroidImportance.MAX,
+        sound: 'yrdly.wav',
+        vibrationPattern: [0, 200, 120, 200],
+        lightColor: '#82DB7E',
+      });
     }
 
     if (diagnostics) diagnostics.stage = 'permission';
