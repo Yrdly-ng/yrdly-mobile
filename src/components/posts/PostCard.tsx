@@ -892,11 +892,12 @@ export const PostCard = React.memo(
               }}
             />
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <View
-                style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}
-              >
+              {/* Two fixed lines, whatever the name's length: the name shrinks and ends
+                  in "…" with the badge kept beside it, then time · place on one line. */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Text
                   style={{
+                    flexShrink: 1,
                     fontFamily: 'Outfit-Bold',
                     fontWeight: '700',
                     fontSize: 15,
@@ -906,20 +907,24 @@ export const PostCard = React.memo(
                 >
                   {post.user?.name || post.author_name || 'Anonymous'}
                 </Text>
-                {(post.user as any)?.phone_verified && <VerifiedBadge size={15} />}
+                {(post.user as any)?.phone_verified && (
+                  <View style={{ flexShrink: 0 }}>
+                    <VerifiedBadge size={15} />
+                  </View>
+                )}
               </View>
-              <View
+              <Text
+                numberOfLines={1}
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
                   marginTop: 2,
+                  fontFamily: 'Inter-Regular',
+                  fontSize: 12,
+                  color: theme.colors.LABEL,
                 }}
               >
-                <Text
-                  style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.LABEL }}
-                >
-                  {[
+                {[
+                  timeAgo(post.timestamp || post.created_at),
+                  [
                     post.ward || post.user?.location?.ward,
                     post.lga ||
                       post.user?.location?.lga ||
@@ -927,17 +932,11 @@ export const PostCard = React.memo(
                       post.user?.location?.state,
                   ]
                     .filter(Boolean)
-                    .join(', ') || '@neighbour'}
-                </Text>
-                <Text style={{ color: theme.colors.LABEL, fontSize: 10, marginHorizontal: 4 }}>
-                  ·
-                </Text>
-                <Text
-                  style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.LABEL }}
-                >
-                  {timeAgo(post.timestamp || post.created_at)}
-                </Text>
-              </View>
+                    .join(', ') || '@neighbour',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
             </View>
           </TouchableOpacity>
 
