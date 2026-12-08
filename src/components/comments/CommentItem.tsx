@@ -124,9 +124,17 @@ export const CommentItem: React.FC<CommentItemProps> = ({
 
         <View style={styles.body}>
           <View style={styles.metaRow}>
-            <Text style={[styles.name, { color: theme.colors.TEXT_PRIMARY }]} onPress={openProfile} numberOfLines={1}>
-              {name}
-            </Text>
+            <TouchableOpacity
+              onPress={openProfile}
+              hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+              style={styles.nameTap}
+              accessibilityRole="link"
+              accessibilityLabel={`View ${name}'s profile`}
+            >
+              <Text style={[styles.name, { color: theme.colors.TEXT_PRIMARY }]} numberOfLines={1}>
+                {name}
+              </Text>
+            </TouchableOpacity>
             {(item.user?.phone_verified || item.phone_verified) && <VerifiedBadge size={11} />}
             {item.status !== 'pending' && (
               <Text style={[styles.meta, { color: theme.colors.LABEL }]}>{compactAge(item.timestamp)}</Text>
@@ -230,6 +238,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
   body: { flex: 1, marginLeft: 11, paddingRight: 8 },
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: 4 },
   name: { fontFamily: 'Inter-SemiBold', fontSize: 13, flexShrink: 1 },
+  nameTap: { flexShrink: 1 },
   meta: { fontFamily: 'Inter-Regular', fontSize: 12, marginLeft: 2 },
   byAuthor: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   text: { fontFamily: 'Inter-Regular', fontSize: 14, lineHeight: 19, marginTop: 2 },

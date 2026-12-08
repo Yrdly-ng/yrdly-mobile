@@ -6,6 +6,7 @@ import { Ionicons, Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '../../hooks/use-supabase-auth';
+import { ShareIcon } from '../../components/SvgIcons';
 
 export default function InviteScreen() {
   const { theme } = useUnistyles();
@@ -66,7 +67,7 @@ export default function InviteScreen() {
 
         {/* Primary Share Action */}
         <TouchableOpacity style={stylesheet.shareBtn} onPress={handleShare} activeOpacity={0.85}>
-          <Ionicons name="share-social-outline" size={20} color="#000" />
+          <ShareIcon size={20} color="#000" />
           <Text style={stylesheet.shareBtnText}>Share Invite Link</Text>
         </TouchableOpacity>
       </View>

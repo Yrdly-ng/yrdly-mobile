@@ -257,3 +257,21 @@ test('thread helpers: pinned order, compact ages, reply roots and cascade delete
   assert.equal(helpers.threadRootId({ id: 'r1', parent_id: 'c1' }), 'c1');
   assert.deepEqual([...helpers.removedByDelete([row('c1'), row('r1', { parent_id: 'c1' })], 'c1')], ['c1', 'r1']);
 });
+
+test('tapping a commenter opens their profile, with a tap area bigger than the name', () => {
+  const item = readFileSync('src/components/comments/CommentItem.tsx', 'utf8');
+  assert.match(item, /<TouchableOpacity\s+onPress=\{openProfile\}\s+hitSlop=\{\{ top: 10, bottom: 10, left: 6, right: 6 \}\}/);
+  assert.match(item, /accessibilityLabel=\{`View \$\{name\}'s profile`\}/);
+  assert.match(item, /else router\.push\(`\/profile\/\$\{item\.user_id\}` as any\)/);
+  const sheet = readFileSync('src/components/comments/CommentsBottomSheet.tsx', 'utf8');
+  assert.match(sheet, /sheetRef\.current\?\.dismiss\(\);\s*router\.push\(`\/profile\/\$\{userId\}` as any\)/);
+});
+
+test('share actions use the YRDLY share icon', () => {
+  assert.match(readFileSync('src/components/SvgIcons.tsx', 'utf8'), /export function ShareIcon/);
+  for (const file of ['src/components/posts/PostCard.tsx', 'src/app/events/[id]/index.tsx', 'src/app/profile/[id].tsx', 'src/app/(tabs)/profile.tsx', 'src/app/businesses/[id].tsx', 'src/app/settings/invite.tsx', 'src/app/invite/index.tsx']) {
+    const source = readFileSync(file, 'utf8');
+    assert.match(source, /<ShareIcon /, file);
+    assert.doesNotMatch(source, /name="share|name='share|'share-outline'|name="forward"/, file);
+  }
+});

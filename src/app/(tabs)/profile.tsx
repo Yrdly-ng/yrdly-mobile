@@ -32,6 +32,7 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
 } from 'react-native-reanimated';
+import { ShareIcon } from '../../components/SvgIcons';
 const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 
 function timeAgo(dateString: string): string {
@@ -513,7 +514,7 @@ export default function ProfileTab() {
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
           {[
             { label: 'Edit profile', icon: undefined, onPress: () => router.push('/profile/edit') },
-            { label: 'Share profile', icon: 'share-outline' as const, onPress: handleShareProfile },
+            { label: 'Share profile', icon: 'share' as const, onPress: handleShareProfile },
           ].map((action) => (
             <TouchableOpacity
               key={action.label}
@@ -533,7 +534,7 @@ export default function ProfileTab() {
               activeOpacity={0.8}
               accessibilityRole="button"
             >
-              {action.icon && <Ionicons name={action.icon} size={15} color={theme.colors.TEXT_PRIMARY} />}
+              {action.icon && <ShareIcon size={15} color={theme.colors.TEXT_PRIMARY} />}
               <Text style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 13, fontFamily: 'Inter-SemiBold' }}>
                 {action.label}
               </Text>
