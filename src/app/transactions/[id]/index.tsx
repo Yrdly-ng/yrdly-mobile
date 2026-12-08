@@ -22,7 +22,7 @@ import { MARKETPLACE_CONSTANTS } from '../../../lib/shared/constants';
 
 import { api } from '../../../lib/network/api';
 import { CourierDeliveryCard } from '../../../components/transactions/CourierDeliveryCard';
-import { courierDeliveryView, type CourierDeliveryView } from '../../../lib/marketplace/delivery-view';
+import { COURIER_DETAIL_COLUMNS, courierDeliveryView, type CourierDeliveryView } from '../../../lib/marketplace/delivery-view';
 
 type EscrowStatus =
   'pending' | 'creating_escrow' | 'processing' | 'reconciling' | 'reconciliation_required' |
@@ -245,14 +245,16 @@ export default function TransactionDetailScreen() {
       // FK names that point to public_profile_data (not public_profiles), and
       // item_id is polymorphic rather than a declared FK. PostgREST therefore
       // rejected the entire row and the UI incorrectly reported "not found".
-      const { data, error } = await supabase
+      const { data: escrowRow, error } = await supabase
         .from('escrow_transactions')
         .select(
-          'id, item_id, item_type, amount, commission, seller_amount, status, payment_provider, payluk_tx_ref, created_at, paid_at, shipped_at, delivered_at, completed_at, buyer_id, seller_id, delivery_details'
+          'id, item_id, item_type, amount, commission, seller_amount, status, payment_provider, payluk_tx_ref, created_at, paid_at, shipped_at, delivered_at, completed_at, buyer_id, seller_id, ' + COURIER_DETAIL_COLUMNS
         )
         .eq('id', id)
         .maybeSingle();
       if (error) throw error;
+      // The select list is built from a constant, so give the row its shape here.
+      const data = escrowRow as unknown as Record<string, any> | null;
       if (!data) throw new Error('Transaction not found');
 
       // Resolve related records separately so a missing optional item/profile
@@ -391,8 +393,16 @@ export default function TransactionDetailScreen() {
         )[0];
       const refundAmount = resolvedDispute?.refund_amount ?? null;
 
-      // Keep only the courier view; the stored row also holds server-side booking data.
-      const { delivery_details: deliveryDetails, ...row } = data;
+      // Ask for the courier fields only: the stored row also holds the sealed courier quote.
+      const { d_option, d_status, d_courier, d_fee, d_tracking, d_shipment, ...row } = data;
+      const deliveryDetails = {
+        option: d_option,
+        delivery_status: d_status,
+        courier_name: d_courier,
+        fee_kobo: d_fee,
+        tracking_url: d_tracking,
+        shipment_id: d_shipment,
+      };
       const normalised = {
         ...row,
         delivery: courierDeliveryView(deliveryDetails),
@@ -401,7 +411,7 @@ export default function TransactionDetailScreen() {
         refund_amount: refundAmount,
         buyer: profileMap.get(data.buyer_id) ?? null,
         seller: profileMap.get(data.seller_id) ?? null,
-      } as TxDetail;
+      } as unknown as TxDetail;
       setTx(normalised);
       // Run entrance after data is ready
       setTimeout(runEntranceAnimation, 80);
