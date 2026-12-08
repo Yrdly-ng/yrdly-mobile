@@ -9,6 +9,8 @@ import { PostCard } from '../components/posts/PostCard';
 import { EventCard } from '../components/events/EventCard';
 import { useRouter } from 'expo-router';
 import { PostSkeleton } from '../components/Skeleton';
+import EmptyState from '../components/EmptyState';
+import { Ionicons } from '@expo/vector-icons';
 const { width } = Dimensions.get('window');
 
 export default function BookmarksScreen() {
@@ -167,11 +169,12 @@ export default function BookmarksScreen() {
             />
           }
           ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Text style={[styles.emptyText, { color: theme.colors.TEXT_SECONDARY }]}>
-                No saved posts yet.
-              </Text>
-            </View>
+            <EmptyState
+              icon={<Ionicons name="bookmark-outline" size={24} color={theme.colors.ACTION} />}
+              title="No saved posts yet"
+              body="Tap the bookmark on any post to keep it here for later."
+              action={{ label: 'Browse the feed', onPress: () => router.push('/(tabs)' as any) }}
+            />
           }
           renderItem={({ item }) => (
             <PostCard
@@ -196,11 +199,12 @@ export default function BookmarksScreen() {
             />
           }
           ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Text style={[styles.emptyText, { color: theme.colors.TEXT_SECONDARY }]}>
-                No saved events yet.
-              </Text>
-            </View>
+            <EmptyState
+              icon={<Ionicons name="calendar-outline" size={24} color={theme.colors.ACTION} />}
+              title="No saved events yet"
+              body="Save an event to find it again quickly and get a reminder before it starts."
+              action={{ label: 'Find events', onPress: () => router.push('/events' as any) }}
+            />
           }
           renderItem={({ item }) => (
             <EventCard event={item} onPress={() => router.push(`/events/${item.id}`)} />

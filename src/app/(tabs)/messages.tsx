@@ -14,6 +14,7 @@ import {
 import { FlashList } from '@shopify/flash-list';
 import { Image } from 'expo-image';
 import { Feather, Ionicons } from '@expo/vector-icons';
+import EmptyState from '../../components/EmptyState';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { supabase } from '../../lib/supabase/supabase';
 import { NotificationTriggers } from '../../lib/notifications/notification-triggers';
@@ -512,16 +513,13 @@ export default function MessagesTab() {
           <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : filteredConversations.length === 0 ? (
-        <View style={stylesheet.emptyContainer}>
-          <View style={stylesheet.emptyIconCircle}>
-            <Ionicons name="chatbubbles-outline" size={32} color={theme.colors.LABEL} />
-          </View>
-          <Text style={stylesheet.emptyTitle}>No messages yet</Text>
-          <Text style={stylesheet.emptySubtitle}>Say hello to someone in your neighbourhood.</Text>
-          <TouchableOpacity style={stylesheet.startBtn} onPress={() => setShowNewMessage(true)}>
-            <Text style={stylesheet.startBtnText}>Start a Conversation</Text>
-          </TouchableOpacity>
-        </View>
+        <EmptyState
+          style={{ flex: 1, justifyContent: 'center' }}
+          icon={<Ionicons name="chatbubbles-outline" size={24} color={theme.colors.ACTION} />}
+          title="No messages yet"
+          body="Say hello to a neighbour, or message a seller about something you like."
+          action={{ label: 'Start a conversation', onPress: () => setShowNewMessage(true) }}
+        />
       ) : (
         <FlashList
           data={filteredConversations}

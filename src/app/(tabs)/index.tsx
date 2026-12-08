@@ -36,6 +36,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
+import EmptyState from '../../components/EmptyState';
 import { BlurView } from 'expo-blur';
 import { LiquidGlassView, isLiquidGlassSupported } from '@callstack/liquid-glass';
 import { Image } from 'expo-image';
@@ -700,15 +701,22 @@ export default function HomeTab() {
           { paddingTop: HEADER_HEIGHT, paddingBottom: 80 },
         ]}
         ListEmptyComponent={
-          <View style={stylesheet.emptyContainer}>
-            <Text style={[stylesheet.emptyText, { color: theme.colors.MUTED }]}>
-              {isOffline
-                ? 'No saved posts for this area. Connect to load this feed.'
-                : refreshError
-                  ? 'Posts could not be loaded. Retry above or pull to refresh.'
-                  : 'No posts yet. Be the first to post!'}
-            </Text>
-          </View>
+          isOffline || refreshError ? (
+            <View style={stylesheet.emptyContainer}>
+              <Text style={[stylesheet.emptyText, { color: theme.colors.MUTED }]}>
+                {isOffline
+                  ? 'No saved posts for this area. Connect to load this feed.'
+                  : 'Posts could not be loaded. Retry above or pull to refresh.'}
+              </Text>
+            </View>
+          ) : (
+            <EmptyState
+              icon={<Ionicons name="hand-left-outline" size={24} color={theme.colors.ACTION} />}
+              title="Your neighbourhood is quiet"
+              body="Say hello, ask for a recommendation or share what's happening nearby."
+              action={{ label: 'Write the first post', onPress: () => router.push('/create-post' as any) }}
+            />
+          )
         }
         onEndReached={fetchMore}
         onEndReachedThreshold={0.5}

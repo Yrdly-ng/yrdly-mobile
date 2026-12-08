@@ -546,6 +546,10 @@ export const PostCard = React.memo(
       );
     };
 
+    // The like button's own heart pops when you like, like Instagram's.
+    const likePop = useSharedValue(1);
+    const likePopStyle = useAnimatedStyle(() => ({ transform: [{ scale: likePop.value }] }));
+
     const heartAnimatedStyle = useAnimatedStyle(() => ({
       opacity: heartOpacity.value,
       transform: [{ scale: heartScale.value }],
@@ -590,6 +594,12 @@ export const PostCard = React.memo(
 
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const newIsLiked = !isLiked;
+      if (newIsLiked) {
+        likePop.value = withSequence(
+          withTiming(1.35, { duration: 120 }),
+          withSpring(1, { damping: 8, stiffness: 220 })
+        );
+      }
       setIsLiked(newIsLiked);
       setLikesCount((prev) => (newIsLiked ? prev + 1 : prev - 1));
       if (onLike) onLike();
@@ -1245,11 +1255,13 @@ export const PostCard = React.memo(
                 handleLike();
               }}
             >
-              <Ionicons
-                name={isLiked ? 'heart' : 'heart-outline'}
-                size={20}
-                color={isLiked ? theme.colors.G : theme.colors.MUTED}
-              />
+              <Animated.View style={likePopStyle}>
+                <Ionicons
+                  name={isLiked ? 'heart' : 'heart-outline'}
+                  size={20}
+                  color={isLiked ? theme.colors.G : theme.colors.MUTED}
+                />
+              </Animated.View>
               {likesCount > 0 && (
                 <Text
                   style={{

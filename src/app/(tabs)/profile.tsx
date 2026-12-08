@@ -13,6 +13,7 @@ import {
 import { Image } from 'expo-image';
 import { FlashList } from '@shopify/flash-list';
 import { Feather, Ionicons } from '@expo/vector-icons';
+import EmptyState from '../../components/EmptyState';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { supabase } from '../../lib/supabase/supabase';
@@ -799,21 +800,13 @@ export default function ProfileTab() {
                 <PostSkeleton />
               </View>
             ) : (
-              <Animated.View entering={FadeIn} style={stylesheet.emptyContainer}>
-                <Ionicons
-                  name="document-text-outline"
-                  size={56}
-                  color="#333"
-                  style={{ marginBottom: 16 }}
+              <Animated.View entering={FadeIn}>
+                <EmptyState
+                  icon={<Ionicons name="chatbubble-ellipses-outline" size={24} color={theme.colors.ACTION} />}
+                  title="No posts yet"
+                  body="Ask a question or share an update with your neighbours."
+                  action={{ label: 'Write a post', onPress: () => router.push('/create-post' as any) }}
                 />
-                <Text style={stylesheet.emptyHeadline}>No text posts yet</Text>
-                <Text style={stylesheet.emptySub}>Share a thought with your neighbourhood.</Text>
-                <TouchableOpacity
-                  style={stylesheet.createBtn}
-                  onPress={() => router.push('/create-post' as any)}
-                >
-                  <Text style={stylesheet.createBtnText}>Create Post</Text>
-                </TouchableOpacity>
               </Animated.View>
             )
           }
@@ -867,21 +860,13 @@ export default function ProfileTab() {
                 <PostSkeleton />
               </View>
             ) : (
-              <Animated.View entering={FadeIn} style={stylesheet.emptyContainer}>
-                <Ionicons
-                  name="images-outline"
-                  size={56}
-                  color="#333"
-                  style={{ marginBottom: 16 }}
+              <Animated.View entering={FadeIn}>
+                <EmptyState
+                  icon={<Ionicons name="camera-outline" size={24} color={theme.colors.ACTION} />}
+                  title="No photos yet"
+                  body="Share a photo of your street, a find or a moment nearby."
+                  action={{ label: 'Share a photo', onPress: () => router.push('/create-post' as any) }}
                 />
-                <Text style={stylesheet.emptyHeadline}>No posts yet</Text>
-                <Text style={stylesheet.emptySub}>Share something with your neighbourhood.</Text>
-                <TouchableOpacity
-                  style={stylesheet.createBtn}
-                  onPress={() => router.push('/create-post' as any)}
-                >
-                  <Text style={stylesheet.createBtnText}>Create Post</Text>
-                </TouchableOpacity>
               </Animated.View>
             )
           }
