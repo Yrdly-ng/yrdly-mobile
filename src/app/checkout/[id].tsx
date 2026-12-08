@@ -276,7 +276,9 @@ export default function CheckoutScreen() {
   // never let a buyer pay while delivery is selected.
   const paymentBlocked = deliverySelected;
   const totalAmount = totalWithDelivery(
-    paylukTotalAmount > 0 ? paylukTotalAmount : (item?.price ?? 0) + commission,
+    // The platform fee is taken from the seller, so a new checkout charges the item price.
+    // The server's total (set once payment starts) wins, e.g. for a resumed older checkout.
+    paylukTotalAmount > 0 ? paylukTotalAmount : (item?.price ?? 0),
     deliveryFeeKobo
   );
   const thumbnail = item?.image_urls?.[0] || item?.image_url;
@@ -415,7 +417,9 @@ export default function CheckoutScreen() {
             </View>
             <View style={stylesheet.priceRow}>
               <Text style={stylesheet.priceLabel}>Platform fee</Text>
-              <Text style={stylesheet.priceValue}>{formatPrice(commission)}</Text>
+              <Text style={[stylesheet.priceValue, { color: theme.colors.MUTED }]}>
+                {formatPrice(commission)} (seller pays)
+              </Text>
             </View>
             {deliverySelected && (
               <View style={stylesheet.priceRow}>

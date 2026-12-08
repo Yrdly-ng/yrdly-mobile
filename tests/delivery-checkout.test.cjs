@@ -82,3 +82,10 @@ test('the app reads the size column only when delivery is on, so catalog screens
 test('buyers are offered delivery only for items with a package size', () => {
   assert.match(read('src/app/checkout/[id].tsx'), /type === 'catalog_item' &&\s*\n\s*!!item\?\.deliveryPackageSize &&/);
 });
+
+test('the checkout total matches what the server charges: the platform fee is the seller\'s', () => {
+  const screen = read('src/app/checkout/[id].tsx');
+  assert.match(screen, /paylukTotalAmount > 0 \? paylukTotalAmount : \(item\?\.price \?\? 0\),/);
+  assert.doesNotMatch(screen, /\(item\?\.price \?\? 0\) \+ commission/);
+  assert.match(screen, /\{formatPrice\(commission\)\} \(seller pays\)/);
+});
