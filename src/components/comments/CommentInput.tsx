@@ -1,24 +1,22 @@
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState, forwardRef, useImperativeHandle, useRef, useMemo } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
-  TextInput,
-  Platform,
-  Keyboard,
-} from 'react-native';
+import React, { useState, forwardRef, useImperativeHandle, useRef, useMemo, useEffect } from 'react';
+import { View, Text, TouchableOpacity, TextInput, Platform, Keyboard, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+
+export const QUICK_REACTIONS = ['❤️', '🙌', '🔥', '👏', '😢', '😍', '😮', '😂'];
 
 export interface CommentInputProps {
   userAvatarSource: string;
   userInitial: string;
   replyingTo: { id: string; name: string } | null;
   onClearReply: () => void;
-  onSubmit: (text: string, parentId?: string) => Promise<void>;
+  /** Editing an existing comment: the composer is prefilled and saves instead of posting. */
+  editing?: { id: string; text: string } | null;
+  onClearEdit?: () => void;
+  onSubmit: (text: string, parentId?: string) => Promise<void> | void;
   InputComponent?: any; // To allow passing BottomSheetTextInput
 }
 
@@ -33,6 +31,8 @@ export const CommentInput = forwardRef<CommentInputRef, CommentInputProps>(
       userInitial,
       replyingTo,
       onClearReply,
+      editing,
+      onClearEdit,
       onSubmit,
       InputComponent = TextInput,
     },
@@ -43,13 +43,14 @@ export const CommentInput = forwardRef<CommentInputRef, CommentInputProps>(
 
     const insets = useSafeAreaInsets();
     const [inputText, setInputText] = useState('');
-    const [sending, setSending] = useState(false);
     const inputRef = useRef<any>(null);
-    // A ref closes the tiny gap before React applies the disabled state after a tap.
+    // A ref closes the tiny gap before React re-renders after a tap, so a double tap posts once.
     const submitInFlight = useRef(false);
+    const [sendScale] = useState(() => new Animated.Value(0));
+    const hasText = inputText.trim().length > 0;
 
     const [keyboardVisible, setKeyboardVisible] = useState(false);
-    React.useEffect(() => {
+    useEffect(() => {
       const showSub = Keyboard.addListener(
         Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
         () => setKeyboardVisible(true)
@@ -64,34 +65,62 @@ export const CommentInput = forwardRef<CommentInputRef, CommentInputProps>(
       };
     }, []);
 
+    // The send arrow grows in as soon as there is something to send.
+    useEffect(() => {
+      Animated.spring(sendScale, {
+        toValue: hasText ? 1 : 0,
+        friction: 6,
+        tension: 140,
+        useNativeDriver: true,
+      }).start();
+    }, [hasText, sendScale]);
+
+    useEffect(() => {
+      if (editing) {
+        setInputText(editing.text);
+        setTimeout(() => inputRef.current?.focus(), 80);
+      }
+      // Only when a different comment is opened for editing, not on every keystroke.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [editing?.id]);
+
     useImperativeHandle(ref, () => ({
-      focus: () => {
-        inputRef.current?.focus();
-      },
+      focus: () => inputRef.current?.focus(),
     }));
 
     const avatarSource = useMemo(() => ({ uri: userAvatarSource }), [userAvatarSource]);
+
+    const addReaction = (emoji: string) => {
+      void Haptics.selectionAsync().catch(() => {});
+      setInputText((current) => current + emoji);
+      inputRef.current?.focus();
+    };
 
     const handleSend = async () => {
       const body = inputText.trim();
       if (!body || submitInFlight.current) return;
 
       submitInFlight.current = true;
-      setSending(true);
+      // Clear at once: the comment shows in the list immediately, like Instagram.
       setInputText('');
-
       try {
         await onSubmit(body, replyingTo?.id);
-        onClearReply();
+        if (editing) onClearEdit?.();
+        else onClearReply();
       } catch (e) {
         console.error(e);
-        // Keep the draft so a transient network failure never loses a legitimate comment.
+        // Keep the draft so a failed save never loses what was typed.
         setInputText((current) => current || body);
       } finally {
         submitInFlight.current = false;
-        setSending(false);
       }
     };
+
+    const banner = editing
+      ? { label: 'Editing your comment', clear: () => { setInputText(''); onClearEdit?.(); } }
+      : replyingTo
+        ? { label: `Replying to ${replyingTo.name}`, clear: onClearReply }
+        : null;
 
     return (
       <View
@@ -101,115 +130,132 @@ export const CommentInput = forwardRef<CommentInputRef, CommentInputProps>(
             borderTopColor: theme.colors.GLASS_BORDER,
             backgroundColor: theme.colors.DARK,
             paddingBottom: keyboardVisible
-              ? 12
-              : Math.max(insets.bottom, Platform.OS === 'android' ? 24 : 12),
+              ? 10
+              : Math.max(insets.bottom, Platform.OS === 'android' ? 20 : 10),
           },
         ]}
       >
-        {replyingTo && (
-          <View style={stylesheet.replyBanner}>
-            <Text style={[stylesheet.replyBannerText, { color: theme.colors.MUTED }]}>
-              Replying to <Text style={{ fontWeight: 'bold' }}>{replyingTo.name}</Text>
+        {banner ? (
+          <View style={[stylesheet.banner, { backgroundColor: theme.colors.SURFACE }]}>
+            <Text style={[stylesheet.bannerText, { color: theme.colors.MUTED }]} numberOfLines={1}>
+              {banner.label}
             </Text>
-            <TouchableOpacity onPress={onClearReply} style={stylesheet.clearReplyBtn} disabled={sending}>
-              <Ionicons name="close-circle" size={18} color={theme.colors.MUTED} />
+            <TouchableOpacity onPress={banner.clear} hitSlop={10} accessibilityLabel="Cancel">
+              <Ionicons name="close" size={16} color={theme.colors.MUTED} />
             </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={stylesheet.reactions}>
+            {QUICK_REACTIONS.map((emoji) => (
+              <TouchableOpacity
+                key={emoji}
+                onPress={() => addReaction(emoji)}
+                hitSlop={6}
+                accessibilityLabel={`Add ${emoji}`}
+              >
+                <Text style={stylesheet.reaction}>{emoji}</Text>
+              </TouchableOpacity>
+            ))}
           </View>
         )}
 
         <View style={stylesheet.inputRow}>
-          <View style={stylesheet.inputAvatar}>
-            {userAvatarSource ? (
-              <Image source={avatarSource} style={stylesheet.avatarImg} contentFit="cover" />
-            ) : (
-              <View
-                style={[
-                  stylesheet.avatarImg,
-                  stylesheet.avatarFallback,
-                  { backgroundColor: theme.colors.G },
-                ]}
-              >
-                <Text style={stylesheet.avatarFallbackText}>{userInitial}</Text>
-              </View>
-            )}
-          </View>
-          <View style={[stylesheet.inputWrapper, { backgroundColor: theme.colors.SURFACE }]}>
+          {userAvatarSource ? (
+            <Image source={avatarSource} style={stylesheet.avatarImg} contentFit="cover" />
+          ) : (
+            <View style={[stylesheet.avatarImg, stylesheet.avatarFallback, { backgroundColor: theme.colors.G }]}>
+              <Text style={stylesheet.avatarFallbackText}>{userInitial}</Text>
+            </View>
+          )}
+          <View
+            style={[
+              stylesheet.inputWrapper,
+              { borderColor: theme.colors.GLASS_BORDER, backgroundColor: theme.colors.SURFACE },
+            ]}
+          >
             <InputComponent
               ref={inputRef}
               style={[stylesheet.input, { color: theme.colors.TEXT_PRIMARY }]}
-              placeholder={replyingTo ? `Reply to ${replyingTo.name}...` : 'Add a comment...'}
-              placeholderTextColor={theme.colors.MUTED}
+              placeholder={
+                editing
+                  ? 'Edit your comment…'
+                  : replyingTo
+                    ? `Reply to ${replyingTo.name}…`
+                    : 'Join the conversation…'
+              }
+              placeholderTextColor={theme.colors.LABEL}
               value={inputText}
               onChangeText={setInputText}
               multiline
               maxLength={500}
-              editable={!sending}
             />
-            <TouchableOpacity
-              style={stylesheet.sendBtn}
-              onPress={handleSend}
-              disabled={!inputText.trim() || sending}
-              accessibilityRole="button"
-              accessibilityLabel={sending ? 'Posting comment' : 'Post comment'}
-            >
-              {sending ? (
-                <ActivityIndicator size="small" color={theme.colors.ACTION} />
-              ) : (
-                <Text
-                  style={[
-                    stylesheet.sendText,
-                    { color: inputText.trim() ? '#82DB7E' : theme.colors.MUTED },
-                  ]}
-                >
-                  Post
-                </Text>
-              )}
-            </TouchableOpacity>
+            <Animated.View style={{ transform: [{ scale: sendScale }], opacity: sendScale }}>
+              <TouchableOpacity
+                style={[stylesheet.sendBtn, { backgroundColor: theme.colors.ACTION_FILL }]}
+                onPress={handleSend}
+                disabled={!hasText}
+                accessibilityRole="button"
+                accessibilityLabel={editing ? 'Save comment' : 'Post comment'}
+              >
+                <Ionicons name={editing ? 'checkmark' : 'arrow-up'} size={18} color="#FFFFFF" />
+              </TouchableOpacity>
+            </Animated.View>
           </View>
         </View>
       </View>
     );
   }
 );
+CommentInput.displayName = 'CommentInput';
 
 const _stylesheet = StyleSheet.create((theme) => ({
   container: {
     borderTopWidth: 1,
-    paddingTop: 12,
+    paddingTop: 8,
   },
-  replyBanner: {
+  reactions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+  },
+  reaction: {
+    fontSize: 24,
+  },
+  banner: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 8,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
   },
-  replyBannerText: {
-    fontSize: 13,
-  },
-  clearReplyBtn: {
-    padding: 4,
+  bannerText: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 12,
+    flex: 1,
+    marginRight: 8,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-  },
-  inputAvatar: {
-    marginRight: 12,
+    gap: 10,
   },
   avatarImg: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#E8F5E9',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: theme.colors.SURFACE,
   },
   avatarFallback: {
     justifyContent: 'center',
     alignItems: 'center',
   },
   avatarFallbackText: {
-    color: theme.colors.TEXT_PRIMARY,
+    color: '#FFFFFF',
     fontWeight: 'bold',
     fontSize: 14,
   },
@@ -217,25 +263,27 @@ const _stylesheet = StyleSheet.create((theme) => ({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    minHeight: 40,
+    borderRadius: 22,
+    borderWidth: 1,
+    paddingLeft: 16,
+    paddingRight: 5,
+    paddingVertical: 5,
+    minHeight: 44,
   },
   input: {
     flex: 1,
-    fontSize: 14,
-    maxHeight: 100,
-    marginRight: 8,
-    paddingTop: 0,
-    paddingBottom: 0,
+    fontFamily: 'Inter-Regular',
+    fontSize: 15,
+    maxHeight: 110,
+    marginRight: 6,
+    paddingTop: Platform.OS === 'ios' ? 6 : 2,
+    paddingBottom: Platform.OS === 'ios' ? 6 : 2,
   },
   sendBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  sendText: {
-    fontSize: 14,
-    fontWeight: 'bold',
   },
 }));

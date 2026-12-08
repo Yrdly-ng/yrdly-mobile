@@ -267,16 +267,6 @@ export default function HomeTab() {
     bottomSheetRef.current?.present();
   }, []);
 
-  const handleCommentAdded = useCallback(() => {
-    if (activeCommentPostId) {
-      const targetPost = allPosts.find((p) => p.id === activeCommentPostId);
-      if (targetPost) {
-        optimisticUpdatePost(activeCommentPostId, {
-          comment_count: (targetPost.comment_count || 0) + 1,
-        });
-      }
-    }
-  }, [activeCommentPostId, allPosts, optimisticUpdatePost]);
 
   const handleOpenImageViewer = useCallback((images: { uri: string }[], index: number) => {
     setViewerImages(images);
@@ -726,7 +716,6 @@ export default function HomeTab() {
       <CommentsBottomSheet
         ref={bottomSheetRef}
         postId={activeCommentPostId}
-        onCommentAdded={handleCommentAdded}
       />
       <ImageViewing
         images={viewerImages}

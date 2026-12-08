@@ -5,15 +5,15 @@ const path = require("node:path");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 
-test("comment composer locks immediately against rapid double taps and preserves failed drafts", () => {
+test("comment composer posts once per tap, shows the send arrow only with text, and keeps failed drafts", () => {
   const input = read("src/components/comments/CommentInput.tsx");
   assert.match(input, /const submitInFlight = useRef\(false\)/);
   assert.match(input, /if \(!body \|\| submitInFlight\.current\) return/);
   assert.match(input, /submitInFlight\.current = true/);
   assert.match(input, /submitInFlight\.current = false/);
   assert.match(input, /setInputText\(\(current\) => current \|\| body\)/);
-  assert.match(input, /editable={!sending}/);
-  assert.match(input, /disabled={!inputText\.trim\(\) \|\| sending}/);
+  assert.match(input, /disabled={!hasText}/);
+  assert.match(input, /toValue: hasText \? 1 : 0/);
 });
 
 test("database migration rejects normalized duplicates and caps comment bursts", () => {

@@ -1,267 +1,243 @@
-import { StyleSheet as UnistylesStyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
-import { Image } from 'expo-image';
+import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import React, { useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, Pressable, Alert, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { timeAgo } from '../../lib/shared/utils';
-import { StorageService } from '../../lib/media/storage-service';
+import * as Clipboard from 'expo-clipboard';
 import { Avatar } from '../Avatar';
 import { VerifiedBadge } from '../VerifiedBadge';
+import { ThreadComment, compactAge } from '../../lib/comments/comment-thread';
 
-export interface CommentType {
-  id: string;
-  user_id: string;
-  author_name: string;
-  author_image: string;
-  text: string;
-  timestamp: string;
-  like_count: number;
-  parent_id?: string;
-  replies?: CommentType[];
-  user?: {
-    name: string;
-    avatar_url: string;
-    phone_verified?: boolean;
-  };
-  phone_verified?: boolean;
-  is_liked?: boolean;
-}
+export type CommentType = ThreadComment;
 
 interface CommentItemProps {
-  item: CommentType;
+  item: ThreadComment;
   currentUserId?: string;
-  onReply?: (item: CommentType) => void;
-  onLike?: (item: CommentType) => void;
-  onDelete?: (item: CommentType) => void;
+  postAuthorId?: string | null;
+  /** Roots only: whether the thread under it is open. */
+  expanded?: boolean;
+  onToggleReplies?: (rootId: string) => void;
+  onReply?: (item: ThreadComment) => void;
+  onLike?: (item: ThreadComment) => void;
+  onDelete?: (item: ThreadComment) => void;
+  onEdit?: (item: ThreadComment) => void;
+  onRetry?: (item: ThreadComment) => void;
   onPressProfile?: (userId: string) => void;
 }
+
+const DOUBLE_TAP_MS = 260;
 
 export const CommentItem: React.FC<CommentItemProps> = ({
   item,
   currentUserId,
+  postAuthorId,
+  expanded = false,
+  onToggleReplies,
   onReply,
   onLike,
   onDelete,
+  onEdit,
+  onRetry,
   onPressProfile,
 }) => {
   const { theme } = useUnistyles();
   const styles = _stylesheet;
   const router = useRouter();
-  const [showReplies, setShowReplies] = useState(false);
+  const lastTap = useRef(0);
+  const [pop] = useState(() => new Animated.Value(1));
 
-  const hasReplies = item.replies && item.replies.length > 0;
   const isReply = !!item.parent_id;
-  const isOwner = currentUserId && item.user_id === currentUserId;
+  const isOwner = !!currentUserId && item.user_id === currentUserId;
+  const isAuthor = !!postAuthorId && item.user_id === postAuthorId;
+  const replies = item.replies || [];
+  const name = item.user?.name || item.author_name;
 
-  // Removed unused useMemo
+  const animateHeart = () => {
+    pop.setValue(0.6);
+    Animated.spring(pop, { toValue: 1, friction: 3, tension: 160, useNativeDriver: true }).start();
+  };
 
-  const handleDelete = () => {
-    Alert.alert('Delete Comment', 'Are you sure you want to delete this comment?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => onDelete?.(item),
-      },
+  const like = () => {
+    if (item.status) return;
+    if (!item.is_liked) animateHeart();
+    onLike?.(item);
+  };
+
+  // Double-tap the comment to like it, as on Instagram.
+  const handleBodyPress = () => {
+    if (item.status === 'failed') return onRetry?.(item);
+    const now = Date.now();
+    if (now - lastTap.current < DOUBLE_TAP_MS) {
+      lastTap.current = 0;
+      if (!item.is_liked) like();
+    } else lastTap.current = now;
+  };
+
+  const openActions = () => {
+    if (item.status === 'pending') return;
+    const copy = { text: 'Copy', onPress: () => void Clipboard.setStringAsync(item.text) };
+    const cancel = { text: 'Cancel', style: 'cancel' as const };
+    if (!isOwner) return Alert.alert('Comment', undefined, [copy, cancel]);
+    const confirmDelete = () =>
+      Alert.alert('Delete comment?', 'This cannot be undone.', [
+        cancel,
+        { text: 'Delete', style: 'destructive', onPress: () => onDelete?.(item) },
+      ]);
+    if (item.status === 'failed')
+      return Alert.alert('Comment not posted', undefined, [
+        { text: 'Try again', onPress: () => onRetry?.(item) },
+        { text: 'Discard', style: 'destructive', onPress: () => onDelete?.(item) },
+        cancel,
+      ]);
+    Alert.alert('Your comment', undefined, [
+      { text: 'Edit', onPress: () => onEdit?.(item) },
+      copy,
+      { text: 'Delete', style: 'destructive', onPress: confirmDelete },
+      cancel,
     ]);
   };
 
-  const handleProfilePress = () => {
-    if (!item.user_id) return;
-    if (onPressProfile) {
-      onPressProfile(item.user_id);
-    } else {
-      router.push(`/profile/${item.user_id}` as any);
-    }
+  const openProfile = () => {
+    if (!item.user_id || item.status) return;
+    if (onPressProfile) onPressProfile(item.user_id);
+    else router.push(`/profile/${item.user_id}` as any);
   };
 
   return (
-    <View style={[styles.commentContainer, isReply && styles.replyContainer]}>
-      <TouchableOpacity
-        style={styles.commentRow}
-        onLongPress={isOwner ? handleDelete : undefined}
-        delayLongPress={500}
-        activeOpacity={isOwner ? 0.6 : 1}
+    <View style={isReply ? styles.replyContainer : styles.container}>
+      <Pressable
+        style={[styles.row, item.status === 'pending' && styles.pending]}
+        onPress={handleBodyPress}
+        onLongPress={openActions}
+        delayLongPress={350}
+        accessibilityHint="Double tap to like, long press for options"
       >
-        <TouchableOpacity style={styles.avatar} onPress={handleProfilePress}>
+        <TouchableOpacity onPress={openProfile} hitSlop={6}>
           <Avatar
-            url={item.user?.avatar_url || item.author_image}
-            name={item.user?.name || item.author_name}
+            url={item.user?.avatar_url || item.author_image || ''}
+            name={name}
             size={100}
-            style={[styles.avatarImg, isReply && styles.avatarImgSmall]}
-            fallbackTextStyle={isReply ? { fontSize: 12 } : undefined}
+            style={isReply ? styles.avatarSmall : styles.avatar}
+            fallbackTextStyle={isReply ? { fontSize: 11 } : undefined}
           />
         </TouchableOpacity>
 
-        <View style={styles.commentContent}>
-          <View style={styles.authorRow}>
-            <Text
-              style={[styles.authorName, { color: theme.colors.TEXT_PRIMARY }]}
-              onPress={handleProfilePress}
-            >
-              {item.user?.name || item.author_name}
+        <View style={styles.body}>
+          <View style={styles.metaRow}>
+            <Text style={[styles.name, { color: theme.colors.TEXT_PRIMARY }]} onPress={openProfile} numberOfLines={1}>
+              {name}
             </Text>
-            {(item.user?.phone_verified || item.phone_verified) && (
-              <View style={{ marginRight: 6 }}>
-                <VerifiedBadge size={12} />
+            {(item.user?.phone_verified || item.phone_verified) && <VerifiedBadge size={11} />}
+            {item.status !== 'pending' && (
+              <Text style={[styles.meta, { color: theme.colors.LABEL }]}>{compactAge(item.timestamp)}</Text>
+            )}
+            {isAuthor && (
+              <Text style={[styles.meta, { color: theme.colors.LABEL }]}>· Author</Text>
+            )}
+            {item.liked_by_author && !isAuthor && (
+              <View style={styles.byAuthor}>
+                <Text style={[styles.meta, { color: theme.colors.LABEL }]}>·</Text>
+                <Ionicons name="heart" size={10} color={theme.colors.RED} />
+                <Text style={[styles.meta, { color: theme.colors.LABEL, marginLeft: 0 }]}>by author</Text>
               </View>
             )}
-            <Text style={[styles.timestamp, { color: '#9CA3AF' }]}>{timeAgo(item.timestamp)}</Text>
           </View>
 
-          <Text style={[styles.commentText, { color: '#9CA3AF' }]}>{item.text}</Text>
+          <Text style={[styles.text, { color: theme.colors.TEXT_PRIMARY }]}>{item.text}</Text>
 
-          <View style={styles.commentActionsRow}>
-            <TouchableOpacity onPress={() => onLike?.(item)} style={styles.actionBtn}>
-              <Ionicons
-                name={item.is_liked ? 'heart' : 'heart-outline'}
-                size={13}
-                color={item.is_liked ? '#EF4444' : '#9CA3AF'}
-              />
-              {item.like_count > 0 && (
-                <Text
-                  style={[styles.likeCountText, { color: item.is_liked ? '#EF4444' : '#9CA3AF' }]}
-                >
-                  {item.like_count}
+          {item.status === 'pending' ? (
+            <Text style={[styles.action, { color: theme.colors.LABEL }]}>Posting…</Text>
+          ) : item.status === 'failed' ? (
+            <Text style={[styles.action, { color: theme.colors.DANGER }]} onPress={() => onRetry?.(item)}>
+              Couldn’t post. Tap to retry
+            </Text>
+          ) : (
+            <View style={styles.actions}>
+              <Text style={[styles.action, { color: theme.colors.MUTED }]} onPress={() => onReply?.(item)}>
+                Reply
+              </Text>
+              {isOwner && (
+                <Text style={[styles.action, { color: theme.colors.MUTED }]} onPress={() => onEdit?.(item)}>
+                  Edit
                 </Text>
               )}
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => onReply?.(item)} style={styles.actionBtn}>
-              <Text style={[styles.replyText, { color: '#9CA3AF' }]}>Reply</Text>
-            </TouchableOpacity>
-          </View>
+            </View>
+          )}
         </View>
-      </TouchableOpacity>
 
-      {hasReplies && !showReplies && (
-        <TouchableOpacity style={styles.viewRepliesBtn} onPress={() => setShowReplies(true)}>
-          <View style={[styles.viewRepliesLine, { backgroundColor: theme.colors.GLASS_BORDER }]} />
-          <Text style={[styles.viewRepliesText, { color: theme.colors.MUTED }]}>
-            View {item.replies!.length} {item.replies!.length === 1 ? 'reply' : 'replies'}
-          </Text>
-        </TouchableOpacity>
-      )}
+        {!item.status && (
+          <TouchableOpacity
+            style={styles.likeColumn}
+            onPress={like}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={item.is_liked ? 'Unlike comment' : 'Like comment'}
+          >
+            <Animated.View style={{ transform: [{ scale: pop }] }}>
+              <Ionicons
+                name={item.is_liked ? 'heart' : 'heart-outline'}
+                size={15}
+                color={item.is_liked ? theme.colors.RED : theme.colors.LABEL}
+              />
+            </Animated.View>
+            {item.like_count > 0 && (
+              <Text style={[styles.likeCount, { color: theme.colors.LABEL }]}>{item.like_count}</Text>
+            )}
+          </TouchableOpacity>
+        )}
+      </Pressable>
 
-      {hasReplies && showReplies && (
-        <View style={styles.repliesList}>
-          {item.replies!.map((reply) => (
+      {replies.length > 0 && expanded && (
+        <View>
+          {replies.map((reply) => (
             <CommentItem
               key={reply.id}
               item={reply}
               currentUserId={currentUserId}
+              postAuthorId={postAuthorId}
               onReply={onReply}
               onLike={onLike}
               onDelete={onDelete}
+              onEdit={onEdit}
+              onRetry={onRetry}
               onPressProfile={onPressProfile}
             />
           ))}
-          <TouchableOpacity style={styles.viewRepliesBtn} onPress={() => setShowReplies(false)}>
-            <View
-              style={[styles.viewRepliesLine, { backgroundColor: theme.colors.GLASS_BORDER }]}
-            />
-            <Text style={[styles.viewRepliesText, { color: theme.colors.MUTED }]}>
-              Hide replies
-            </Text>
-          </TouchableOpacity>
         </View>
+      )}
+
+      {replies.length > 0 && (
+        <TouchableOpacity style={styles.threadToggle} onPress={() => onToggleReplies?.(item.id)} hitSlop={6}>
+          <View style={[styles.threadLine, { backgroundColor: theme.colors.LABEL }]} />
+          <Text style={[styles.threadText, { color: theme.colors.MUTED }]}>
+            {expanded
+              ? 'Hide replies'
+              : `View ${replies.length} more ${replies.length === 1 ? 'reply' : 'replies'}`}
+          </Text>
+        </TouchableOpacity>
       )}
     </View>
   );
 };
 
-const _stylesheet = UnistylesStyleSheet.create((theme) => ({
-  commentContainer: {
-    marginBottom: 16,
-  },
-  replyContainer: {
-    marginLeft: 44,
-    marginBottom: 12,
-  },
-  commentRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-  },
-  avatar: {
-    marginRight: 12,
-  },
-  avatarImg: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: theme.colors.SURFACE,
-  },
-  avatarImgSmall: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-  },
-  avatarFallback: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarFallbackText: {
-    color: theme.colors.TEXT_PRIMARY,
-    fontFamily: 'Inter-Bold',
-    fontSize: 14,
-  },
-  commentContent: {
-    flex: 1,
-  },
-  authorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 2,
-  },
-  authorName: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 13,
-    marginRight: 2,
-  },
-  timestamp: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-  },
-  commentText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 14,
-    lineHeight: 22,
-    marginBottom: 8,
-  },
-  commentActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  actionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  likeCountText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    marginLeft: 4,
-  },
-  replyText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-  },
-  viewRepliesBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: 66,
-    marginTop: 4,
-  },
-  viewRepliesLine: {
-    width: 24,
-    height: 1,
-    marginRight: 8,
-  },
-  viewRepliesText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 12,
-  },
-  repliesList: {
-    marginTop: 12,
-  },
+const _stylesheet = StyleSheet.create((theme) => ({
+  container: { paddingTop: 10 },
+  replyContainer: { paddingTop: 10, paddingLeft: 44 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 16 },
+  pending: { opacity: 0.6 },
+  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: theme.colors.SURFACE },
+  avatarSmall: { width: 26, height: 26, borderRadius: 13, backgroundColor: theme.colors.SURFACE },
+  body: { flex: 1, marginLeft: 11, paddingRight: 8 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: 4 },
+  name: { fontFamily: 'Inter-SemiBold', fontSize: 13, flexShrink: 1 },
+  meta: { fontFamily: 'Inter-Regular', fontSize: 12, marginLeft: 2 },
+  byAuthor: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  text: { fontFamily: 'Inter-Regular', fontSize: 14, lineHeight: 19, marginTop: 2 },
+  actions: { flexDirection: 'row', gap: 16 },
+  action: { fontFamily: 'Inter-SemiBold', fontSize: 12, marginTop: 6 },
+  likeColumn: { width: 28, alignItems: 'center', paddingTop: 12 },
+  likeCount: { fontFamily: 'Inter-Regular', fontSize: 11, marginTop: 2 },
+  threadToggle: { flexDirection: 'row', alignItems: 'center', marginLeft: 61, marginTop: 10 },
+  threadLine: { width: 22, height: 1, marginRight: 10 },
+  threadText: { fontFamily: 'Inter-SemiBold', fontSize: 12 },
 }));
