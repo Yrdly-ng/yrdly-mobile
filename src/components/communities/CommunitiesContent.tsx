@@ -32,6 +32,7 @@ import type { MobileFile } from '@/lib/media/storage-service';
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { supabase } from '@/lib/supabase/supabase';
 import { useCachedRecords } from '@/hooks/use-cached-records';
+import { useTabBarClearance } from '../navigation/FloatingTabBar';
 
 let directoryChannelSequence = 0;
 
@@ -143,6 +144,7 @@ export function CommunitiesContent({
   searchQuery?: string;
   hideSearch?: boolean;
 }) {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const s = stylesheet;
   const router = useRouter();
@@ -709,7 +711,7 @@ export function CommunitiesContent({
         }}
         onEndReachedThreshold={0.4}
         ListFooterComponent={loadingMore ? <ActivityIndicator color={theme.colors.ACTION} /> : null}
-        contentContainerStyle={s.listContent}
+        contentContainerStyle={[s.listContent, { paddingBottom: tabClearance }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

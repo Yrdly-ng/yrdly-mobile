@@ -69,6 +69,7 @@ function fixture({ dark = true, loaded = false, signedIn = true } = {}) {
         };
       if (name.endsWith('/use-cached-records'))
         return { useCachedRecords: () => [[], () => {}, false] };
+      if (name.endsWith('/FloatingTabBar')) return { useTabBarClearance: () => 114 };
       if (name.endsWith('/community-service')) return { CommunityService: {} };
       if (name.endsWith('/supabase')) return { supabase: {} };
       throw Error('Unexpected dependency: ' + name);

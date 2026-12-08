@@ -111,6 +111,7 @@ test('lists on tab screens end above the floating bar, and so do toasts', () => 
     'src/components/people/DiscoverPeopleSection.tsx',
     'src/components/people/PeopleDirectory.tsx',
     'src/components/businesses/BusinessHub.tsx',
+    'src/components/communities/CommunitiesContent.tsx',
   ]) {
     assert.match(read(file), /paddingBottom: tabClearance/, file);
   }
