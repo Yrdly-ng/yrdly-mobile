@@ -47,7 +47,7 @@ if (isQaAndroidBuild) {
   } catch {
     throw new Error("QA Android builds require explicit QA Supabase, web and API URLs.");
   }
-  if (qaSupabaseHost !== "dcqsgtxmfuojnasytlcq.supabase.co" || qaWebHost !== "qa-app.yrdly.ng" || qaApiHost !== "qa-app.yrdly.ng") {
+  if (qaSupabaseHost !== "jybuylsnbrlelulburxm.supabase.co" || qaWebHost !== "qa-app.yrdly.ng" || qaApiHost !== "qa-app.yrdly.ng") {
     throw new Error("QA Android builds must use the isolated QA Supabase project and https://qa-app.yrdly.ng for web and API traffic, never production.");
   }
 }
