@@ -50,7 +50,8 @@ test('the delivery form refreshes expired or edited quotes and sends only what t
   const options = read('src/components/checkout/DeliveryOptions.tsx');
   assert.match(options, /quote\.expiresAt - Date\.now\(\)/);
   assert.match(options, /setQuote\(null\);\s*\n\s*setCouriers\(\[\]\);\s*\n\s*setError\(''\);\s*\n\s*\};/);
-  assert.match(options, /'\/api\/marketplace\/delivery-quote', \{\s*itemId,\s*name: form\.name\.trim\(\),\s*phone: form\.phone\.trim\(\),\s*address: form\.address\.trim\(\),\s*\}/);
+  assert.match(options, /const recipient = \{ name: form\.name\.trim\(\), phone: form\.phone\.trim\(\), address: form\.address\.trim\(\) \};/);
+  assert.match(options, /'\/api\/marketplace\/delivery-quote', \{ itemId, \.\.\.recipient \}/);
   assert.doesNotMatch(options, /feeKobo\s*[:=]\s*\d/);
 });
 
@@ -123,4 +124,22 @@ test('the order screen shows only the courier view and hides manual hand-over fo
   assert.match(card, /const canRequestPickup = role === 'seller' && paid && status === 'awaiting_seller';/);
   assert.match(card, /\/api\/transactions\/\$\{transactionId\}\/delivery\/pickup/);
   assert.doesNotMatch(card, /AsyncStorage|SecureStore|console\./, 'PINs are shown, never kept or logged');
+});
+
+test('the business cart offers delivery as one parcel and pays with the sealed cart quote', () => {
+  const options = read('src/components/checkout/DeliveryOptions.tsx');
+  assert.match(options, /'\/api\/business-cart\/delivery-quote', \{ cartId, \.\.\.recipient \}/);
+  assert.match(options, /if \(quotedFor !== resetKey\) \{\s*setQuotedFor\(resetKey\);\s*setQuote\(null\);\s*setCouriers\(\[\]\);/);
+  const cart = read('src/app/business-cart/[businessId].tsx');
+  assert.match(cart, /<DeliveryOptions cartId=\{cartId\} resetKey=\{cartContents\}/);
+  assert.match(cart, /const paymentBlocked = deliverySelected && \(!DELIVERY_PAYMENT_OPEN \|\| !fulfilment\.quote\);/);
+  assert.match(cart, /if \(!cartId \|\| !count \|\| busy \|\| paymentBlocked\) return;/);
+  assert.match(cart, /cartId, \.\.\.\(deliveryQuoteToken \? \{ deliveryQuoteToken \} : \{\}\)/);
+  assert.match(cart, /totalWithDelivery\(subtotal, deliveryFeeKobo\)/);
+});
+
+test('the seller books a courier for a cart order on the order screen instead of marking it sent', () => {
+  const orders = read('src/app/business-orders/[businessId].tsx');
+  assert.match(orders, /order\.status === 'paid' && order\.delivery_details\?\.option !== 'shipbubble' && \(/);
+  assert.match(orders, /router\.push\(`\/transactions\/\$\{order\.escrow_transaction_id\}`/);
 });

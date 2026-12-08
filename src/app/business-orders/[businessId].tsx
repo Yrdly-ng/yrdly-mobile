@@ -62,11 +62,17 @@ export default function BusinessOrdersScreen() {
                   <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>₦{Number(order.total_amount).toLocaleString()}</Text>
                 </View>
                 <Text style={{ color: theme.colors.LABEL, fontSize: 12 }}>{order.status} · {new Date(order.created_at).toLocaleString()}</Text>
-                <Text style={{ color: theme.colors.LABEL, fontSize: 12 }}>Buyer: {order.buyer_name || 'YRDLY buyer'} · {order.delivery_details?.option === 'face_to_face' ? 'In-person handover' : 'Handover to arrange'}</Text>
+                <Text style={{ color: theme.colors.LABEL, fontSize: 12 }}>Buyer: {order.buyer_name || 'YRDLY buyer'} · {order.delivery_details?.option === 'face_to_face' ? 'In-person handover' : order.delivery_details?.option === 'shipbubble' ? 'Courier delivery' : 'Handover to arrange'}</Text>
                 {order.business_order_items?.map((line) => (
                   <Text key={line.id} style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 13 }}>{line.product_title} × {line.quantity}</Text>
                 ))}
-                {order.status === 'paid' && (
+                {order.status === 'paid' && order.delivery_details?.option === 'shipbubble' && order.escrow_transaction_id ? (
+                  // Courier orders become "sent" when the courier delivers; the seller books pickup on the order screen.
+                  <TouchableOpacity onPress={() => router.push(`/transactions/${order.escrow_transaction_id}` as any)} style={{ marginTop: 6, padding: 13, borderRadius: 12, backgroundColor: theme.colors.G, alignItems: 'center' }}>
+                    <Text style={{ color: '#101510', fontFamily: 'Inter-SemiBold' }}>Arrange courier pickup</Text>
+                  </TouchableOpacity>
+                ) : null}
+                {order.status === 'paid' && order.delivery_details?.option !== 'shipbubble' && (
                   <TouchableOpacity disabled={busyId === order.id} onPress={() => void markShipped(order)} style={{ marginTop: 6, padding: 13, borderRadius: 12, backgroundColor: theme.colors.G, alignItems: 'center' }}>
                     <Text style={{ color: '#101510', fontFamily: 'Inter-SemiBold' }}>{busyId === order.id ? 'Updating…' : 'Mark sent / handed over'}</Text>
                   </TouchableOpacity>

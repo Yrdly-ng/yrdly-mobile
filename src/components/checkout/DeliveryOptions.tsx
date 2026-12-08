@@ -19,14 +19,22 @@ export type Fulfilment = { method: 'meetup' | 'delivery'; quote: BuyerDeliveryQu
 
 const PHONE = /^(?:\+234|0)[789][01]\d{8}$/;
 
-/** Meet-up or YRDLY delivery. For delivery, collects a Lagos address and fetches a live quote. */
+/**
+ * Meet-up or YRDLY delivery. For delivery, collects a Lagos address and fetches a live quote,
+ * for one catalog item (itemId) or a whole business cart sent as one parcel (cartId).
+ */
 export function DeliveryOptions({
   itemId,
+  cartId,
+  resetKey,
   area,
   disabled,
   onChange,
 }: {
-  itemId: string;
+  itemId?: string;
+  cartId?: string;
+  /** Changes when the cart's contents change, so a quote for the old cart is dropped. */
+  resetKey?: string;
   area?: string;
   disabled?: boolean;
   onChange: (value: Fulfilment) => void;
@@ -42,6 +50,14 @@ export function DeliveryOptions({
   useEffect(() => {
     onChange({ method, quote });
   }, [method, quote, onChange]);
+
+  // The cart changed: its old quote no longer matches what checkout will charge.
+  const [quotedFor, setQuotedFor] = useState(resetKey);
+  if (quotedFor !== resetKey) {
+    setQuotedFor(resetKey);
+    setQuote(null);
+    setCouriers([]);
+  }
 
   // A quote is only good for a few minutes, so never let an old one stay payable.
   useEffect(() => {
@@ -80,12 +96,10 @@ export function DeliveryOptions({
     setError('');
     setLoading(true);
     try {
-      const result = await api.post<QuoteResponse>('/api/marketplace/delivery-quote', {
-        itemId,
-        name: form.name.trim(),
-        phone: form.phone.trim(),
-        address: form.address.trim(),
-      });
+      const recipient = { name: form.name.trim(), phone: form.phone.trim(), address: form.address.trim() };
+      const result = cartId
+        ? await api.post<QuoteResponse>('/api/business-cart/delivery-quote', { cartId, ...recipient })
+        : await api.post<QuoteResponse>('/api/marketplace/delivery-quote', { itemId, ...recipient });
       const list = (Array.isArray(result?.options) ? result.options : []).map((option) => ({
         ...option,
         expiresAt: result.expiresAt,
