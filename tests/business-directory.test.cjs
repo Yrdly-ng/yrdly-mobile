@@ -91,6 +91,7 @@ function fixture() {
     Text: 'Text',
     FlatList: 'FlatList',
     FlashList: 'FlashList',
+    useTabBarClearance: () => 114,
     PlaceGap: 'PlaceGap',
     TouchableOpacity: 'Button',
     ActivityIndicator: 'Spinner',

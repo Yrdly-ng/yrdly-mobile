@@ -1,4 +1,5 @@
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { useTabBarClearance } from '../../components/navigation/FloatingTabBar';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -87,6 +88,7 @@ function PressableCard({ style, onPress, children, activeOpacity = 0.85, ...prop
 }
 
 export default function ProfileTab() {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const stylesheet = _stylesheet;
 
@@ -792,7 +794,7 @@ export default function ProfileTab() {
               tintColor={theme.colors.G}
             />
           }
-          contentContainerStyle={stylesheet.listContent}
+          contentContainerStyle={[stylesheet.listContent, { paddingBottom: tabClearance }]}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             isLoading && !refreshing ? (
@@ -852,7 +854,7 @@ export default function ProfileTab() {
               tintColor={theme.colors.G}
             />
           }
-          contentContainerStyle={stylesheet.listContent}
+          contentContainerStyle={[stylesheet.listContent, { paddingBottom: tabClearance }]}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             isLoading && !refreshing ? (

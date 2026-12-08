@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useTabBarClearance } from '../navigation/FloatingTabBar';
 import {
   View,
   Text,
@@ -29,6 +30,7 @@ export function DiscoverPeopleSection({
   search = '',
   initialMode = 'nearby',
 }: DiscoverPeopleSectionProps) {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const sStylesheet = _stylesheet;
   const router = useRouter();
@@ -234,7 +236,7 @@ export function DiscoverPeopleSection({
               showsVerticalScrollIndicator={false}
               onEndReached={loadMoreDiscover}
               onEndReachedThreshold={0.4}
-              contentContainerStyle={sStylesheet.listPadding}
+              contentContainerStyle={[sStylesheet.listPadding, { paddingBottom: tabClearance }]}
               ListFooterComponent={
                 discoverError ? (
                   <View style={sStylesheet.emptyContainer}>
@@ -269,7 +271,7 @@ export function DiscoverPeopleSection({
       {mode === 'circle' && (
         <ScrollView
           style={sStylesheet.modeContent}
-          contentContainerStyle={{ paddingBottom: 110 }}
+          contentContainerStyle={{ paddingBottom: tabClearance }}
           showsVerticalScrollIndicator={false}
         >
           {/* Requests Section */}

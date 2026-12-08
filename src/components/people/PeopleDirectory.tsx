@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTabBarClearance } from '../navigation/FloatingTabBar';
 import { ActivityIndicator, FlatList, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useUnistyles } from 'react-native-unistyles';
@@ -19,6 +20,7 @@ interface DiscoverablePerson {
 const PAGE_SIZE = 20;
 
 export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const router = useRouter();
   const [filter, setFilter] = useState<PeopleFilter>('recommended');
@@ -167,7 +169,7 @@ export function PeopleDirectory({ searchQuery }: { searchQuery: string }) {
           onEndReachedThreshold={0.4}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 110 }}
+          contentContainerStyle={{ paddingBottom: tabClearance }}
           ListFooterComponent={
             loading ? <ActivityIndicator color={theme.colors.ACTION} style={{ marginVertical: 18 }} /> : null
           }

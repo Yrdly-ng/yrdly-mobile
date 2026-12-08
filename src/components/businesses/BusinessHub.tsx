@@ -1,4 +1,5 @@
 import { businessScreenStyles as businessUI } from './business-screen-styles';
+import { useTabBarClearance } from '../navigation/FloatingTabBar';
 import { StyleSheet as UnistylesStyleSheet, useUnistyles } from 'react-native-unistyles';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
@@ -33,6 +34,7 @@ interface CategoryTile {
 }
 
 export function BusinessHub({ searchQuery }: BusinessHubProps) {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const s = sStylesheet;
 
@@ -287,7 +289,7 @@ export function BusinessHub({ searchQuery }: BusinessHubProps) {
         columnWrapperStyle={!showingList ? { justifyContent: 'space-between' } : undefined}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.G} />}
-        contentContainerStyle={[s.contentPad, { flexGrow: 1 }]}
+        contentContainerStyle={[s.contentPad, { flexGrow: 1, paddingBottom: tabClearance }]}
         ListHeaderComponent={directoryHeader}
         ListEmptyComponent={
           loading ? (

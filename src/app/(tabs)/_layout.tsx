@@ -1,13 +1,11 @@
 import { StyleSheet, useUnistyles, UnistylesRuntime } from 'react-native-unistyles';
 import { Tabs, useRouter } from 'expo-router';
 import { View, Platform, Text, TouchableOpacity, Alert, AppState } from 'react-native';
-import { Plus } from 'phosphor-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../context/ThemeContext';
 import { HomeIcon, ExploreIcon, MessagesIcon, ProfileIcon } from '../../components/SvgIcons';
 import { useEffect, useRef, useState } from 'react';
 import { BlurView } from 'expo-blur';
-import { NavigationSurface } from '../../components/navigation/NavigationSurface';
+import { FloatingTabBar } from '../../components/navigation/FloatingTabBar';
 import { PencilSimple, Storefront, CalendarBlank, WarningCircle, X } from 'phosphor-react-native';
 import Animated, {
   useSharedValue,
@@ -23,7 +21,6 @@ import { supabase } from '../../lib/supabase/supabase';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { useToast } from '../../components/toast';
 import { getActiveConversationId } from '../../lib/offline/active-chat-tracker';
-const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 
 /** Wraps any tab icon with a spring scale animation on focus */
 function TabIconWrapper({ focused, children }: { focused: boolean; children: React.ReactNode }) {
@@ -42,40 +39,6 @@ function TabIconWrapper({ focused, children }: { focused: boolean; children: Rea
 
   return <Animated.View style={style}>{children}</Animated.View>;
 }
-
-/** Floating create button with spring press feedback */
-function FloatingCreateButton({ onPress }: { onPress: () => void }) {
-  const { theme } = useUnistyles();
-  const styles = sStylesheet;
-
-  const scale = useSharedValue(1);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  const handlePressIn = () => {
-    scale.value = withSpring(0.92, { damping: 15, stiffness: 300 });
-  };
-
-  const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 15, stiffness: 300 });
-  };
-
-  return (
-    <AnimatedTouchableOpacity
-      style={[styles.createButton, animatedStyle]}
-      onPress={onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      activeOpacity={0.9}
-    >
-      <Plus size={18} color="#FFFFFF" weight="bold" />
-    </AnimatedTouchableOpacity>
-  );
-}
-
-const TAB_BAR_HEIGHT = 64;
 
 function CreateMenuOverlay({
   visible,
@@ -206,7 +169,6 @@ export default function TabLayout() {
   const styles = sStylesheet;
 
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { isDarkMode } = useAppTheme();
   const { user, profile } = useAuth();
   const { showToast } = useToast();
@@ -368,8 +330,6 @@ export default function TabLayout() {
     };
   }, [user]);
 
-  const tabBarHeight = TAB_BAR_HEIGHT + insets.bottom;
-
   return (
     <View style={{ flex: 1 }}>
       <Tabs
@@ -378,41 +338,9 @@ export default function TabLayout() {
           // A tab you are not looking at stops re-rendering until you come back to it,
           // so a new message or like does not redraw the feed, catalog and profile at once.
           freezeOnBlur: true,
-          tabBarShowLabel: true,
-          // Solid bar: a translucent one let content show through the labels.
-          tabBarBackground: () => <View style={{ flex: 1, backgroundColor: theme.colors.SURFACE_ALT }} />,
-          tabBarStyle: {
-            position: 'absolute',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            height: tabBarHeight,
-            backgroundColor: 'transparent',
-            borderTopWidth: 1,
-            borderTopColor: theme.colors.LINE,
-            paddingBottom: insets.bottom,
-            elevation: 0,
-          },
-          tabBarActiveTintColor: theme.colors.ACTION,
-          tabBarInactiveTintColor: theme.colors.LABEL,
-          // Every tab is labelled; the old renderer returned an empty Text.
-          tabBarLabel: ({ focused, color, children }) => (
-            <Text
-              numberOfLines={1}
-              style={{
-                color: focused ? color : theme.colors.MUTED,
-                fontFamily: focused ? 'Inter-SemiBold' : 'Inter-Medium',
-                fontSize: 11,
-                marginTop: 2,
-              }}
-            >
-              {children}
-            </Text>
-          ),
-          tabBarItemStyle: {
-            paddingTop: 8,
-          },
         }}
+        // A floating pill (Home, Explore, Messages, Profile) and a separate Post button.
+        tabBar={(props) => <FloatingTabBar {...props} onPost={() => setShowCreateMenu(true)} />}
       >
         <Tabs.Screen
           name="index"
@@ -421,7 +349,7 @@ export default function TabLayout() {
             tabBarIcon: ({ color, focused }) => {
               return (
                 <TabIconWrapper focused={focused}>
-                  <HomeIcon color={focused ? theme.colors.ACTION : color} size={26} filled={focused} />
+                  <HomeIcon color={focused ? theme.colors.ACTION : color} size={24} filled={focused} />
                 </TabIconWrapper>
               );
             },
@@ -436,7 +364,7 @@ export default function TabLayout() {
                 <TabIconWrapper focused={focused}>
                   <ExploreIcon
                     color={focused ? theme.colors.ACTION : color}
-                    size={26}
+                    size={24}
                     filled={focused}
                   />
                 </TabIconWrapper>
@@ -446,31 +374,21 @@ export default function TabLayout() {
         />
         {/* Keep the legacy route available for links and notifications, but not as a tab. */}
         <Tabs.Screen name="community" options={{ href: null }} />
-        <Tabs.Screen
-          name="create"
-          options={{
-            // An ordinary labelled tab, not a floating circle over content.
-            title: 'Post',
-            tabBarIcon: () => <FloatingCreateButton onPress={() => setShowCreateMenu(true)} />,
-          }}
-          listeners={{
-            tabPress: (e: any) => {
-              e.preventDefault();
-              setShowCreateMenu(true);
-            },
-          }}
-        />
+        {/* Post is the round button beside the pill; it opens the create menu, not a screen. */}
+        <Tabs.Screen name="create" options={{ href: null }} />
         <Tabs.Screen
           name="messages"
           options={{
             title: 'Messages',
+            // Read by screen readers; the visible badge is drawn on the icon.
+            tabBarBadge: unreadMessages > 0 ? (unreadMessages > 99 ? '99+' : unreadMessages) : undefined,
             tabBarIcon: ({ color, focused }) => {
               return (
                 <TabIconWrapper focused={focused}>
                   <View>
                     <MessagesIcon
                       color={focused ? theme.colors.ACTION : color}
-                      size={26}
+                      size={24}
                       filled={focused}
                     />
                     {unreadMessages > 0 && (
@@ -495,7 +413,7 @@ export default function TabLayout() {
                 <TabIconWrapper focused={focused}>
                   <ProfileIcon
                     color={focused ? theme.colors.ACTION : color}
-                    size={26}
+                    size={24}
                     filled={focused}
                   />
                 </TabIconWrapper>
@@ -518,14 +436,6 @@ export default function TabLayout() {
 }
 
 const sStylesheet = StyleSheet.create((theme) => ({
-  createButton: {
-    width: 38,
-    height: 28,
-    borderRadius: 9,
-    backgroundColor: theme.colors.ACTION_FILL,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   badge: {
     position: 'absolute',
     top: -4,

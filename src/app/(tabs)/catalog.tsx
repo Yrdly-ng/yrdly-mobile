@@ -1,4 +1,5 @@
 import { captureAppError } from '@/lib/telemetry';
+import { useTabBarClearance } from '../../components/navigation/FloatingTabBar';
 import { diagnosticMessage } from '@/lib/telemetry/diagnostics';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
@@ -297,6 +298,7 @@ function MarketplaceSection({
   currentLoc: Location.LocationObject | null;
   search: string;
 }) {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const { width: viewportWidth, fontScale } = useWindowDimensions();
   const columns = viewportWidth < 360 || fontScale >= 1.3 ? 1 : 2;
@@ -431,7 +433,7 @@ function MarketplaceSection({
         keyExtractor={(i) => i.id}
         numColumns={columns}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 110 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: tabClearance }}
         ListHeaderComponent={
           <View style={{ gap: 12, paddingTop: 12, paddingBottom: 28 }}>
             <View>
@@ -966,6 +968,7 @@ function EventsSection({
   currentLoc: Location.LocationObject | null;
   search: string;
 }) {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const { activeFilter } = useLocation();
   const router = useRouter();
@@ -1070,7 +1073,7 @@ function EventsSection({
         data={showSpotlight ? events.slice(1) : events}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 110 }}
+        contentContainerStyle={{ paddingBottom: tabClearance }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={retry} tintColor={theme.colors.G} />
         }
@@ -1243,6 +1246,7 @@ function PlacesSection({
   currentLoc: Location.LocationObject | null;
   search: string;
 }) {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const sStylesheet = stylesheet;
   const { activeFilter } = useLocation();
@@ -1323,7 +1327,7 @@ function PlacesSection({
         data={loading ? [] : businesses}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: tabClearance }}
         ItemSeparatorComponent={PlaceGap}
         ListHeaderComponent={
           <View style={{ gap: 10, paddingBottom: 18 }}>

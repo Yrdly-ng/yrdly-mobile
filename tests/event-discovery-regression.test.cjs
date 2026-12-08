@@ -159,6 +159,7 @@ async function mount(t, fixtures = rows, legacy = false, clock = now) {
     Text: 'Text',
     FlatList: 'FlatList',
     FlashList: 'FlashList',
+    useTabBarClearance: () => 114,
     PlaceGap: 'PlaceGap',
     ScrollView: 'ScrollView',
     RefreshControl: 'RefreshControl',

@@ -1,4 +1,5 @@
 import { ParticipatingBusinessesShowcase } from '../../components/campaigns/ParticipatingBusinessesShowcase';
+import { useTabBarClearance } from '../../components/navigation/FloatingTabBar';
 import DailyPromptCard from '../../components/daily-prompts/DailyPromptCard';
 import DailyChallengesCard from '../../components/daily-challenges/DailyChallengesCard';
 import { localCache } from '@/lib/offline/local-cache';
@@ -179,6 +180,7 @@ const QuickPostBox = memo(() => {
 });
 
 export default function HomeTab() {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const stylesheet = sStylesheet;
 
@@ -698,7 +700,7 @@ export default function HomeTab() {
         }
         contentContainerStyle={[
           stylesheet.listContent,
-          { paddingTop: HEADER_HEIGHT, paddingBottom: 80 },
+          { paddingTop: HEADER_HEIGHT, paddingBottom: tabClearance },
         ]}
         ListEmptyComponent={
           isOffline || refreshError ? (

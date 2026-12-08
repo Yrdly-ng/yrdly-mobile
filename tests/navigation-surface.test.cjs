@@ -80,13 +80,42 @@ test('late preference lookup cannot override a newer accessibility event', async
 });
 
 
-test('the bottom navigation exposes five destinations and keeps Community as a hidden legacy route', () => {
+test('the bottom navigation is a floating pill of four tabs with a separate Post button', () => {
   const layout = fs.readFileSync('src/app/(tabs)/_layout.tsx', 'utf8');
+  const bar = fs.readFileSync('src/components/navigation/FloatingTabBar.tsx', 'utf8');
   const visibleTabs = [...layout.matchAll(/<Tabs\.Screen\s+name="([^"]+)"/g)]
     .filter((match) => !layout.slice(match.index, layout.indexOf('/>', match.index)).includes('href: null'))
     .map((match) => match[1]);
-  assert.deepEqual(visibleTabs, ['index', 'catalog', 'create', 'messages', 'profile']);
+  assert.deepEqual(visibleTabs, ['index', 'catalog', 'messages', 'profile']);
   assert.match(layout, /name="community" options=\{\{ href: null \}\}/);
+  assert.match(layout, /name="create" options=\{\{ href: null \}\}/);
+  assert.match(layout, /tabBar=\{\(props\) => <FloatingTabBar \{\.\.\.props\} onPost=\{\(\) => setShowCreateMenu\(true\)\} \/>\}/);
+  assert.match(bar, /const PILL_TABS = \['index', 'catalog', 'messages', 'profile'\] as const;/);
+  // Glass only where the platform supports it; Android stays solid (no live blur per frame).
+  assert.match(bar, /<NavigationSurface style=\{styles\.pill\}>/);
+  assert.doesNotMatch(bar, /BlurView/);
+  // Post: at least 56pt, labelled, and readable (dark text on the light dark-mode green).
+  assert.match(bar, /export const FLOATING_TAB_BAR_HEIGHT = 64;/);
+  assert.match(bar, /width: FLOATING_TAB_BAR_HEIGHT,\s*height: FLOATING_TAB_BAR_HEIGHT/);
+  assert.match(bar, /const ink = isDarkMode \? '#062B12' : '#FFFFFF';/);
+  assert.match(bar, /accessibilityRole="tab"[\s\S]*accessibilityState=\{\{ selected: focused \}\}/);
+});
+
+test('lists on tab screens end above the floating bar, and so do toasts', () => {
+  const read = (file) => fs.readFileSync(file, 'utf8');
+  for (const file of [
+    'src/app/(tabs)/index.tsx',
+    'src/app/(tabs)/messages.tsx',
+    'src/app/(tabs)/profile.tsx',
+    'src/app/(tabs)/catalog.tsx',
+    'src/components/people/DiscoverPeopleSection.tsx',
+    'src/components/people/PeopleDirectory.tsx',
+    'src/components/businesses/BusinessHub.tsx',
+  ]) {
+    assert.match(read(file), /paddingBottom: tabClearance/, file);
+  }
+  assert.match(read('src/components/navigation/FloatingTabBar.tsx'), /return useBottomGap\(\) \+ FLOATING_TAB_BAR_HEIGHT \+ CONTENT_GAP;/);
+  assert.match(read('src/components/toast/Toast.tsx'), /bottom: Math\.max\(insets\.bottom, 12\) \+ FLOATING_TAB_BAR_HEIGHT \+ 12/);
 });
 
 test('Explore Discover has one Communities destination and no duplicate directory banner', () => {

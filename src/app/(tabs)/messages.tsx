@@ -1,4 +1,5 @@
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { useTabBarClearance } from '../../components/navigation/FloatingTabBar';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
@@ -65,6 +66,7 @@ function timeLabel(ts: string) {
 }
 
 export default function MessagesTab() {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const stylesheet = _stylesheet;
 
@@ -524,7 +526,7 @@ export default function MessagesTab() {
         <FlashList
           data={filteredConversations}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={stylesheet.listContent}
+          contentContainerStyle={[stylesheet.listContent, { paddingBottom: tabClearance }]}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
