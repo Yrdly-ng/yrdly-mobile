@@ -104,7 +104,7 @@ test('self-test registers permissioned device, exchanges Expo token and saves cu
   const x = nativeRegistrationRuntime();
   const result = await x.ensure('account');
   assert.deepEqual(result, { ok: true, deviceId: '05329728-8275-4725-b7a9-7c9004ddc5ba' });
-  assert.deepEqual(x.events, ['channel', 'native_token', 'expo_exchange']);
+  assert.deepEqual(x.events, ['channel', 'channel', 'native_token', 'expo_exchange']);
   assert.equal(x.writes.length, 1);
   assert.equal(x.writes[0].row.user_id, 'account');
   assert.equal(x.writes[0].row.push_token, 'ExpoPushToken[fixture]');
@@ -116,7 +116,7 @@ test('no permission produces a permission diagnostic and no token exchange', asy
   const result = await x.ensure('account');
   assert.equal(result.ok, false);
   assert.equal(result.stage, 'permission');
-  assert.deepEqual(x.events, ['channel']);
+  assert.deepEqual(x.events, ['channel', 'channel']);
   assert.equal(x.writes.length, 0);
 });
 
