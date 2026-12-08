@@ -1,4 +1,5 @@
 import { mediaUrls } from '../../lib/media/media-urls';
+import { loadMediaToolkitIfAvailable } from '../../lib/media/media-toolkit';
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
@@ -35,7 +36,8 @@ export function ProfilePostGridItem({ post, onPress, width }: ProfilePostGridIte
     let active = true;
     void (async () => {
       try {
-        const { MediaToolkit } = await import('react-native-media-toolkit');
+        const MediaToolkit = await loadMediaToolkitIfAvailable();
+        if (!MediaToolkit) return;
         const thumbnail = await MediaToolkit.getThumbnail(videoUrl, {
           timeMs: 500,
           quality: 78,
