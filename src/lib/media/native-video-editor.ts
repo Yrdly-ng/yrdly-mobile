@@ -3,12 +3,12 @@ import { recordDiagnostic } from '@/lib/telemetry/reliability';
 import * as FileSystem from 'expo-file-system/legacy';
 import type { MobileFile } from './storage-service';
 import {
-  VideoEditError,
-  validateVideoEdit,
-  videoCropPixels,
-  videoEditIsOriginal,
-  type VideoEdit,
-  type VideoMetadata,
+VideoEditError,
+validateVideoEdit,
+videoCropPixels,
+videoEditIsOriginal,
+type VideoEdit,
+type VideoMetadata,
 } from './video-editing';
 
 let processing: Promise<unknown> = Promise.resolve();

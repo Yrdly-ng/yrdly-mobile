@@ -1,9 +1,9 @@
-import { StyleSheet, useUnistyles, UnistylesRuntime } from 'react-native-unistyles';
+import { StyleSheet,useUnistyles,UnistylesRuntime } from 'react-native-unistyles';
 import React from 'react';
-import { openPrivacyPolicy, openTerms } from '../../lib/legal';
-import { View, Text, ScrollView, TouchableOpacity, Alert, Switch } from 'react-native';
+import { openPrivacyPolicy,openTerms } from '../../lib/legal';
+import { View,Text,ScrollView,TouchableOpacity,Alert,Switch } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons, Feather } from '@expo/vector-icons';
+import { Ionicons,Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { setStoredThemePreference } from '../../lib/theme-preference';

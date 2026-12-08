@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useMemo } from 'react';
-import { useUnistyles, UnistylesRuntime } from 'react-native-unistyles';
+import React,{ createContext,useContext,useMemo } from 'react';
+import { useUnistyles,UnistylesRuntime } from 'react-native-unistyles';
 import Colors from '../constants/Colors';
 import { setStoredThemePreference } from '../lib/theme-preference';
 

@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { useSegments } from 'expo-router';
 import { useAuth } from '../hooks/use-supabase-auth';
-import { flushTelemetry, setTelemetryUser, trackScreen, startAppDiagnostics, trackAppState, reportMemoryWarning } from '../lib/telemetry';
+import { flushTelemetry,setTelemetryUser,trackScreen,startAppDiagnostics,trackAppState,reportMemoryWarning } from '../lib/telemetry';
 
 /** Track route templates only, after the account has been resolved. */
 export function TelemetryHandler() {

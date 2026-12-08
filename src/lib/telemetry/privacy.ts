@@ -1,9 +1,9 @@
-import { diagnosticMessage, isNativeErrorCode } from './diagnostics';
-import type { ErrorEvent, StackFrame } from '@sentry/react-native';
+import { diagnosticMessage,isNativeErrorCode } from './diagnostics';
+import type { ErrorEvent,StackFrame } from '@sentry/react-native';
 import type { PostHogOptions } from 'posthog-react-native';
 import { isScreenName } from './routes';
-import { deviceLabel, homeState } from './metadata';
-import { reliabilityEvents, reliabilityProperties, sanitizeDiagnosticBreadcrumb } from './reliability';
+import { deviceLabel,homeState } from './metadata';
+import { reliabilityEvents,reliabilityProperties,sanitizeDiagnosticBreadcrumb } from './reliability';
 
 export function telemetryEnvironment(): 'development' | 'preview' | 'production' {
   const value = process.env.EXPO_PUBLIC_APP_ENV;

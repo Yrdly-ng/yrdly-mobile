@@ -1,7 +1,7 @@
 import {
-  PRIVATE_MEDIA_BUCKETS,
-  privateMediaReference,
-  type PrivateMediaBucket,
+PRIVATE_MEDIA_BUCKETS,
+privateMediaReference,
+type PrivateMediaBucket,
 } from './private-media';
 /**
  * Mobile Storage Service
@@ -11,7 +11,7 @@ import {
  * We upload via fetch + FormData so Supabase Storage receives the correct binary.
  */
 
-import { supabase, supabaseUrl, supabaseAnonKey } from '../supabase/supabase';
+import { supabase,supabaseUrl,supabaseAnonKey } from '../supabase/supabase';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import { prepareImageForUpload } from './upload-image-prep';

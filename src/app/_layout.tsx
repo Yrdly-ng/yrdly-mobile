@@ -7,13 +7,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/toast';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
-import { Stack, useRouter, useSegments } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { Stack,useRouter,useSegments } from 'expo-router';
+import { useCallback,useEffect,useState } from 'react';
+import { AppState,View } from 'react-native';
 import * as Sentry from '@sentry/react-native';
 import { TelemetryHandler } from '../components/TelemetryHandler';
 import { usePushNotifications } from '../hooks/notifications/use-push-notifications';
-import { AuthProvider, useAuth } from '../hooks/use-supabase-auth';
+import { AuthProvider,useAuth } from '../hooks/use-supabase-auth';
 import { ThemeProvider } from '../context/ThemeContext';
 import { LocationProvider } from '../context/LocationContext';
 import { NotificationBadgeProvider } from '../context/NotificationBadgeContext';
@@ -25,19 +25,19 @@ import { setAudioModeAsync } from 'expo-audio';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { useFonts } from 'expo-font';
 import {
-  Outfit_300Light,
-  Outfit_400Regular,
-  Outfit_500Medium,
-  Outfit_600SemiBold,
-  Outfit_700Bold,
-  Outfit_800ExtraBold,
-  Outfit_900Black,
+Outfit_300Light,
+Outfit_400Regular,
+Outfit_500Medium,
+Outfit_600SemiBold,
+Outfit_700Bold,
+Outfit_800ExtraBold,
+Outfit_900Black,
 } from '@expo-google-fonts/outfit';
 import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
+Inter_400Regular,
+Inter_500Medium,
+Inter_600SemiBold,
+Inter_700Bold,
 } from '@expo-google-fonts/inter';
 
 SplashScreen.preventAutoHideAsync().catch(() => {

@@ -1,5 +1,5 @@
 import { ColorValue } from 'react-native';
-import { Svg, Path, Circle, Rect, G } from 'react-native-svg';
+import { Svg,Path,G } from 'react-native-svg';
 import { useUnistyles } from 'react-native-unistyles';
 
 export interface SvgIconProps {

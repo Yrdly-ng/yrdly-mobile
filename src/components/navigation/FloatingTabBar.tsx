@@ -1,9 +1,9 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable,Text,View } from 'react-native';
 import type { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import Animated,{ useAnimatedStyle,useSharedValue,withSpring } from 'react-native-reanimated';
 import { PencilSimple } from 'phosphor-react-native';
 import * as Haptics from 'expo-haptics';
 import { NavigationSurface } from './NavigationSurface';

@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { BookingService, TimeSlot } from '@/lib/bookings/booking-service';
-import { ServiceOffering, ProviderAvailability, AvailabilityException, Booking } from '@/types';
+import { useState,useEffect,useCallback,useRef } from 'react';
+import { BookingService,TimeSlot } from '@/lib/bookings/booking-service';
+import { ServiceOffering,ProviderAvailability,AvailabilityException,Booking } from '@/types';
 
 export function useServiceOfferings(businessId?: string) {
   const [offerings, setOfferings] = useState<ServiceOffering[]>([]);

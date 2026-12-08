@@ -1,43 +1,43 @@
 import { mediaUrls } from '../../lib/media/media-urls';
 import { directionsHref } from '../../lib/location/directions';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import React, { useState, useEffect, useCallback } from 'react';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import { SafeAreaView,useSafeAreaInsets } from 'react-native-safe-area-context';
+import React,{ useState,useEffect,useCallback } from 'react';
 import { localCache } from '@/lib/offline/local-cache';
 import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
-  Dimensions,
-  Platform,
-  Share,
-  ActionSheetIOS,
-  Alert,
-  AppState,
-  DeviceEventEmitter,
+View,
+Text,
+ScrollView,
+TouchableOpacity,
+ActivityIndicator,
+Dimensions,
+Platform,
+Share,
+ActionSheetIOS,
+Alert,
+AppState,
+DeviceEventEmitter,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, {
-  useAnimatedScrollHandler,
-  useSharedValue,
-  useAnimatedStyle,
-  interpolate,
-  Extrapolation,
+import Animated,{
+useAnimatedScrollHandler,
+useSharedValue,
+useAnimatedStyle,
+interpolate,
+Extrapolation,
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import ImageViewing from 'react-native-image-viewing';
-import { VideoView, useVideoPlayer } from 'expo-video';
+import { VideoView,useVideoPlayer } from 'expo-video';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams,useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { supabase } from '../../lib/supabase/supabase';
 import { assertMarketplaceListingUnpaid } from '../../lib/marketplace/marketplace-listing-service';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
-import { Post, User } from '../../types';
-import { formatPrice, timeAgo } from '../../lib/shared/utils';
+import { Post,User } from '../../types';
+import { formatPrice } from '../../lib/shared/utils';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { Avatar } from '../../components/Avatar';
 import { useToast } from '../../components/toast';

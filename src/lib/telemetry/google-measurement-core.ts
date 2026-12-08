@@ -1,4 +1,4 @@
-import { conversions, UUID, HASH, purchaseParams, verifiedPurchase, type Conversion } from './google-measurement-policy';
+import { conversions,UUID,HASH,purchaseParams,verifiedPurchase,type Conversion } from './google-measurement-policy';
 type Driver = { consent: (allowed:boolean) => Promise<void>; collection: (allowed:boolean) => Promise<void>; event: (name:string,params:Record<string,unknown>) => Promise<void>; };
 type Storage = { get:(key:string)=>Promise<string|null>; set:(key:string,value:string)=>Promise<void>; remove:(key:string)=>Promise<void> };
 const CONSENT='yrdly.google.analytics.consent.v1';

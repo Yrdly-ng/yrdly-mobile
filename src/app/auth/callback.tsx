@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect,useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useUnistyles } from 'react-native-unistyles';
-import { View, ActivityIndicator, Pressable, Text } from 'react-native';
+import { View,ActivityIndicator,Pressable,Text } from 'react-native';
 
 export default function AuthCallback() {
   const { theme } = useUnistyles();

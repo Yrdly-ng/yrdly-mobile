@@ -1,5 +1,5 @@
 import { Image } from 'react-native';
-import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { manipulateAsync,SaveFormat } from 'expo-image-manipulator';
 
 /**
  * Shrinks photos before they are uploaded.

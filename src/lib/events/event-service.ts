@@ -4,7 +4,7 @@
  */
 
 import { supabase } from '../supabase/supabase';
-import type { Event, TicketTier, Ticket, EventPayout } from '@/types/events';
+import type { Event,TicketTier,Ticket } from '@/types/events';
 import { EVENT_CONSTANTS } from '@/lib/shared/constants';
 
 const EVENT_COMMISSION = EVENT_CONSTANTS.COMMISSION_RATE;

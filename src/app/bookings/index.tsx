@@ -1,7 +1,7 @@
 import { businessScreenStyles as businessUI } from '../../components/businesses/business-screen-styles';
-import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import React,{ useState } from 'react';
+import { View,Text,ScrollView,TouchableOpacity,ActivityIndicator } from 'react-native';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';

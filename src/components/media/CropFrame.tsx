@@ -1,5 +1,5 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, View } from 'react-native';
+import React,{ useLayoutEffect,useRef,useState } from 'react';
+import { PanResponder,StyleSheet,View } from 'react-native';
 import type { VideoCrop } from '@/lib/media/video-editing';
 
 const HANDLES = ['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se'] as const;

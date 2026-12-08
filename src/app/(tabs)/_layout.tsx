@@ -1,21 +1,19 @@
-import { StyleSheet, useUnistyles, UnistylesRuntime } from 'react-native-unistyles';
-import { Tabs, useRouter } from 'expo-router';
-import { View, Platform, Text, TouchableOpacity, Alert, AppState } from 'react-native';
+import { StyleSheet,useUnistyles,UnistylesRuntime } from 'react-native-unistyles';
+import { Tabs,useRouter } from 'expo-router';
+import { View,Platform,Text,TouchableOpacity,Alert,AppState } from 'react-native';
 import { useAppTheme } from '../../context/ThemeContext';
-import { HomeIcon, ExploreIcon, MessagesIcon, ProfileIcon } from '../../components/SvgIcons';
-import { useEffect, useRef, useState } from 'react';
+import { HomeIcon,ExploreIcon,MessagesIcon,ProfileIcon } from '../../components/SvgIcons';
+import { useEffect,useRef,useState } from 'react';
 import { BlurView } from 'expo-blur';
 import { FloatingTabBar } from '../../components/navigation/FloatingTabBar';
-import { PencilSimple, Storefront, CalendarBlank, WarningCircle, X } from 'phosphor-react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-  FadeIn,
-  FadeOut,
-  SlideInDown,
-  SlideOutDown,
+import { PencilSimple,Storefront,CalendarBlank,WarningCircle,X } from 'phosphor-react-native';
+import Animated,{
+useSharedValue,
+useAnimatedStyle,
+withSpring,FadeIn,
+FadeOut,
+SlideInDown,
+SlideOutDown
 } from 'react-native-reanimated';
 import { supabase } from '../../lib/supabase/supabase';
 import { useAuth } from '../../hooks/use-supabase-auth';

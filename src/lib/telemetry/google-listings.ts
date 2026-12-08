@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { googleMeasurement } from './google-measurement';
-import { approvedListing, UUID } from './google-measurement-policy';
+import { approvedListing,UUID } from './google-measurement-policy';
 const MAX=15, AGE=30*24*60*60*1000;
 // One bounded device-wide queue ensures consent withdrawal clears every account.
 const key='yrdly.google.pending.listings.v2';

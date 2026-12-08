@@ -5,17 +5,17 @@ import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import { homeState } from './metadata';
 import {
-  appEvents,
-  errorContexts,
-  isErrorCode,
-  isEmail,
-  isUserId,
-  sanitizePostHogEvent,
-  sanitizeSentryEvent,
-  telemetryEnvironment,
-  type AppEvent,
+appEvents,
+errorContexts,
+isErrorCode,
+isEmail,
+isUserId,
+sanitizePostHogEvent,
+sanitizeSentryEvent,
+telemetryEnvironment,
+type AppEvent,
 } from './privacy';
-import { configureDiagnostics, resetDiagnostics, recordDiagnostic, setDiagnosticScreen, setDiagnosticState, diagnosticContext, reliabilityProperties, sanitizeDiagnosticBreadcrumb } from './reliability';
+import { configureDiagnostics,resetDiagnostics,recordDiagnostic,setDiagnosticScreen,setDiagnosticState,diagnosticContext,reliabilityProperties,sanitizeDiagnosticBreadcrumb } from './reliability';
 
 let initialized = false;
 let sentryEnabled = false;

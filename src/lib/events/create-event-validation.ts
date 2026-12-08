@@ -1,4 +1,4 @@
-import { isPaidPrice, MINIMUM_PRICE_MESSAGE } from '../marketplace/price-policy';
+import { isPaidPrice,MINIMUM_PRICE_MESSAGE } from '../marketplace/price-policy';
 
 export interface EventTicketDraft {
   name: string;

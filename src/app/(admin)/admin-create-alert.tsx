@@ -1,17 +1,17 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState } from 'react';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useState } from 'react';
 import {
-  View,
-  Text,
-  TextInput,
-  ScrollView,
-  TouchableOpacity,
-  Alert as RNAlert,
-  ActivityIndicator,
+View,
+Text,
+TextInput,
+ScrollView,
+TouchableOpacity,
+Alert as RNAlert,
+ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import MapView, { Marker } from 'react-native-maps';
+import MapView,{ Marker } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { AlertService } from '../../lib/alerts/alert-service';
 import { useAuth } from '../../hooks/use-supabase-auth';

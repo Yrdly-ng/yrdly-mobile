@@ -1,6 +1,6 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
 import { Redirect } from 'expo-router';
-import { View, ActivityIndicator } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../hooks/use-supabase-auth';
 

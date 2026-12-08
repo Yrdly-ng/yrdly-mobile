@@ -1,8 +1,8 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
 import React from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg,{ Path,Rect } from 'react-native-svg';
 export type ConvoType = 'friends' | 'marketplace' | 'business';
 
 interface Props {

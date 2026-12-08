@@ -1,8 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { User, Session } from '@supabase/supabase-js';
-import { AuthService, AuthUser } from '@/lib/auth/auth-service';
+import React,{ createContext,useContext,useEffect,useMemo,useState } from 'react';
+import { User,Session } from '@supabase/supabase-js';
+import { AuthService,AuthUser } from '@/lib/auth/auth-service';
 import { supabase } from '@/lib/supabase/supabase';
 import { getOrCreateDeviceId } from '@/lib/offline/device-id';
 import NetInfo from '@react-native-community/netinfo';

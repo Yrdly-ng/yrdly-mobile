@@ -1,12 +1,10 @@
 import { api } from '../network/api';
 import { supabase } from '../supabase/supabase';
 import {
-  ServiceOffering,
-  ProviderAvailability,
-  AvailabilityException,
-  Booking,
-  BookingStatus,
-  StrikeParty,
+ServiceOffering,
+ProviderAvailability,
+AvailabilityException,
+Booking,StrikeParty
 } from '../../types/index';
 
 export const NO_SHOW_FLAG_THRESHOLD = 3;

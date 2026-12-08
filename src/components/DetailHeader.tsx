@@ -1,9 +1,9 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View,Text,TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Polyline } from 'react-native-svg';
+import Svg,{ Polyline } from 'react-native-svg';
 
 interface Props {
   title: string;

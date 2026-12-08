@@ -3,57 +3,50 @@ import { useTabBarClearance } from '../../components/navigation/FloatingTabBar';
 import DailyPromptCard from '../../components/daily-prompts/DailyPromptCard';
 import DailyChallengesCard from '../../components/daily-challenges/DailyChallengesCard';
 import { localCache } from '@/lib/offline/local-cache';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import { useState,useEffect,useCallback,useMemo,useRef,memo } from 'react';
 import {
-  View,
-  Text,
-  RefreshControl,
-  TouchableOpacity,
-  Platform,
-  Modal,
-  ActivityIndicator,
-  DeviceEventEmitter,
-  ScrollView,
-  useWindowDimensions,
+View,
+Text,
+RefreshControl,
+TouchableOpacity,
+Platform,ActivityIndicator,
+DeviceEventEmitter,
+ScrollView,
+useWindowDimensions
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import * as Haptics from 'expo-haptics';
 import { PostCard } from '../../components/posts/PostCard';
 import { PostSkeleton } from '../../components/Skeleton';
-import { supabase } from '../../lib/supabase/supabase';
 import { Post } from '../../types';
-import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useRouter,useFocusEffect,useLocalSearchParams } from 'expo-router';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useLocation } from '../../context/LocationContext';
 import { LocationChip } from '../../components/location/LocationChip';
-import Animated, {
-  useAnimatedScrollHandler,
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  withDelay,
-  withSpring,
+import Animated,{
+useAnimatedScrollHandler,
+useSharedValue,
+useAnimatedStyle,
+withTiming
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import EmptyState from '../../components/EmptyState';
-import { BlurView } from 'expo-blur';
-import { LiquidGlassView, isLiquidGlassSupported } from '@callstack/liquid-glass';
 import { Image } from 'expo-image';
-import { MapIcon, NotificationsIcon } from '../../components/SvgIcons';
+import { MapIcon,NotificationsIcon } from '../../components/SvgIcons';
 import { usePosts } from '../../hooks/posts/use-posts';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
 import {
-  CommentsBottomSheet,
-  CommentsBottomSheetRef,
+CommentsBottomSheet,
+CommentsBottomSheetRef,
 } from '../../components/comments/CommentsBottomSheet';
 import ImageViewing from 'react-native-image-viewing';
 import { useNotificationBadge } from '../../context/NotificationBadgeContext';
-import { useScrollToTop, useIsFocused } from 'expo-router/react-navigation';
+import { useScrollToTop,useIsFocused } from 'expo-router/react-navigation';
 import { AlertBanner } from '../../components/alerts/AlertBanner';
-import { AlertService, Alert } from '../../lib/alerts/alert-service';
+import { AlertService,Alert } from '../../lib/alerts/alert-service';
 import { supportsPostEngagement } from '../../lib/posts/post-engagement';
 import { trackOnboardingEvent } from '@/lib/telemetry';
 import * as SecureStore from 'expo-secure-store';

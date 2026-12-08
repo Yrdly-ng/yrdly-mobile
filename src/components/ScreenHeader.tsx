@@ -1,8 +1,8 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View,Text,TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
-import { MapIcon, NotificationsIcon } from './SvgIcons';
+import { MapIcon,NotificationsIcon } from './SvgIcons';
 import { useNotificationBadge } from '../context/NotificationBadgeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

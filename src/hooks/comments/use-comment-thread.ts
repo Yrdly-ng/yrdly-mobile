@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, DeviceEventEmitter } from 'react-native';
+import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
+import { Alert,DeviceEventEmitter } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { supabase } from '../../lib/supabase/supabase';
 import { ModerationService } from '../../lib/moderation/moderation-service';
 import {
-  ThreadComment,
-  buildCommentTree,
-  removedByDelete,
-  threadRootId,
+ThreadComment,
+buildCommentTree,
+removedByDelete,
+threadRootId,
 } from '../../lib/comments/comment-thread';
 
 type Viewer = { id: string; name: string; avatar: string | null; verified?: boolean } | null;

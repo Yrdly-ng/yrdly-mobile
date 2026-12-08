@@ -1,13 +1,12 @@
-import { checkActiveSession, endRevokedSession } from './session-policy';
+import { checkActiveSession,endRevokedSession } from './session-policy';
 import { supabase } from '../supabase/supabase';
 import { User } from '@supabase/supabase-js';
-import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri } from 'expo-auth-session';
 import { Platform } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
-import { captureAppError, recordAuthDiagnostic, trackAccountCreated } from '../telemetry';
+import { captureAppError,recordAuthDiagnostic,trackAccountCreated } from '../telemetry';
 
 WebBrowser.maybeCompleteAuthSession();
 

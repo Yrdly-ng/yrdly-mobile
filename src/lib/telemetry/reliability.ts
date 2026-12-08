@@ -1,5 +1,5 @@
 import { diagnosticMessage } from './diagnostics';
-import { screenName, isScreenName } from './routes';
+import { screenName,isScreenName } from './routes';
 
 export const reliabilityEvents = new Set([
   'app_started',

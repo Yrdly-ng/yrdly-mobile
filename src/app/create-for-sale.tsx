@@ -1,37 +1,34 @@
 import { captureAppError } from '@/lib/telemetry';
-import { useImageEditor, discardEditedImage } from '@/hooks/media/use-image-editor';
-import { isPaidPrice, MINIMUM_PRICE_MESSAGE } from '@/lib/marketplace/price-policy';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState, useEffect } from 'react';
+import { useImageEditor,discardEditedImage } from '@/hooks/media/use-image-editor';
+import { isPaidPrice,MINIMUM_PRICE_MESSAGE } from '@/lib/marketplace/price-policy';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useState } from 'react';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  Platform,
-  Dimensions,
-  ActivityIndicator,
-  Alert,
+View,
+Text,
+TextInput,
+TouchableOpacity,
+ScrollView,
+Platform,
+Dimensions,
+ActivityIndicator,
+Alert,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useToast } from '@/components/toast';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons, Feather } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons,Feather } from '@expo/vector-icons';
 import { resolveCoords } from '../lib/location/geocoding-service';
 import { Image } from 'expo-image';
 import ImagePicker from 'react-native-image-crop-picker';
 import * as Haptics from 'expo-haptics';
-import Animated, { useAnimatedStyle, withTiming, useSharedValue } from 'react-native-reanimated';
-import { supabase } from '../lib/supabase/supabase';
+import Animated,{ useAnimatedStyle,withTiming,useSharedValue } from 'react-native-reanimated';
 import { useAuth } from '../hooks/use-supabase-auth';
-import { StorageService, MobileFile } from '../lib/media/storage-service';
-import { MarketplaceItemCard } from '../components/marketplace/MarketplaceItemCard';
+import { StorageService,MobileFile } from '../lib/media/storage-service';
 import { ImageCarousel } from '../components/ImageCarousel';
 import { GooglePlacesAutocomplete } from '@/components/location/PlacesAutocomplete';
-import { useVideoEditor, discardEditedVideo } from '@/hooks/media/use-video-editor';
+import { useVideoEditor,discardEditedVideo } from '@/hooks/media/use-video-editor';
 import { logError } from '../lib/shared/error-logger';
 import * as FileSystem from 'expo-file-system/legacy';
 import { formatPrice } from '../lib/shared/utils';

@@ -1,19 +1,19 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useState,useEffect,useCallback,useRef } from 'react';
 import {
-  View,
-  Text,
-  FlatList,
-  TextInput,
-  TouchableOpacity,
-  Platform,
-  ActivityIndicator,
-  DeviceEventEmitter,
+View,
+Text,
+FlatList,
+TextInput,
+TouchableOpacity,
+Platform,
+ActivityIndicator,
+DeviceEventEmitter,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather, Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Feather,Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams,useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { supabase } from '../../lib/supabase/supabase';
 import { useAuth } from '../../hooks/use-supabase-auth';
@@ -24,8 +24,8 @@ import { localCache } from '@/lib/offline/local-cache';
 import { supportsPostEngagement } from '../../lib/posts/post-engagement';
 
 import { StorageService } from '../../lib/media/storage-service';
-import { CommentItem, CommentType } from '../../components/comments/CommentItem';
-import { CommentInput, CommentInputRef } from '../../components/comments/CommentInput';
+import { CommentItem,CommentType } from '../../components/comments/CommentItem';
+import { CommentInput,CommentInputRef } from '../../components/comments/CommentInput';
 import { CommentSkeleton } from '../../components/comments/CommentSkeleton';
 import { useCommentThread } from '../../hooks/comments/use-comment-thread';
 import { ErrorBoundary } from '../../components/ErrorBoundary';

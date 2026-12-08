@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View,Text,TouchableOpacity,StyleSheet,ScrollView } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { captureAppError, reportRecoveryRequested } from '../lib/telemetry';
+import { captureAppError,reportRecoveryRequested } from '../lib/telemetry';
 
 interface Props {
   children: React.ReactNode;

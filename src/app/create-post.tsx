@@ -1,23 +1,23 @@
-import { captureAppError, trackOnboardingMeaningfulAction } from '@/lib/telemetry';
-import { useImageEditor, discardEditedImage } from '@/hooks/media/use-image-editor';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useEffect, useRef, useState } from 'react';
+import { captureAppError,trackOnboardingMeaningfulAction } from '@/lib/telemetry';
+import { useImageEditor,discardEditedImage } from '@/hooks/media/use-image-editor';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useEffect,useRef,useState } from 'react';
 import { localCache } from '@/lib/offline/local-cache';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  Platform,
-  ActivityIndicator,
-  Alert,
+View,
+Text,
+TextInput,
+TouchableOpacity,
+ScrollView,
+Platform,
+ActivityIndicator,
+Alert,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useToast } from '@/components/toast';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons, Feather } from '@expo/vector-icons';
+import { useRouter,useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons,Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import ImagePicker from 'react-native-image-crop-picker';
 import * as Haptics from 'expo-haptics';
@@ -27,13 +27,13 @@ import { usePosts } from '../hooks/posts/use-posts';
 import { MobileFile } from '../lib/media/storage-service';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Avatar } from '../components/Avatar';
-import { useVideoEditor, discardEditedVideo } from '../hooks/media/use-video-editor';
+import { useVideoEditor,discardEditedVideo } from '../hooks/media/use-video-editor';
 import * as Crypto from 'expo-crypto';
 import {
-  getPublishingErrorMessage,
-  logPublishingFailure,
-  PublishingOutcomeUncertainError,
-  type PublishingStage,
+getPublishingErrorMessage,
+logPublishingFailure,
+PublishingOutcomeUncertainError,
+type PublishingStage,
 } from '@/lib/posts/publishing-errors';
 
 export default function CreatePostScreen() {

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React,{ createContext,useContext,useState,useEffect,useCallback,useMemo } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '../hooks/use-supabase-auth';
 

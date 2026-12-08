@@ -1,17 +1,17 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useRef, useState } from 'react';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useRef,useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  TextInput,
-  ActivityIndicator,
-  Alert,
+View,
+Text,
+TouchableOpacity,
+ScrollView,
+TextInput,
+ActivityIndicator,
+Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons, Feather } from '@expo/vector-icons';
+import { useLocalSearchParams,useRouter } from 'expo-router';
+import { Ionicons,Feather } from '@expo/vector-icons';
 import ImagePicker from 'react-native-image-crop-picker';
 import { Image } from 'expo-image';
 import { useAuth } from '../../hooks/use-supabase-auth';

@@ -1,18 +1,18 @@
 import { businessScreenStyles as businessUI } from '../../components/businesses/business-screen-styles';
-import React, { useState } from 'react';
+import React,{ useState } from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  ActivityIndicator,
-  Alert,
-  Platform,
+View,
+Text,
+ScrollView,
+TouchableOpacity,
+TextInput,
+ActivityIndicator,
+Alert,
+Platform,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import { useLocalSearchParams,useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/use-supabase-auth';

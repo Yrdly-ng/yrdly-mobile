@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback,useEffect,useRef,useState } from 'react';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
-import { AppState, Alert, Platform } from 'react-native';
+import { AppState,Alert,Platform } from 'react-native';
 import { useAuth } from '@/hooks/use-supabase-auth';
-import { supabase, supabaseUrl } from '@/lib/supabase/supabase';
+import { supabase,supabaseUrl } from '@/lib/supabase/supabase';
 import { lookupPayoutReceipt } from '@/lib/notifications/payout-access';
 import { getOrCreateDeviceId } from '@/lib/offline/device-id';
-import { router, usePathname } from 'expo-router';
-import { isCrispPushNotification, registerPushToken } from 'crisp-sdk-react-native';
+import { router,usePathname } from 'expo-router';
+import { isCrispPushNotification,registerPushToken } from 'crisp-sdk-react-native';
 import { openCrispChat } from '@/components/CrispChat';
 import {
-  addNotificationId,
-  normalizeNotificationPayload,
-  resolveNotificationNavigation,
-  shouldSuppressForegroundNotification,
+addNotificationId,
+normalizeNotificationPayload,
+resolveNotificationNavigation,
+shouldSuppressForegroundNotification,
 } from '@/lib/notifications/notification-routing';
 
 // appOwnership is 'expo' in Expo Go, null/undefined in production builds

@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { Alert, AppState, Platform, Share } from 'react-native';
+import { useState,useEffect,useCallback,useRef } from 'react';
+import { Alert,AppState,Platform,Share } from 'react-native';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase/supabase';

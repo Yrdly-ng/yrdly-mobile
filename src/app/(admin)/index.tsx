@@ -1,18 +1,18 @@
-import React, { useCallback, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React,{ useCallback,useState } from 'react';
+import { Alert,RefreshControl,ScrollView,Text,TouchableOpacity,View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { Feather, Ionicons } from '@expo/vector-icons';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { useFocusEffect,useRouter } from 'expo-router';
+import { Feather,Ionicons } from '@expo/vector-icons';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
 import { api } from '../../lib/network/api';
 import {
-  pendingTotal,
-  toolsFor,
-  type AdminCounts,
-  type AdminTab,
-  type AdminTool,
+pendingTotal,
+toolsFor,
+type AdminCounts,
+type AdminTab,
+type AdminTool,
 } from '../../lib/admin/admin-sections';
 
 const ADMIN_WEB_URL = 'https://app.yrdly.ng';

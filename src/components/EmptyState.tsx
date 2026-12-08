@@ -1,12 +1,12 @@
-import React, { useEffect } from 'react';
-import { Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
+import React,{ useEffect } from 'react';
+import { Text,TouchableOpacity,View,type StyleProp,type ViewStyle } from 'react-native';
+import Animated,{
+Easing,
+useAnimatedStyle,
+useReducedMotion,
+useSharedValue,
+withRepeat,
+withTiming,
 } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
 import * as Haptics from 'expo-haptics';

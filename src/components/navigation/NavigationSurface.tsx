@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { LiquidGlassView, isLiquidGlassSupported } from '@callstack/liquid-glass';
+import React,{ useEffect,useState } from 'react';
+import { AccessibilityInfo,Platform,StyleSheet,View,type StyleProp,type ViewStyle } from 'react-native';
+import { LiquidGlassView,isLiquidGlassSupported } from '@callstack/liquid-glass';
 import { useAppTheme } from '../../context/ThemeContext';
 
 /** Glass belongs to navigation chrome; Android and accessibility modes stay opaque. */

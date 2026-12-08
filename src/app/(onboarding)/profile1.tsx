@@ -1,32 +1,29 @@
 import { StyleSheet as UnistylesStyleSheet } from 'react-native-unistyles';
-import React, { useState } from 'react';
+import React,{ useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  TextInput,
-  Image,
-  StyleSheet,
-  ScrollView,
-  Platform,
+View,
+Text,
+TouchableOpacity,
+TextInput,
+Image,ScrollView,
+Platform
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter,useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ImagePicker from 'react-native-image-crop-picker';
 import {
-  SceneBg,
-  GlassCard,
-  GlassInput,
-  StepBar,
-  PrimaryBtn,
-  BackBtn,
+SceneBg,
+GlassCard,
+GlassInput,
+StepBar,
+PrimaryBtn,
+BackBtn,
 } from '@/components/onboarding/primitives';
 import { ONBOARDING_THEME } from '@/constants/onboarding-theme';
 import { AuthService } from '@/lib/auth/auth-service';
 import { StorageService } from '@/lib/media/storage-service';
 import { useAuth } from '@/hooks/use-supabase-auth';
-import { ModerationService } from '@/lib/moderation/moderation-service';
 import { Ionicons } from '@expo/vector-icons';
 
 const { colors, radii } = ONBOARDING_THEME;

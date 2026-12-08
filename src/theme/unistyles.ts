@@ -1,21 +1,21 @@
 import { StyleSheet } from 'react-native-unistyles';
 import { Appearance } from 'react-native';
 import {
-  G,
-  GLOW,
-  GLOW_STRONG,
-  GOLD,
-  BLUE,
-  AMBER,
-  RED,
-  DANGER,
-  WARNING,
-  DIVIDER,
-  SEVERITY,
-  spacing,
-  radii,
-  fonts,
-  glass,
+G,
+GLOW,
+GLOW_STRONG,
+GOLD,
+BLUE,
+AMBER,
+RED,
+DANGER,
+WARNING,
+DIVIDER,
+SEVERITY,
+spacing,
+radii,
+fonts,
+glass,
 } from '../constants/tokens';
 
 export const darkTheme = {

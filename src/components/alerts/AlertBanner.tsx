@@ -1,13 +1,13 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View,Text,TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Alert } from '../../lib/alerts/alert-service';
 import {
-  getSeverityTier,
-  getAlertLabel,
-  isResolved as checkIsResolved,
-  formatAlertDate,
+getSeverityTier,
+getAlertLabel,
+isResolved as checkIsResolved,
+formatAlertDate,
 } from '../../constants/alerts';
 
 interface AlertBannerProps {

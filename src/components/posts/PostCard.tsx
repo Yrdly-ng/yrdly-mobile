@@ -1,41 +1,37 @@
 import { mediaUrls } from '../../lib/media/media-urls';
-import { StyleSheet as UnistylesStyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState, useEffect, useRef } from 'react';
+import { StyleSheet as UnistylesStyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useState,useEffect,useRef } from 'react';
 import {
-  StyleSheet,
-  View,
-  Text,
-  TouchableOpacity,
-  useWindowDimensions,
-  FlatList,
-  Share,
-  Platform,
-  ScrollView,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
-  Alert,
-  ActionSheetIOS,
-  DeviceEventEmitter,
+StyleSheet,
+View,
+Text,
+TouchableOpacity,
+useWindowDimensions,
+FlatList,
+Share,
+Platform,Alert,
+ActionSheetIOS,
+DeviceEventEmitter
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withSequence,
-  withTiming,
+import Animated,{
+useSharedValue,
+useAnimatedStyle,
+withSpring,
+withSequence,
+withTiming,
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { useRecyclingState } from '@shopify/flash-list';
-import { VideoView, useVideoPlayer } from 'expo-video';
+import { VideoView,useVideoPlayer } from 'expo-video';
 import { useEventListener } from 'expo';
-import { Ionicons, Entypo } from '@expo/vector-icons';
+import { Ionicons,Entypo } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { VerifiedBadge } from '../VerifiedBadge';
 import { Post } from '../../types/index';
 import { DailyPromptQuote } from '../daily-prompts/DailyPromptQuote';
 import { DailyChallengeQuote } from '../daily-challenges/DailyChallengeQuote';
-import { timeAgo, formatPrice } from '../../lib/shared/utils';
+import { timeAgo,formatPrice } from '../../lib/shared/utils';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { supportsPostEngagement } from '../../lib/posts/post-engagement';
 
@@ -44,6 +40,8 @@ import { StorageService } from '../../lib/media/storage-service';
 import { localCache } from '@/lib/offline/local-cache';
 import { Avatar } from '../Avatar';
 import { useToast } from '../toast/index';
+import { AppState } from 'react-native';
+import { useIsFocused } from 'expo-router/react-navigation';
 
 interface PostCardProps {
   post: Post;
@@ -56,8 +54,6 @@ interface PostCardProps {
   onOpenImageViewer?: (images: { uri: string }[], index: number) => void;
   onDelete?: (postId: string) => void;
 }
-import { AppState } from 'react-native';
-import { useIsFocused } from 'expo-router/react-navigation';
 
 const ActivePostVideo = React.memo(function ActivePostVideo({
   post,

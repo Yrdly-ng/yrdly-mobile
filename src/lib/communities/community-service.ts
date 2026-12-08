@@ -1,6 +1,6 @@
 import { supabase } from '../supabase/supabase';
 import { api } from '../network/api';
-import { StorageService, MobileFile } from '../media/storage-service';
+import { StorageService,MobileFile } from '../media/storage-service';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 export type CommunityType = 'ward' | 'lga' | 'interest';

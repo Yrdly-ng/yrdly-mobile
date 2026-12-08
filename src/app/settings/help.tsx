@@ -1,10 +1,10 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Linking } from 'react-native';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useState } from 'react';
+import { View,Text,TouchableOpacity,ScrollView,Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons, Feather } from '@expo/vector-icons';
-import CrispChat, { isCrispChatEnabled, openCrispChat } from '../../components/CrispChat';
+import { useLocalSearchParams,useRouter } from 'expo-router';
+import { Ionicons,Feather } from '@expo/vector-icons';
+import CrispChat,{ isCrispChatEnabled,openCrispChat } from '../../components/CrispChat';
 
 interface FAQItem {
   q: string;

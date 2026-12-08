@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback,useEffect,useLayoutEffect,useRef,useState } from 'react';
 import { useAuth } from './use-supabase-auth';
 import { localCache } from '@/lib/offline/local-cache';
 

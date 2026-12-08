@@ -1,8 +1,8 @@
-import React, { forwardRef, useEffect, useMemo, useState } from 'react';
+import React,{ forwardRef,useEffect,useMemo,useState } from 'react';
 import type { TextInputProps } from 'react-native';
 import {
-  GooglePlacesAutocomplete as NativePlacesAutocomplete,
-  type GooglePlacesAutocompleteRef,
+GooglePlacesAutocomplete as NativePlacesAutocomplete,
+type GooglePlacesAutocompleteRef,
 } from 'react-native-google-places-autocomplete';
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { supabase } from '@/lib/supabase/supabase';

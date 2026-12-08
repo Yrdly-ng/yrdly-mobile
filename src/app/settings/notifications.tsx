@@ -1,18 +1,18 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useEffect, useState } from 'react';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useEffect,useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  Switch,
-  ActivityIndicator,
-  Alert,
-  AppState,
+View,
+Text,
+TouchableOpacity,
+ScrollView,
+Switch,
+ActivityIndicator,
+Alert,
+AppState,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Ionicons, Feather } from '@expo/vector-icons';
+import { Ionicons,Feather } from '@expo/vector-icons';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import * as Notifications from 'expo-notifications';
 import * as Linking from 'expo-linking';

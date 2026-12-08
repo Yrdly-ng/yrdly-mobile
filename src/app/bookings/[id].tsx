@@ -1,33 +1,33 @@
 import { BookingMilestones } from '../../components/bookings/BookingMilestones';
 import { businessScreenStyles as businessUI } from '../../components/businesses/business-screen-styles';
-import React, { useState, useEffect } from 'react';
+import React,{ useState,useEffect } from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
-  Alert,
-  TextInput,
+View,
+Text,
+ScrollView,
+TouchableOpacity,
+ActivityIndicator,
+Alert,
+TextInput,
 } from 'react-native';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import { useLocalSearchParams,useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
 import {
-  BookingService,
-  BookingRescheduleRequest,
-  CANCELLATION_WINDOW_HOURS,
+BookingService,
+BookingRescheduleRequest,
+CANCELLATION_WINDOW_HOURS,
 } from '../../lib/bookings/booking-service';
 import { NotificationTriggers } from '../../lib/notifications/notification-triggers';
 import { supabase } from '../../lib/supabase/supabase';
 import { Booking } from '../../types';
 import { useAvailableSlots } from '../../hooks/bookings/use-bookings';
 import {
-  BookingPaymentButton,
-  BookingReceiptButton,
+BookingPaymentButton,
+BookingReceiptButton,
 } from '../../components/payments/BookingPaymentButton';
 
 export default function BookingDetailScreen() {

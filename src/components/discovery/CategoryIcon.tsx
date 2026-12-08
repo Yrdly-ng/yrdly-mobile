@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { getCategoryIconKey, type CategoryIconKey } from '../../lib/discovery/category-icon-map';
+import { getCategoryIconKey,type CategoryIconKey } from '../../lib/discovery/category-icon-map';
 
 type NativeIconName = ComponentProps<typeof Ionicons>['name'];
 

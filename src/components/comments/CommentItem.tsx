@@ -1,12 +1,12 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, Pressable, Alert, Animated } from 'react-native';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useRef,useState } from 'react';
+import { View,Text,TouchableOpacity,Pressable,Alert,Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Avatar } from '../Avatar';
 import { VerifiedBadge } from '../VerifiedBadge';
-import { ThreadComment, compactAge } from '../../lib/comments/comment-thread';
+import { ThreadComment,compactAge } from '../../lib/comments/comment-thread';
 
 export type CommentType = ThreadComment;
 

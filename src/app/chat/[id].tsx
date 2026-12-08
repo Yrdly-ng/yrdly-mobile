@@ -1,39 +1,39 @@
-import { getGiphyMediaUrl, type GiphyGif } from '@/lib/messages/giphy';
+import { getGiphyMediaUrl,type GiphyGif } from '@/lib/messages/giphy';
 import { privateMediaReference } from '@/lib/media/private-media';
 import { usePrivateMedia } from '@/hooks/media/use-private-media';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
 import { Swipeable } from 'react-native-gesture-handler';
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
+import React,{ useState,useEffect,useLayoutEffect,useRef,useCallback,useMemo } from 'react';
 import {
-  View,
-  Text,
-  FlatList,
-  TextInput,
-  TouchableOpacity,
-  Pressable,
-  Modal,
-  Platform,
-  ActivityIndicator,
-  Alert,
-  type ViewToken,
+View,
+Text,
+FlatList,
+TextInput,
+TouchableOpacity,
+Pressable,
+Modal,
+Platform,
+ActivityIndicator,
+Alert,
+type ViewToken,
 } from 'react-native';
-import { KeyboardChatScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
-import { ChatDraftField, ChatSendButton, createChatDraft } from '../../components/chat/ChatComposer';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardChatScrollView,KeyboardStickyView } from 'react-native-keyboard-controller';
+import { ChatDraftField,ChatSendButton,createChatDraft } from '../../components/chat/ChatComposer';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { Feather, Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Feather,Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams,useRouter } from 'expo-router';
 import ImagePicker from 'react-native-image-crop-picker';
 import { useIsFocused } from 'expo-router/react-navigation';
 import * as Crypto from 'expo-crypto';
-import { StorageService, type MobileFile } from '@/lib/media/storage-service';
+import { StorageService,type MobileFile } from '@/lib/media/storage-service';
 import NetInfo from '@react-native-community/netinfo';
 import { discardEditedImage } from '@/hooks/media/use-image-editor';
 import { localCache } from '@/lib/offline/local-cache';
 import { checkActiveSession } from '@/lib/auth/session-policy';
 import ImageViewing from 'react-native-image-viewing';
-import { VideoView, useVideoPlayer } from 'expo-video';
+import { VideoView,useVideoPlayer } from 'expo-video';
 import { supabase } from '../../lib/supabase/supabase';
 import { createMessagesChannel } from '@/lib/messages/realtime';
 import { useAuth } from '../../hooks/use-supabase-auth';
@@ -43,8 +43,8 @@ import { formatPrice } from '../../lib/shared/utils';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
 import { setActiveConversationId } from '../../lib/offline/active-chat-tracker';
-import { useVideoEditor, discardEditedVideo } from '@/hooks/media/use-video-editor';
-import { captureAppError, trackEvent, trackOnboardingMeaningfulAction } from '@/lib/telemetry';
+import { useVideoEditor,discardEditedVideo } from '@/hooks/media/use-video-editor';
+import { captureAppError,trackEvent,trackOnboardingMeaningfulAction } from '@/lib/telemetry';
 
 interface Message {
   id: string;
