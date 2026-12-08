@@ -10,6 +10,7 @@ export function CropFrame({
   aspect,
   disabled,
   onChange,
+  active = false,
 }: {
   crop: VideoCrop;
   width: number;
@@ -17,7 +18,11 @@ export function CropFrame({
   aspect?: number | null;
   disabled?: boolean;
   onChange: (crop: VideoCrop) => void;
+  /** The parent is moving or pinching the frame: show the thirds grid. */
+  active?: boolean;
 }) {
+  // Instagram-style: the grid only appears while the frame is being adjusted.
+  const [resizing, setResizing] = useState(false);
   const current = useRef({ crop, width, height, aspect, disabled, onChange });
   useLayoutEffect(() => {
     current.current = { crop, width, height, aspect, disabled, onChange };
@@ -34,7 +39,10 @@ export function CropFrame({
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => {
           origin.current = current.current.crop;
+          setResizing(true);
         },
+        onPanResponderRelease: () => setResizing(false),
+        onPanResponderTerminate: () => setResizing(false),
         onPanResponderMove: (_event, gesture) => {
           const p = current.current,
             initial = origin.current;
@@ -68,8 +76,13 @@ export function CropFrame({
     h = crop.height * height;
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+      {/* Dim everything outside the crop. */}
+      <View pointerEvents="none" style={[s.dim, { left: 0, top: 0, width, height: y }]} />
+      <View pointerEvents="none" style={[s.dim, { left: 0, top: y + h, width, height: Math.max(0, height - y - h) }]} />
+      <View pointerEvents="none" style={[s.dim, { left: 0, top: y, width: x, height: h }]} />
+      <View pointerEvents="none" style={[s.dim, { left: x + w, top: y, width: Math.max(0, width - x - w), height: h }]} />
       <View pointerEvents="none" style={[s.frame, { left: x, top: y, width: w, height: h }]}>
-        {[1, 2].map((index) => (
+        {(active || resizing) && [1, 2].map((index) => (
           <React.Fragment key={index}>
             <View
               style={[s.grid, { left: `${(index * 100) / 3}%`, top: 0, bottom: 0, width: 1 }]}
@@ -130,16 +143,33 @@ export function CropFrame({
               },
             ]}
           >
-            <View
-              pointerEvents="none"
-              style={[
-                s.handle,
-                {
-                  left: Math.max(0, Math.min(touchWidth - 12, centerX - left - 6)),
-                  top: Math.max(0, Math.min(touchHeight - 12, centerY - top - 6)),
-                },
-              ]}
-            />
+            {handle.length === 2 ? (
+              // L-shaped bracket whose corner sits on the frame's corner.
+              <View
+                pointerEvents="none"
+                style={[
+                  s.corner,
+                  {
+                    left: handle.includes('w') ? centerX - left - 1.5 : centerX - left - 20 + 1.5,
+                    top: handle.includes('n') ? centerY - top - 1.5 : centerY - top - 20 + 1.5,
+                    borderTopWidth: handle.includes('n') ? 3 : 0,
+                    borderBottomWidth: handle.includes('s') ? 3 : 0,
+                    borderLeftWidth: handle.includes('w') ? 3 : 0,
+                    borderRightWidth: handle.includes('e') ? 3 : 0,
+                  },
+                ]}
+              />
+            ) : (
+              <View
+                pointerEvents="none"
+                style={[
+                  s.edge,
+                  handle === 'n' || handle === 's'
+                    ? { width: 18, height: 3, left: centerX - left - 9, top: centerY - top - 1.5 }
+                    : { width: 3, height: 18, left: centerX - left - 1.5, top: centerY - top - 9 },
+                ]}
+              />
+            )}
           </View>
         );
       })}
@@ -147,22 +177,16 @@ export function CropFrame({
   );
 }
 const s = StyleSheet.create({
-  frame: { position: 'absolute', borderColor: '#82DB7E', borderWidth: 2 },
-  grid: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.4)' },
+  dim: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.6)' },
+  frame: { position: 'absolute', borderColor: 'rgba(255,255,255,0.9)', borderWidth: 1 },
+  grid: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.5)' },
+  corner: { position: 'absolute', width: 20, height: 20, borderColor: '#FFFFFF' },
+  edge: { position: 'absolute', borderRadius: 2, backgroundColor: '#FFFFFF' },
   touch: {
     position: 'absolute',
     width: 44,
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  handle: {
-    position: 'absolute',
-    width: 12,
-    height: 12,
-    borderRadius: 3,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: '#82DB7E',
   },
 });

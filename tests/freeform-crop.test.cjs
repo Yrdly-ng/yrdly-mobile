@@ -282,7 +282,7 @@ for (const media of ['Image', 'Video'])
     child = nodes(h.tree).find((node) => node.type === 'CropFrame');
     assert.ok(Math.abs(child.props.crop.x - 0.1) < 1e-8);
     assert.ok(Math.abs(child.props.crop.y - 0.1) < 1e-8);
-    button(h, 'Confirm').props.onPress();
+    button(h, media === 'Image' ? 'Done' : 'Confirm').props.onPress();
     await h.settle();
     const output = media === 'Image'
       ? h.calls.find((call) => call.operation === 'image-manipulate').actions.find((action) => action.crop)?.crop
