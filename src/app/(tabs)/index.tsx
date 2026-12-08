@@ -1,4 +1,3 @@
-import { ParticipatingBusinessesShowcase } from '../../components/campaigns/ParticipatingBusinessesShowcase';
 import { useTabBarClearance } from '../../components/navigation/FloatingTabBar';
 import DailyPromptCard from '../../components/daily-prompts/DailyPromptCard';
 import DailyChallengesCard from '../../components/daily-challenges/DailyChallengesCard';
@@ -284,12 +283,11 @@ export default function HomeTab() {
           onDelete={deletePost}
         />
       );
-      if (index !== 1 && index !== 4 && index !== 7) return post;
+      if (index !== 1 && index !== 7) return post;
       return (
         <View>
           {post}
           {index === 1 && <DailyPromptCard />}
-          {index === 4 && <ParticipatingBusinessesShowcase />}
           {index === 7 && <DailyChallengesCard />}
         </View>
       );
@@ -682,7 +680,6 @@ export default function HomeTab() {
           <View>
             {/* Short feeds still get the cards, after the posts. */}
             {posts.length < 2 && <DailyPromptCard />}
-            {posts.length < 5 && <ParticipatingBusinessesShowcase />}
             {posts.length < 8 && <DailyChallengesCard />}
             {isFetchingMore && (
               <View style={{ padding: 20, alignItems: 'center' }}>
