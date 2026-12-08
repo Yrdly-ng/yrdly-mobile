@@ -250,7 +250,9 @@ export default function CheckoutScreen() {
   };
 
   const commission = item ? Math.round(item.price * COMMISSION_RATE * 100) / 100 : 0;
-  const totalAmount = paylukTotalAmount > 0 ? paylukTotalAmount : (item?.price ?? 0) + commission;
+  // The platform fee is taken from the seller, so a new checkout charges the item price.
+  // The server's total (set once payment starts) wins, e.g. for a resumed older checkout.
+  const totalAmount = paylukTotalAmount > 0 ? paylukTotalAmount : (item?.price ?? 0);
   const thumbnail = item?.image_urls?.[0] || item?.image_url;
 
   // ── Loading ──────────────────────────────────────────────────
@@ -393,7 +395,9 @@ export default function CheckoutScreen() {
             </View>
             <View style={stylesheet.priceRow}>
               <Text style={stylesheet.priceLabel}>Platform fee</Text>
-              <Text style={stylesheet.priceValue}>{formatPrice(commission)}</Text>
+              <Text style={[stylesheet.priceValue, { color: theme.colors.MUTED }]}>
+                {formatPrice(commission)} (seller pays)
+              </Text>
             </View>
 
             <View style={stylesheet.divider} />
