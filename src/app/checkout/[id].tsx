@@ -12,8 +12,19 @@ import { supabase } from '../../lib/supabase/supabase';
 import { formatPrice } from '../../lib/shared/utils';
 import { MARKETPLACE_CONSTANTS } from '../../lib/shared/constants';
 import { PaylukCheckout } from '../../components/payments/PaylukCheckout';
+import { DeliveryOptions, type Fulfilment } from '../../components/checkout/DeliveryOptions';
+import { formatKobo, totalWithDelivery } from '../../lib/marketplace/delivery-total';
+import { isPackageSize } from '../../lib/marketplace/package-sizes';
 const COMMISSION_RATE = MARKETPLACE_CONSTANTS.COMMISSION_RATE;
 const PAYLUK_PUBLIC_KEY = process.env.EXPO_PUBLIC_PAYLUK_PUBLIC_KEY ?? '';
+const DELIVERY_ENABLED = process.env.EXPO_PUBLIC_SHIPBUBBLE_DELIVERY_ENABLED === 'true';
+// Paying for delivery has its own switch, off until Payluk confirms how the fee settles.
+const DELIVERY_PAYMENT_OPEN = process.env.EXPO_PUBLIC_SHIPBUBBLE_DELIVERY_PAYMENT_ENABLED === 'true';
+// The column exists only once its migration is applied, so read it only when delivery is on.
+const CATALOG_CHECKOUT_COLUMNS = DELIVERY_ENABLED
+  ? 'id, title, price, images, business_id, delivery_package_size, businesses(owner_id, name)'
+  : 'id, title, price, images, business_id, businesses(owner_id, name)';
+const MEETUP: Fulfilment = { method: 'meetup', quote: null };
 
 interface ItemDetails {
   id: string;
@@ -25,6 +36,8 @@ interface ItemDetails {
   seller?: { id: string; name: string };
   condition?: string;
   area?: string;
+  /** Set only for catalog items a seller has sized for YRDLY delivery. */
+  deliveryPackageSize?: string;
 }
 
 // Response shape from /api/payment/initialize
@@ -51,7 +64,7 @@ export default function CheckoutScreen() {
   const [stage, setStage] = useState<Stage>('loading');
   const [item, setItem] = useState<ItemDetails | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
-  const [deliveryMethod, setDeliveryMethod] = useState<'meetup' | 'delivery'>('meetup');
+  const [fulfilment, setFulfilment] = useState<Fulfilment>(MEETUP);
 
   // Payluk SDK state
   const [paylukTransactionId, setPaylukTransactionId] = useState<string | null>(null);
@@ -69,7 +82,7 @@ export default function CheckoutScreen() {
       if (type === 'catalog_item') {
         const { data, error } = await supabase
           .from('catalog_items')
-          .select('id, title, price, images, business_id, businesses(owner_id, name)')
+          .select(CATALOG_CHECKOUT_COLUMNS as 'id, title, price, images, business_id, businesses(owner_id, name)')
           .eq('id', id)
           .single();
 
@@ -77,6 +90,7 @@ export default function CheckoutScreen() {
 
         const business = Array.isArray(data.businesses) ? data.businesses[0] : data.businesses;
         if (!business) throw new Error('Business not found');
+        const packageSize: unknown = (data as { delivery_package_size?: unknown }).delivery_package_size;
 
         const { data: userData, error: userError } = await supabase
           .from('public_profiles')
@@ -95,6 +109,7 @@ export default function CheckoutScreen() {
           seller: { id: userData.id, name: business.name || userData.name },
           condition: 'New',
           area: 'Nigeria',
+          deliveryPackageSize: isPackageSize(packageSize) ? packageSize : undefined,
         });
         setStage('summary');
       } else {
@@ -179,6 +194,7 @@ export default function CheckoutScreen() {
   // 2. Initialize payment via web API
   const handleInitializePayment = async () => {
     if (!item || !user || !profile || initializationInFlight.current) return;
+    if (paymentBlocked) return;
     if (item.user_id === user.id) {
       Alert.alert('Error', "You can't buy your own item.");
       return;
@@ -207,6 +223,9 @@ export default function CheckoutScreen() {
         sellerId: item.user_id,
         price: item.price ?? 0,
         itemType: type === 'catalog_item' ? 'catalog_item' : 'post',
+        ...(deliverySelected && fulfilment.quote
+          ? { deliveryQuoteToken: fulfilment.quote.token }
+          : {}),
       });
       if (!result.success || !result.transactionId)
         throw new Error('Could not initialize payment.');
@@ -250,7 +269,20 @@ export default function CheckoutScreen() {
   };
 
   const commission = item ? Math.round(item.price * COMMISSION_RATE * 100) / 100 : 0;
-  const totalAmount = paylukTotalAmount > 0 ? paylukTotalAmount : (item?.price ?? 0) + commission;
+  const deliveryAvailable =
+    DELIVERY_ENABLED &&
+    type === 'catalog_item' &&
+    !!item?.deliveryPackageSize &&
+    !!user &&
+    item.user_id !== user.id;
+  const deliverySelected = deliveryAvailable && fulfilment.method === 'delivery';
+  const deliveryFeeKobo = deliverySelected ? (fulfilment.quote?.feeKobo ?? 0) : 0;
+  // Until delivery payment is open and a courier is chosen, the buyer cannot pay for delivery.
+  const paymentBlocked = deliverySelected && (!DELIVERY_PAYMENT_OPEN || !fulfilment.quote);
+  // The platform fee is taken from the seller, so a new checkout charges the item price plus
+  // any delivery. The server's total (set once payment starts, delivery included) wins.
+  const totalAmount =
+    paylukTotalAmount > 0 ? paylukTotalAmount : totalWithDelivery(item?.price ?? 0, deliveryFeeKobo);
   const thumbnail = item?.image_urls?.[0] || item?.image_url;
 
   // ── Loading ──────────────────────────────────────────────────
@@ -353,35 +385,29 @@ export default function CheckoutScreen() {
             </View>
           </View>
 
-          {/* Delivery / Pickup */}
-          <View style={stylesheet.card}>
-            <Text style={stylesheet.sectionTitle}>PICKUP / MEET-UP</Text>
-
-            {/* Meetup Option */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              style={stylesheet.optionRow}
-              onPress={() => setDeliveryMethod('meetup')}
-            >
-              <View
-                style={[
-                  stylesheet.radioOuter,
-                  {
-                    borderColor:
-                      deliveryMethod === 'meetup' ? theme.colors.G : theme.colors.GLASS_BORDER,
-                  },
-                ]}
-              >
-                {deliveryMethod === 'meetup' && <View style={stylesheet.radioInner} />}
+          {deliveryAvailable ? (
+            <DeliveryOptions
+              itemId={item!.id}
+              area={item?.area}
+              disabled={stage !== 'summary'}
+              onChange={setFulfilment}
+            />
+          ) : (
+            <View style={stylesheet.card}>
+              <Text style={stylesheet.sectionTitle}>PICKUP / MEET-UP</Text>
+              <View style={stylesheet.optionRow}>
+                <View style={[stylesheet.radioOuter, { borderColor: theme.colors.G }]}>
+                  <View style={stylesheet.radioInner} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[stylesheet.optionTitle, { color: theme.colors.TEXT_PRIMARY }]}>
+                    Meet-up · {item?.area ?? 'Local Area'}
+                  </Text>
+                  <Text style={stylesheet.optionDesc}>Agree a safe public meeting point</Text>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[stylesheet.optionTitle, { color: theme.colors.TEXT_PRIMARY }]}>
-                  Meet-up · {item?.area ?? 'Local Area'}
-                </Text>
-                <Text style={stylesheet.optionDesc}>Agree a safe public meeting point</Text>
-              </View>
-            </TouchableOpacity>
-          </View>
+            </View>
+          )}
 
           {/* Price breakdown */}
           <View style={stylesheet.card}>
@@ -393,8 +419,18 @@ export default function CheckoutScreen() {
             </View>
             <View style={stylesheet.priceRow}>
               <Text style={stylesheet.priceLabel}>Platform fee</Text>
-              <Text style={stylesheet.priceValue}>{formatPrice(commission)}</Text>
+              <Text style={[stylesheet.priceValue, { color: theme.colors.MUTED }]}>
+                {formatPrice(commission)} (seller pays)
+              </Text>
             </View>
+            {deliverySelected && (
+              <View style={stylesheet.priceRow}>
+                <Text style={stylesheet.priceLabel}>Delivery</Text>
+                <Text style={stylesheet.priceValue}>
+                  {fulfilment.quote ? formatKobo(fulfilment.quote.feeKobo) : 'Get a quote'}
+                </Text>
+              </View>
+            )}
 
             <View style={stylesheet.divider} />
 
@@ -408,12 +444,24 @@ export default function CheckoutScreen() {
         {/* CTA */}
         <View style={stylesheet.footer}>
           <TouchableOpacity
-            style={stylesheet.payBtn}
+            style={[stylesheet.payBtn, paymentBlocked && { opacity: 0.5 }]}
             onPress={handleInitializePayment}
+            disabled={paymentBlocked}
             activeOpacity={0.85}
           >
-            <Text style={stylesheet.payBtnText}>Pay {formatPrice(totalAmount)}</Text>
+            <Text style={stylesheet.payBtnText}>
+              {paymentBlocked
+                ? DELIVERY_PAYMENT_OPEN
+                  ? 'Get a delivery quote to continue'
+                  : 'Paying for delivery is not open yet'
+                : `Pay ${formatPrice(totalAmount)}`}
+            </Text>
           </TouchableOpacity>
+          {paymentBlocked && !DELIVERY_PAYMENT_OPEN && (
+            <Text style={[stylesheet.itemMeta, { textAlign: 'center', marginTop: 8 }]}>
+              You can preview the delivery fee now. Choose meet-up to pay for the item today.
+            </Text>
+          )}
         </View>
       </SafeAreaView>
       {checkoutModal}

@@ -76,7 +76,7 @@ test('a full catalog gallery refuses another picker without losing any photos', 
   assert.equal(alerts.length, 1);
 });
 
-function saveHarness({ uploadError, saveError, noSavedRow, quantity = '4' } = {}) {
+function saveHarness({ uploadError, saveError, noSavedRow, quantity = '4', deliveryEnabled = false, packageSize = '' } = {}) {
   const writes = [],
     alerts = [];
   let saved = false;
@@ -122,6 +122,8 @@ function saveHarness({ uploadError, saveError, noSavedRow, quantity = '4' } = {}
     supabase: { from: () => builder },
     setAdded: (value) => (saved = value),
     Alert: { alert: (...args) => alerts.push(args) },
+    DELIVERY_ENABLED: deliveryEnabled,
+    packageSize,
   };
   return {
     run: callback(editor, 'handleSave', bindings),
@@ -140,6 +142,17 @@ test('catalog edits preserve description and save both inventory fields with pho
   assert.equal(h.writes[0].quantity, 4);
   assert.equal(h.writes[0].inventory_count, 4);
   assert.deepEqual(h.writes[0].images, ['existing.jpg', 'new.jpg']);
+});
+test('catalog saves leave the delivery size out unless delivery is on', async () => {
+  const off = saveHarness({ packageSize: 'large' });
+  await off.run();
+  assert.equal('delivery_package_size' in off.writes[0], false);
+  const sized = saveHarness({ deliveryEnabled: true, packageSize: 'large' });
+  await sized.run();
+  assert.equal(sized.writes[0].delivery_package_size, 'large');
+  const cleared = saveHarness({ deliveryEnabled: true, packageSize: '' });
+  await cleared.run();
+  assert.equal(cleared.writes[0].delivery_package_size, null);
 });
 test('failed image upload prevents a product write and permits retry', async () => {
   const h = saveHarness({ uploadError: new Error('Upload failed') });

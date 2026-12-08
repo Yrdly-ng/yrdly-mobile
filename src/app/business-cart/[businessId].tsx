@@ -7,8 +7,13 @@ import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api, WEB_APP_URL } from '../../lib/network/api';
 import { PaylukCheckout } from '../../components/payments/PaylukCheckout';
+import { DeliveryOptions, type Fulfilment } from '../../components/checkout/DeliveryOptions';
+import { formatKobo, totalWithDelivery } from '../../lib/marketplace/delivery-total';
 
 const PAYLUK_PUBLIC_KEY = process.env.EXPO_PUBLIC_PAYLUK_PUBLIC_KEY ?? '';
+const DELIVERY_ENABLED = process.env.EXPO_PUBLIC_SHIPBUBBLE_DELIVERY_ENABLED === 'true';
+// Paying for delivery opens separately, once Payluk confirms how the fee settles.
+const DELIVERY_PAYMENT_OPEN = process.env.EXPO_PUBLIC_SHIPBUBBLE_DELIVERY_PAYMENT_ENABLED === 'true';
 
 type CartLine = {
   id: string;
@@ -29,6 +34,7 @@ export default function BusinessCartScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [checkout, setCheckout] = useState<{ transactionId: string; token: string; buyerPaylukId: string; total: number } | null>(null);
+  const [fulfilment, setFulfilment] = useState<Fulfilment>({ method: 'meetup', quote: null });
 
   const load = useCallback(async () => {
     if (!businessId) return;
@@ -62,17 +68,23 @@ export default function BusinessCartScreen() {
 
   const subtotal = items.reduce((sum, line) => sum + Number(line.catalog_items?.price ?? 0) * line.quantity, 0);
   const count = items.reduce((sum, line) => sum + line.quantity, 0);
+  const cartContents = items.map((line) => `${line.catalog_item_id}:${line.quantity}`).join(',');
+  const deliverySelected = DELIVERY_ENABLED && fulfilment.method === 'delivery';
+  const paymentBlocked = deliverySelected && (!DELIVERY_PAYMENT_OPEN || !fulfilment.quote);
+  const deliveryFeeKobo = deliverySelected ? fulfilment.quote?.feeKobo ?? 0 : 0;
+  const total = totalWithDelivery(subtotal, deliveryFeeKobo);
 
   const startCheckout = async () => {
-    if (!cartId || !count || busy) return;
+    if (!cartId || !count || busy || paymentBlocked) return;
     if (!PAYLUK_PUBLIC_KEY) {
       Alert.alert('Payments unavailable', 'Secure checkout is temporarily unavailable.');
       return;
     }
     setBusy(true);
     try {
+      const deliveryQuoteToken = deliverySelected ? fulfilment.quote?.token : undefined;
       const result = await api.post<any>('/api/business-cart/checkout', {
-        cartId, deliveryDetails: { option: 'face_to_face' },
+        cartId, ...(deliveryQuoteToken ? { deliveryQuoteToken } : {}),
       });
       if (result.alreadyPaid && result.transactionId) {
         router.replace(`/transactions/${result.transactionId}` as any);
@@ -157,15 +169,32 @@ export default function BusinessCartScreen() {
                 </View>
               );
             })}
+            {DELIVERY_ENABLED && cartId ? (
+              <DeliveryOptions cartId={cartId} resetKey={cartContents} disabled={busy} onChange={setFulfilment} />
+            ) : null}
           </ScrollView>
           <View style={{ padding: 18, borderTopWidth: 1, borderTopColor: theme.colors.GLASS_BORDER, gap: 10 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <Text style={{ color: theme.colors.LABEL }}>Subtotal</Text>
               <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold' }}>₦{subtotal.toLocaleString()}</Text>
             </View>
-            <Text style={{ color: theme.colors.LABEL, fontSize: 11 }}>One payment and one order from this business. Delivery is arranged separately for now.</Text>
-            <TouchableOpacity disabled={busy} onPress={() => void startCheckout()} style={{ padding: 16, borderRadius: 16, backgroundColor: theme.colors.G, alignItems: 'center', opacity: busy ? 0.6 : 1 }}>
-              {busy ? <ActivityIndicator color="#101510" /> : <Text style={{ color: '#101510', fontFamily: 'Inter-SemiBold' }}>Checkout · ₦{subtotal.toLocaleString()}</Text>}
+            {deliverySelected && fulfilment.quote ? (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ color: theme.colors.LABEL }}>Delivery · {fulfilment.quote.courierName}</Text>
+                <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold' }}>{formatKobo(fulfilment.quote.feeKobo)}</Text>
+              </View>
+            ) : null}
+            <Text style={{ color: theme.colors.LABEL, fontSize: 11 }}>
+              {deliverySelected
+                ? DELIVERY_PAYMENT_OPEN
+                  ? 'One payment and one order from this business, delivered as one parcel.'
+                  : 'Paying for delivery is not open yet. Choose meet-up to check out now.'
+                : DELIVERY_ENABLED
+                  ? 'One payment and one order from this business.'
+                  : 'One payment and one order from this business. Delivery is arranged separately for now.'}
+            </Text>
+            <TouchableOpacity disabled={busy || paymentBlocked} onPress={() => void startCheckout()} style={{ padding: 16, borderRadius: 16, backgroundColor: theme.colors.G, alignItems: 'center', opacity: busy || paymentBlocked ? 0.6 : 1 }}>
+              {busy ? <ActivityIndicator color="#101510" /> : <Text style={{ color: '#101510', fontFamily: 'Inter-SemiBold' }}>{paymentBlocked && DELIVERY_PAYMENT_OPEN ? 'Get a delivery quote to continue' : `Checkout · ${formatKobo(Math.round(total * 100))}`}</Text>}
             </TouchableOpacity>
           </View>
         </>

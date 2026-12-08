@@ -21,6 +21,8 @@ import { useAppTheme } from '../../../context/ThemeContext';
 import { MARKETPLACE_CONSTANTS } from '../../../lib/shared/constants';
 
 import { api } from '../../../lib/network/api';
+import { CourierDeliveryCard } from '../../../components/transactions/CourierDeliveryCard';
+import { courierDeliveryView, type CourierDeliveryView } from '../../../lib/marketplace/delivery-view';
 
 type EscrowStatus =
   'pending' | 'creating_escrow' | 'processing' | 'reconciling' | 'reconciliation_required' |
@@ -55,6 +57,7 @@ interface TxDetail {
   completed_at: string | null;
   buyer_id: string;
   seller_id: string;
+  delivery: CourierDeliveryView | null;
   refund_amount?: number | null;
   disputes?: { id: string; status: string; created_at?: string }[];
   item: TxItem | null;
@@ -245,7 +248,7 @@ export default function TransactionDetailScreen() {
       const { data, error } = await supabase
         .from('escrow_transactions')
         .select(
-          'id, item_id, item_type, amount, commission, seller_amount, status, payment_provider, payluk_tx_ref, created_at, paid_at, shipped_at, delivered_at, completed_at, buyer_id, seller_id'
+          'id, item_id, item_type, amount, commission, seller_amount, status, payment_provider, payluk_tx_ref, created_at, paid_at, shipped_at, delivered_at, completed_at, buyer_id, seller_id, delivery_details'
         )
         .eq('id', id)
         .maybeSingle();
@@ -388,8 +391,11 @@ export default function TransactionDetailScreen() {
         )[0];
       const refundAmount = resolvedDispute?.refund_amount ?? null;
 
+      // Keep only the courier view; the stored row also holds server-side booking data.
+      const { delivery_details: deliveryDetails, ...row } = data;
       const normalised = {
-        ...data,
+        ...row,
+        delivery: courierDeliveryView(deliveryDetails),
         item: itemObj,
         disputes: disputesList,
         refund_amount: refundAmount,
@@ -545,7 +551,8 @@ export default function TransactionDetailScreen() {
         ? rawThumb
         : null;
 
-  const canMarkSent = isSeller && tx.status === 'paid';
+  // Courier orders are handed over by the courier; the order updates when it delivers.
+  const canMarkSent = !tx.delivery && isSeller && tx.status === 'paid';
   const canConfirmReceipt = isBuyer && ['paid', 'shipped', 'delivered'].includes(tx.status);
 
   // Claim funds: seller-only, after item is shipped and 48 hours have passed
@@ -845,6 +852,16 @@ export default function TransactionDetailScreen() {
           >
             <Text style={{ color: theme.colors.ACTION, fontWeight: '700' }}>View dispute history</Text>
           </TouchableOpacity>
+        )}
+
+        {tx.delivery && (isBuyer || isSeller) && (
+          <CourierDeliveryCard
+            transactionId={tx.id}
+            delivery={tx.delivery}
+            role={isSeller ? 'seller' : 'buyer'}
+            paid={tx.status === 'paid'}
+            onChanged={fetchTx}
+          />
         )}
 
         {/* Action buttons */}

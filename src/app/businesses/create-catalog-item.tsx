@@ -24,6 +24,14 @@ import ImagePicker from 'react-native-image-crop-picker';
 import { StorageService } from '../../lib/media/storage-service';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { getCatalogCategories, MAX_CATALOG_IMAGES } from '../../lib/businesses/catalog-categories';
+import {
+  CATALOG_ITEM_COLUMNS,
+  DELIVERY_ENABLED,
+  isPackageSize,
+  PACKAGE_SIZE_KEYS,
+  PACKAGE_SIZES,
+  type PackageSize,
+} from '../../lib/marketplace/package-sizes';
 
 export default function CreateCatalogItemScreen() {
   const { theme } = useUnistyles();
@@ -59,6 +67,8 @@ export default function CreateCatalogItemScreen() {
   const categories = getCatalogCategories(businessCategory, category);
   const [inStock, setInStock] = useState(true);
   const [quantity, setQuantity] = useState('1');
+  // '' means the item is not offered for YRDLY delivery.
+  const [packageSize, setPackageSize] = useState<PackageSize | ''>('');
 
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [existingImageUrls, setExistingImageUrls] = useState<string[]>([]);
@@ -72,7 +82,7 @@ export default function CreateCatalogItemScreen() {
     (async () => {
       const { data, error } = await supabase
         .from('catalog_items')
-        .select('id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at')
+        .select(CATALOG_ITEM_COLUMNS)
         .eq('id', itemId)
         .maybeSingle();
       if (error || !data) {
@@ -87,6 +97,8 @@ export default function CreateCatalogItemScreen() {
       setCategory(data.category || '');
       setInStock(focus === 'quantity' ? true : (data.in_stock ?? true));
       setQuantity(String(data.quantity ?? data.inventory_count ?? (data.in_stock ? 1 : 0)));
+      const savedSize = (data as { delivery_package_size?: unknown }).delivery_package_size;
+      setPackageSize(isPackageSize(savedSize) ? savedSize : '');
       let imgs: string[] = [];
       if (Array.isArray(data.images)) imgs = data.images;
       else if (typeof data.images === 'string') {
@@ -206,6 +218,8 @@ export default function CreateCatalogItemScreen() {
         quantity: inventoryCount,
         inventory_count: inventoryCount,
         images: [...existingImageUrls, ...newUrls],
+        // Only sent when delivery is on: the column exists only after its migration.
+        ...(DELIVERY_ENABLED ? { delivery_package_size: packageSize || null } : {}),
       };
       const query = isEditMode
         ? supabase
@@ -485,6 +499,53 @@ export default function CreateCatalogItemScreen() {
                 keyboardType="numeric"
                 selectionColor={theme.colors.G}
               />
+            </View>
+          )}
+
+          {DELIVERY_ENABLED && (
+            <View style={sStylesheet.fieldBlock}>
+              <Text style={sStylesheet.fieldLabel}>Delivery package size</Text>
+              <Text style={{ color: theme.colors.MUTED, marginBottom: 10 }}>
+                Buyers in Lagos can choose YRDLY delivery. Pick the size of the packed item so the
+                courier fee is right.
+              </Text>
+              <View style={sStylesheet.catWrap}>
+                {(['', ...PACKAGE_SIZE_KEYS] as const).map((size) => {
+                  const active = packageSize === size;
+                  return (
+                    <TouchableOpacity
+                      key={size || 'none'}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setPackageSize(size)}
+                      style={[
+                        sStylesheet.catBtn,
+                        {
+                          backgroundColor: active ? theme.colors.G : theme.colors.SURFACE,
+                          borderColor: active ? theme.colors.G : theme.colors.GLASS_BORDER,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          sStylesheet.catTxt,
+                          {
+                            color: active ? '#000' : theme.colors.MUTED,
+                            fontFamily: active ? 'Inter-SemiBold' : 'Inter',
+                          },
+                        ]}
+                      >
+                        {size ? PACKAGE_SIZES[size].label : 'Not for delivery'}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <Text style={{ color: theme.colors.MUTED, marginTop: 8 }}>
+                {packageSize
+                  ? PACKAGE_SIZES[packageSize].hint
+                  : 'Buyers can only arrange a meet-up for this item.'}
+              </Text>
             </View>
           )}
         </ScrollView>
