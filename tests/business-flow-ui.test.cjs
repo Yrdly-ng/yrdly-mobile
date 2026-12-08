@@ -133,6 +133,7 @@ function mount(file, options = {}) {
         options.params || { id: 'biz', businessId: 'biz', serviceId: 'service' },
     },
     '@/components/toast': { useToast: () => ({ showToast: () => {} }) },
+    'expo-haptics': { selectionAsync: async () => {}, impactAsync: async () => {}, ImpactFeedbackStyle: {} },
     '@expo/vector-icons': { Ionicons: 'Icon', Feather: 'Icon', MaterialCommunityIcons: 'Icon' },
     'expo-image': { Image: 'Image' },
     'react-native-image-crop-picker': {

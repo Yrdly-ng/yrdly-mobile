@@ -392,50 +392,40 @@ export default function ProfileTab() {
         </TouchableOpacity>
       </View>
 
-      {/* ── Identity Block (Figma New Design matching) ── */}
-      <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16, marginBottom: 16 }}>
-          {/* Avatar with ring */}
+      {/* ── Identity: photo beside the counts, as on Instagram ── */}
+      <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
           <View style={{ position: 'relative' }}>
             <View
               style={{
-                width: 80,
-                height: 80,
-                borderRadius: 40,
-                justifyContent: 'center',
-                alignItems: 'center',
+                width: 84,
+                height: 84,
+                borderRadius: 42,
+                overflow: 'hidden',
+                backgroundColor: theme.colors.SURFACE,
+                borderWidth: 2,
+                borderColor: theme.colors.G,
               }}
             >
-              <View
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  borderRadius: 40,
-                  overflow: 'hidden',
-                  backgroundColor: theme.colors.DARK,
-                }}
-              >
-                <Avatar
-                  viewable
-                  url={avatarUri}
-                  name={profile?.name}
-                  size={200}
-                  style={{ width: '100%', height: '100%' }}
-                  fallbackTextStyle={{ fontSize: 24, fontFamily: 'Outfit-ExtraBold' }}
-                />
-              </View>
+              <Avatar
+                viewable
+                url={avatarUri}
+                name={profile?.name}
+                size={200}
+                style={{ width: '100%', height: '100%' }}
+                fallbackTextStyle={{ fontSize: 26, fontFamily: 'Outfit-ExtraBold' }}
+              />
             </View>
             <TouchableOpacity
-              onPress={() => {
-                router.push('/profile/edit');
-              }}
+              onPress={() => router.push('/profile/edit')}
+              accessibilityLabel="Change profile photo"
               style={{
                 position: 'absolute',
                 bottom: 0,
                 right: 0,
-                width: 24,
-                height: 24,
-                borderRadius: 12,
+                width: 26,
+                height: 26,
+                borderRadius: 13,
                 backgroundColor: theme.colors.G,
                 borderWidth: 2,
                 borderColor: theme.colors.DARK,
@@ -443,216 +433,114 @@ export default function ProfileTab() {
                 alignItems: 'center',
               }}
             >
-              <Ionicons name="camera-outline" size={12} color="#000" />
+              <Ionicons name="camera-outline" size={13} color="#000" />
             </TouchableOpacity>
           </View>
 
-          {/* Name & Handle */}
-          <View style={{ flex: 1, paddingTop: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-              <Text
-                style={{
-                  fontFamily: 'Outfit-ExtraBold',
-                  fontSize: 20,
-                  color: theme.colors.TEXT_PRIMARY,
-                }}
-                numberOfLines={1}
+          <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-around' }}>
+            {[
+              { label: 'Posts', value: posts.length, onPress: undefined },
+              {
+                label: 'Followers',
+                value: followersCount,
+                onPress: () => router.push(`/network/${user?.id}?mode=followers` as any),
+              },
+              {
+                label: 'Following',
+                value: followingCount,
+                onPress: () => router.push(`/network/${user?.id}?mode=following` as any),
+              },
+            ].map((stat) => (
+              <TouchableOpacity
+                key={stat.label}
+                disabled={!stat.onPress}
+                onPress={stat.onPress}
+                style={{ alignItems: 'center', minWidth: 64 }}
+                accessibilityRole={stat.onPress ? 'button' : 'text'}
+                accessibilityLabel={`${stat.value} ${stat.label}`}
               >
-                {profile?.name || user?.user_metadata?.name || 'Anonymous'}
-              </Text>
-              {profile?.phone_verified && <VerifiedBadge size={16} />}
-            </View>
-            <Text
-              style={{
-                fontFamily: 'Inter-Regular',
-                fontSize: 13,
-                color: theme.colors.LABEL,
-                marginBottom: 6,
-              }}
-            >
-              @
-              {(profile as any)?.username ||
-                (profile as any)?.handle ||
-                user?.email?.split('@')[0] ||
-                'user'}
-            </Text>
-            {formattedLocation && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Ionicons name="location-outline" size={13} color={theme.colors.MUTED} />
-                <Text
-                  style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.MUTED }}
-                >
-                  {formattedLocation}
+                <Text style={{ fontFamily: 'Outfit-ExtraBold', fontSize: 20, color: theme.colors.TEXT_PRIMARY }}>
+                  {stat.value}
                 </Text>
-              </View>
-            )}
+                <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.LABEL, marginTop: 1 }}>
+                  {stat.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
         </View>
 
-        {!!profile?.bio && (
+        <View style={{ marginTop: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text
+              style={{ fontFamily: 'Outfit-ExtraBold', fontSize: 18, color: theme.colors.TEXT_PRIMARY, flexShrink: 1 }}
+              numberOfLines={1}
+            >
+              {profile?.name || user?.user_metadata?.name || 'Anonymous'}
+            </Text>
+            {profile?.phone_verified && <VerifiedBadge size={15} />}
+          </View>
           <Text
-            style={{
-              fontFamily: 'Inter-Regular',
-              fontSize: 14,
-              color: theme.colors.TEXT_SECONDARY,
-              lineHeight: 22,
-              marginBottom: 16,
-            }}
+            style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.LABEL, marginTop: 2 }}
+            numberOfLines={1}
           >
-            {profile.bio}
+            @
+            {(profile as any)?.username ||
+              (profile as any)?.handle ||
+              user?.email?.split('@')[0] ||
+              'user'}
+            {formattedLocation ? `  ·  ${formattedLocation}` : ''}
           </Text>
-        )}
+          {!!profile?.bio && (
+            <Text
+              style={{
+                fontFamily: 'Inter-Regular',
+                fontSize: 14,
+                color: theme.colors.TEXT_PRIMARY,
+                lineHeight: 20,
+                marginTop: 8,
+              }}
+              numberOfLines={4}
+            >
+              {profile.bio}
+            </Text>
+          )}
+        </View>
 
-        <TouchableOpacity
-          style={{
-            height: 36,
-            paddingHorizontal: 20,
-            borderRadius: 18,
-            backgroundColor: theme.colors.SURFACE,
-            borderWidth: 1,
-            borderColor: theme.colors.GLASS_BORDER,
-            justifyContent: 'center',
-            alignItems: 'center',
-            alignSelf: 'flex-start',
-          }}
-          onPress={() => {
-            router.push('/profile/edit');
-          }}
-          activeOpacity={0.8}
-        >
-          <Text style={{ color: theme.colors.MUTED, fontSize: 13, fontFamily: 'Inter-Medium' }}>
-            Edit Profile
-          </Text>
-        </TouchableOpacity>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-        <TouchableOpacity
-          style={{
-            height: 36,
-            paddingHorizontal: 20,
-            borderRadius: 18,
-            backgroundColor: theme.colors.SURFACE_ALT,
-            borderWidth: 1,
-            borderColor: theme.colors.GLASS_BORDER,
-            justifyContent: 'center',
-            alignItems: 'center',
-            alignSelf: 'flex-start',
-            flexDirection: 'row',
-            gap: 8,
-          }}
-          onPress={handleShareProfile}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Share profile"
-        >
-          <Ionicons name="share-outline" size={15} color={theme.colors.TEXT_PRIMARY} />
-          <Text style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 13, fontFamily: 'Inter-Medium' }}>
-            Share Profile
-          </Text>
-        </TouchableOpacity>
-        
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+          {[
+            { label: 'Edit profile', icon: undefined, onPress: () => router.push('/profile/edit') },
+            { label: 'Share profile', icon: 'share-outline' as const, onPress: handleShareProfile },
+          ].map((action) => (
+            <TouchableOpacity
+              key={action.label}
+              style={{
+                flex: 1,
+                height: 36,
+                borderRadius: 10,
+                backgroundColor: theme.colors.SURFACE,
+                borderWidth: 1,
+                borderColor: theme.colors.GLASS_BORDER,
+                justifyContent: 'center',
+                alignItems: 'center',
+                flexDirection: 'row',
+                gap: 6,
+              }}
+              onPress={action.onPress}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+            >
+              {action.icon && <Ionicons name={action.icon} size={15} color={theme.colors.TEXT_PRIMARY} />}
+              <Text style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 13, fontFamily: 'Inter-SemiBold' }}>
+                {action.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
       </View>
 
-      {/* ── Stats Bar (New Design 3-Column with border dividers) ── */}
-      <View
-        style={{
-          flexDirection: 'row',
-          marginHorizontal: 20,
-          marginBottom: 20,
-          borderTopWidth: 1,
-          borderBottomWidth: 1,
-          borderColor: theme.colors.GLASS_BORDER,
-          paddingVertical: 16,
-        }}
-      >
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text
-            style={{
-              fontFamily: 'Outfit-ExtraBold',
-              fontSize: 22,
-              color: theme.colors.TEXT_PRIMARY,
-            }}
-          >
-            {posts.length}
-          </Text>
-          <Text
-            style={{
-              fontFamily: 'Inter-Regular',
-              fontSize: 12,
-              color: theme.colors.LABEL,
-              marginTop: 2,
-            }}
-          >
-            Posts
-          </Text>
-        </View>
-        <View style={{ width: 1, height: '100%', backgroundColor: theme.colors.GLASS_BORDER }} />
-        <TouchableOpacity
-          style={{ flex: 1, alignItems: 'center' }}
-          onPress={() => router.push(`/network/${user?.id}?mode=followers` as any)}
-        >
-          <Text
-            style={{
-              fontFamily: 'Outfit-ExtraBold',
-              fontSize: 22,
-              color: theme.colors.TEXT_PRIMARY,
-            }}
-          >
-            {followersCount}
-          </Text>
-          <Text
-            style={{
-              fontFamily: 'Inter-Regular',
-              fontSize: 12,
-              color: theme.colors.LABEL,
-              marginTop: 2,
-            }}
-          >
-            Followers
-          </Text>
-        </TouchableOpacity>
-        <View style={{ width: 1, height: '100%', backgroundColor: theme.colors.GLASS_BORDER }} />
-        <TouchableOpacity
-          style={{ flex: 1, alignItems: 'center' }}
-          onPress={() => router.push(`/network/${user?.id}?mode=following` as any)}
-        >
-          <Text
-            style={{
-              fontFamily: 'Outfit-ExtraBold',
-              fontSize: 22,
-              color: theme.colors.TEXT_PRIMARY,
-            }}
-          >
-            {followingCount}
-          </Text>
-          <Text
-            style={{
-              fontFamily: 'Inter-Regular',
-              fontSize: 12,
-              color: theme.colors.LABEL,
-              marginTop: 2,
-            }}
-          >
-            Following
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* ── Quick Access ── */}
-      <View style={{ marginBottom: 20 }}>
-        <Text
-          style={{
-            fontFamily: 'Inter-Bold',
-            fontSize: 11,
-            color: theme.colors.LABEL,
-            letterSpacing: 1,
-            textTransform: 'uppercase',
-            marginBottom: 10,
-            paddingHorizontal: 20,
-          }}
-        >
-          QUICK ACCESS
-        </Text>
+      {/* ── Your activity: one compact, swipeable row ── */}
+      <View style={{ marginTop: 16, marginBottom: 18 }}>
         <ProfileQuickAccess onManageStore={handleManageStore} />
       </View>
 
@@ -661,7 +549,6 @@ export default function ProfileTab() {
         <View
           style={{
             flexDirection: 'row',
-            gap: 24,
             borderBottomWidth: 1,
             borderBottomColor: theme.colors.GLASS_BORDER,
             paddingBottom: 10,
@@ -672,7 +559,7 @@ export default function ProfileTab() {
               Haptics.selectionAsync();
               setActiveTab('posts');
             }}
-            style={{ position: 'relative', paddingBottom: 6 }}
+            style={{ position: 'relative', paddingBottom: 6, flex: 1, alignItems: 'center' }}
           >
             <Text
               style={{
@@ -703,7 +590,7 @@ export default function ProfileTab() {
               Haptics.selectionAsync();
               setActiveTab('texts');
             }}
-            style={{ position: 'relative', paddingBottom: 6 }}
+            style={{ position: 'relative', paddingBottom: 6, flex: 1, alignItems: 'center' }}
           >
             <Text
               style={{
@@ -734,7 +621,7 @@ export default function ProfileTab() {
               Haptics.selectionAsync();
               setActiveTab('saved');
             }}
-            style={{ position: 'relative', paddingBottom: 6 }}
+            style={{ position: 'relative', paddingBottom: 6, flex: 1, alignItems: 'center' }}
           >
             <Text
               style={{
