@@ -215,7 +215,10 @@ test('failed refresh preserves readable content and retry clears the error', asy
   await h.close();
 });
 
-test('event filtering excludes blocked organizers and wrong parent areas but keeps online events', async () => {\n  const feedSource = require('node:fs').readFileSync('src/hooks/posts/use-posts.tsx', 'utf8');\n  assert.match(feedSource, /location_online\\.eq\\.true/);\n  assert.match(feedSource, /event\\.location_online/);
+test('event filtering excludes blocked organizers and wrong parent areas but keeps online events', async () => {
+  const feedSource = require('node:fs').readFileSync('src/hooks/posts/use-posts.tsx', 'utf8');
+  assert.match(feedSource, /location_online\.eq\.true/);
+  assert.match(feedSource, /event\.location_online/);
   const h = harness();
   const event = (id, extra = {}) => ({
     id,

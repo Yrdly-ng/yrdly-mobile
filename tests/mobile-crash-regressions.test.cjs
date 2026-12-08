@@ -9,7 +9,10 @@ const { createClient } = require('@supabase/supabase-js');
 function appConfig(env = {}) {
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync('app.config.js', 'utf8'), {
-    module, require, __dirname: process.cwd(), process: { env }, Buffer,
+    // app.config.js requires its helpers relative to the project root, not tests/.
+    module,
+    require: (name) => require(name.startsWith('./') ? path.resolve(process.cwd(), name) : name),
+    __dirname: process.cwd(), process: { env }, Buffer,
   });
   return module.exports.expo;
 }

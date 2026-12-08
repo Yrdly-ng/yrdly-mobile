@@ -22,6 +22,7 @@ function mount(filename, { record = payout, error, signedIn = true, bankAccount 
     effects = [],
     routes = [],
     shares = [],
+    alerts = [],
     requests = [];
   let cursor = 0;
   const hook = (initial) => {
@@ -58,9 +59,26 @@ function mount(filename, { record = payout, error, signedIn = true, bankAccount 
       TouchableOpacity: 'Button',
       ActivityIndicator: 'Spinner',
       RefreshControl: 'Refresh',
-      Alert: { alert: () => {} },
+      Image: 'Image',
+      Alert: { alert: (title, message, buttons) => alerts.push({ title, message, buttons }) },
       Share: { share: async (value) => shares.push(value) },
     },
+    // The receipt is shared as a PNG snapshot or a PDF made from the receipt HTML.
+    'expo-asset': {
+      Asset: { fromModule: () => ({ downloadAsync: async () => {}, localUri: 'file:///logo.png', type: 'png' }) },
+    },
+    'expo-file-system/legacy': { readAsStringAsync: async () => 'AAAA', EncodingType: { Base64: 'base64' } },
+    'expo-print': {
+      printToFileAsync: async (options) => {
+        shares.push({ html: options.html });
+        return { uri: 'file:///receipt.pdf' };
+      },
+    },
+    'expo-sharing': {
+      isAvailableAsync: async () => true,
+      shareAsync: async (uri, options) => shares.push({ uri, ...options }),
+    },
+    'react-native-view-shot': { default: 'ViewShot', __esModule: true },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@expo/vector-icons': { Ionicons: 'Icon' },
     'expo-router': {
@@ -84,6 +102,9 @@ function mount(filename, { record = payout, error, signedIn = true, bankAccount 
         if (mocks[name]) return mocks[name];
         if (name.endsWith('/use-supabase-auth')) return { useAuth: () => auth };
         if (name.endsWith('/BankLogo')) return { BankLogo: 'BankLogo' };
+        if (name.endsWith('/bank-logo-assets')) return { bankLogoAssets: {} };
+        if (name.endsWith('/bank-logo')) return { resolveBankLogo: () => null };
+        if (name.endsWith('.png')) return 1;
         if (name.endsWith('/supabase'))
           return {
             supabase: {
@@ -138,6 +159,7 @@ function mount(filename, { record = payout, error, signedIn = true, bankAccount 
     auth,
     routes,
     shares,
+    alerts,
     requests,
     walk,
     text,
@@ -174,8 +196,15 @@ test('failed receipt stays failed, masks account and shares a truthful receipt',
     .walk(tree)
     .find((n) => n.props.accessibilityLabel === 'Share withdrawal receipt');
   await share.props.onPress();
-  assert.match(app.shares[0].message, /Failed/);
-  assert.match(app.shares[0].message, /payout-1/);
+  const formats = app.alerts.at(-1).buttons.map((button) => button.text);
+  assert.deepEqual(formats.slice(0, 2), ['Share as PNG', 'Share as PDF']);
+  app.alerts.at(-1).buttons[1].onPress();
+  await new Promise((resolve) => setImmediate(resolve));
+  const pdf = app.shares.find((entry) => entry.html);
+  assert.match(pdf.html, /Withdrawal failed/);
+  assert.match(pdf.html, /payout-1/);
+  assert.doesNotMatch(pdf.html, /Withdrawal successful/);
+  assert.ok(app.shares.some((entry) => entry.mimeType === 'application/pdf'));
 });
 
 test('completed receipt and legacy invalid timestamps remain safe', async () => {

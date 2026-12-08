@@ -124,7 +124,6 @@
     "test:directions": "node --test tests/directions.test.cjs",
     "test:payments": "node --test tests/bank-search.test.cjs tests/booking-milestone-quote.test.cjs tests/event-workspace-ui.test.cjs tests/payluk-claim-pending-ui.test.cjs",
     "test:location-onboarding": "node --test tests/onboarding-location-fallback.test.cjs",
-    "test:group-chat": "node --test tests/group-chat-architecture.test.cjs",
     "test:business-cart": "node --test tests/business-cart-contract.test.cjs"
   },
   "private": true

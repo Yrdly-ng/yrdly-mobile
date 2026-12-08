@@ -10,11 +10,12 @@ function loadPlugin(){
     };
     return require(requireName);
   };
-  const exports={};
+  // The plugin assigns module.exports, so read it from the module object.
+  const module={exports:{}};
   new Function('module','require',require('node:fs').readFileSync('plugins/withGoogleAnalyticsPrivacy.js','utf8'))(
-    {exports},mocked
+    module,mocked
   );
-  mod=exports;
+  mod=module.exports;
   return mod;
 }
 function build(env){

@@ -4,13 +4,13 @@ const fs = require('node:fs');
 const ts = require('typescript');
 
 const source = fs.readFileSync('src/lib/activity/online-status.ts', 'utf8');
-const module = { exports: {} };
+const loaded = { exports: {} };
 const compiled = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
-new Function('module', 'exports', compiled)(module, module.exports);
+new Function('module', 'exports', compiled)(loaded, loaded.exports);
 
-const { ONLINE_STATUS_MAX_AGE_MS, isUserOnline, getUserActivityStatus } = module.exports;
+const { ONLINE_STATUS_MAX_AGE_MS, isUserOnline, getUserActivityStatus } = loaded.exports;
 
 test('online presence stays active through the two-minute web heartbeat with a grace window', () => {
   const now = Date.parse('2026-11-26T00:00:00.000Z');
