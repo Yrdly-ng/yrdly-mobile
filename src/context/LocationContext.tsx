@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '../hooks/use-supabase-auth';
 
@@ -109,16 +109,13 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
     displayLabel = userLga ? `${userLga}, ${userState}` : `${userState} State`;
   }
 
+  const value = useMemo(
+    () => ({ userProfileLocation, activeFilter, setGlobalFilter, hasLocation, displayLabel }),
+    [userProfileLocation, activeFilter, setGlobalFilter, hasLocation, displayLabel]
+  );
+
   return (
-    <LocationContext.Provider
-      value={{
-        userProfileLocation,
-        activeFilter,
-        setGlobalFilter,
-        hasLocation,
-        displayLabel,
-      }}
-    >
+    <LocationContext.Provider value={value}>
       {children}
     </LocationContext.Provider>
   );

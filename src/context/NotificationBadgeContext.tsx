@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase/supabase';
 import { useAuth } from '@/hooks/use-supabase-auth';
@@ -70,8 +70,12 @@ export function NotificationBadgeProvider({ children }: { children: React.ReactN
     };
   }, [user]);
 
+  // refreshUnreadCount only reads `user`, so the value is rebuilt when the count or user changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const value = useMemo(() => ({ unreadCount, refreshUnreadCount }), [unreadCount, user]);
+
   return (
-    <NotificationBadgeContext.Provider value={{ unreadCount, refreshUnreadCount }}>
+    <NotificationBadgeContext.Provider value={value}>
       {children}
     </NotificationBadgeContext.Provider>
   );

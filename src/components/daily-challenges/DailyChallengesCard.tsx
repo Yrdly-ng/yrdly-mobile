@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useUnistyles } from 'react-native-unistyles';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useIsFocused } from 'expo-router/react-navigation';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { api } from '../../lib/network/api';
 
@@ -13,7 +14,10 @@ function challengeHashtag(c:Challenge){const source=(c.slug||c.title).replace(/[
 export default function DailyChallengesCard(){
  const {theme}=useUnistyles();const router=useRouter();const [challenge,setChallenge]=useState<Challenge|null>(null);const [scheduledToday,setScheduledToday]=useState(false);const [now,setNow]=useState(()=>Date.now());
  useFocusEffect(useCallback(()=>{let active=true;const load=async()=>{try{const slot=await api.get<{activityType:string|null;challenge?:Challenge|null}>('/api/daily-engagement');if(!active)return;const selected=slot.activityType==='challenge';setScheduledToday(selected);if(!selected||!slot.challenge){setChallenge(null);return;}setChallenge({...slot.challenge,participant_count:Number(slot.challenge.participant_count||0)});}catch{if(active){setScheduledToday(false);setChallenge(null);}}};void load();return()=>{active=false}},[]));
- useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer)},[]);
+ // Tick only while a challenge is on screen and this screen is focused. A one-second timer
+ // that never stops re-renders the feed cell around it, even when nothing is shown.
+ const isFocused=useIsFocused();
+ useEffect(()=>{if(!challenge||!isFocused)return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer)},[challenge,isFocused]);
  const openChallenges=()=>router.push('/daily-challenges' as any);
  if(!scheduledToday)return null;
  if(!challenge)return <TouchableOpacity onPress={openChallenges} style={{marginHorizontal:20,marginTop:4,marginBottom:16,minHeight:48,paddingHorizontal:16,borderRadius:18,borderWidth:1,borderColor:theme.colors.GLASS_BORDER,backgroundColor:theme.colors.SURFACE,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{fontFamily:'Inter-SemiBold',fontSize:13,color:theme.colors.TEXT_PRIMARY}}>Explore Daily Challenges</Text><Feather name="chevron-right" size={17} color={theme.colors.MUTED}/></TouchableOpacity>;

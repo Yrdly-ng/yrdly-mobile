@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { AuthService, AuthUser } from '@/lib/auth/auth-service';
 import { supabase } from '@/lib/supabase/supabase';
@@ -311,21 +311,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const value = {
-    user,
-    profile,
-    loading,
-    signUp,
-    signIn,
-    signInWithGoogle,
-    signInWithApple,
-    signOut,
-    resetPassword,
-    updatePassword,
-    updateProfile,
-    sendPhoneOtp,
-    verifyPhoneOtp,
-  };
+  // One stable value per auth state, so the ~95 screens and components reading auth only
+  // re-render when the user, profile or loading flag actually changes. The actions only
+  // read those three values (plus refs and state setters), so they stay correct.
+  const value = useMemo(
+    () => ({
+      user,
+      profile,
+      loading,
+      signUp,
+      signIn,
+      signInWithGoogle,
+      signInWithApple,
+      signOut,
+      resetPassword,
+      updatePassword,
+      updateProfile,
+      sendPhoneOtp,
+      verifyPhoneOtp,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user, profile, loading]
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
