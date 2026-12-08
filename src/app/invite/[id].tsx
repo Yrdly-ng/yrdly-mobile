@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams,useRouter } from 'expo-router';
 
 export default function InviteRedirect() {
   const { id } = useLocalSearchParams();

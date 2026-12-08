@@ -160,7 +160,7 @@ export default function ReviewScreen() {
   if (loading)
     return (
       <SafeAreaView style={[stylesheet.center, { backgroundColor: theme.colors.DARK }]}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </SafeAreaView>
     );
 
@@ -213,7 +213,7 @@ export default function ReviewScreen() {
                 size={24}
                 style={stylesheet.avatar as any}
                 fallbackStyle={[stylesheet.avatar, stylesheet.avatarFallback] as any}
-                fallbackTextStyle={[stylesheet.avatarInitial, { color: theme.colors.G }] as any}
+                fallbackTextStyle={[stylesheet.avatarInitial, { color: theme.colors.ACTION }] as any}
               />
               <Text style={[stylesheet.sellerName, { color: theme.colors.MUTED }]}>
                 Sold by {tx?.seller?.name ?? 'Seller'}
@@ -224,7 +224,7 @@ export default function ReviewScreen() {
 
         {!canReview && !loading ? (
           <View style={stylesheet.alreadyBox}>
-            <Feather name="check-circle" size={52} color={theme.colors.G} />
+            <Feather name="check-circle" size={52} color={theme.colors.ACTION} />
             <Text style={[stylesheet.alreadyTitle, { color: theme.colors.TEXT_PRIMARY }]}>
               Already Reviewed
             </Text>

@@ -18,7 +18,7 @@ const screens = new Set([
   '(onboarding)/profile1',
   '(onboarding)/profile2',
   '(onboarding)/tour',
-  '(admin)/create-alert',
+  '(admin)/admin-create-alert',
   '(admin)/disputes',
   '(admin)/disputes/[id]',
   '(admin)/requests',

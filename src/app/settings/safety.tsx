@@ -109,14 +109,14 @@ export default function SafetyAlertsScreen() {
 
       {loading ? (
         <View style={s.emptyState}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : (
         <ScrollView contentContainerStyle={s.content}>
           {alerts.length === 0 ? (
             <View style={s.emptyState}>
               <View style={s.iconCircle}>
-                <Feather name="check-circle" size={32} color={theme.colors.G} />
+                <Feather name="check-circle" size={32} color={theme.colors.ACTION} />
               </View>
               <Text style={s.emptyTitle}>
                 {view === 'pending' ? 'All Caught Up!' : 'No History'}
@@ -208,7 +208,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontFamily: 'Outfit-Bold', fontSize: 16, color: '#fff' },
+  headerTitle: { fontFamily: 'Outfit-Bold', fontSize: 16, color: theme.colors.TEXT_PRIMARY },
   statusBadge: {
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -241,7 +241,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.LABEL,
   },
   tabTextActive: {
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
     fontFamily: 'Inter-SemiBold',
   },
   content: { padding: 20, paddingBottom: 60 },
@@ -282,7 +282,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     borderColor: theme.colors.GLASS_BORDER,
   },
   alertHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  alertType: { fontFamily: 'Outfit-SemiBold', fontSize: 12, color: theme.colors.G },
+  alertType: { fontFamily: 'Outfit-SemiBold', fontSize: 12, color: theme.colors.ACTION },
   alertSeverity: { fontFamily: 'Outfit-Bold', fontSize: 12, color: theme.colors.WARNING },
   alertTitle: {
     fontFamily: 'Outfit-Bold',

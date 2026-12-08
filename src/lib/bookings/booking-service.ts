@@ -1,12 +1,10 @@
 import { api } from '../network/api';
 import { supabase } from '../supabase/supabase';
 import {
-  ServiceOffering,
-  ProviderAvailability,
-  AvailabilityException,
-  Booking,
-  BookingStatus,
-  StrikeParty,
+ServiceOffering,
+ProviderAvailability,
+AvailabilityException,
+Booking,StrikeParty
 } from '../../types/index';
 
 export const NO_SHOW_FLAG_THRESHOLD = 3;
@@ -18,7 +16,55 @@ export interface TimeSlot {
   available: boolean;
 }
 
+export interface BookingRescheduleRequest {
+  id: string;
+  booking_id: string;
+  requested_by: string;
+  appointment_time: string;
+  end_time: string;
+  original_appointment_time: string;
+  original_end_time: string;
+  status: 'pending' | 'accepted' | 'rejected' | 'withdrawn';
+  created_at: string;
+  responded_at: string | null;
+}
+
 export class BookingService {
+  static async getRescheduleRequest(bookingId: string): Promise<BookingRescheduleRequest | null> {
+    const { data, error } = await supabase
+      .from('booking_reschedule_requests')
+      .select('*')
+      .eq('booking_id', bookingId)
+      .eq('status', 'pending')
+      .maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
+  static async requestReschedule(
+    bookingId: string,
+    appointmentTime: string
+  ): Promise<BookingRescheduleRequest> {
+    const { data, error } = await supabase.rpc('request_booking_reschedule', {
+      p_booking_id: bookingId,
+      p_appointment_time: appointmentTime,
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  static async respondToReschedule(
+    requestId: string,
+    action: 'accept' | 'reject' | 'withdraw'
+  ): Promise<BookingRescheduleRequest> {
+    const { data, error } = await supabase.rpc('respond_booking_reschedule', {
+      p_request_id: requestId,
+      p_action: action,
+    });
+    if (error) throw error;
+    return data;
+  }
+
   /**
    * Fetch active service offerings for a business
    */
@@ -156,11 +202,15 @@ export class BookingService {
   static async setAvailabilityException(
     exception: Omit<AvailabilityException, 'id' | 'created_at'>
   ): Promise<AvailabilityException> {
-    const { data, error } = await supabase
-      .from('availability_exceptions')
-      .upsert(exception, { onConflict: 'business_id,date' })
-      .select('*')
-      .single();
+    const { data, error } = await supabase.rpc('set_booking_availability_exception', {
+      p_business_id: exception.business_id,
+      p_date: exception.date,
+      p_is_blackout: exception.is_blackout,
+      p_staff_id: exception.staff_id || null,
+      p_custom_start_time: exception.custom_start_time || null,
+      p_custom_end_time: exception.custom_end_time || null,
+      p_reason: exception.reason || null,
+    });
 
     if (error) throw error;
     return data;
@@ -173,19 +223,23 @@ export class BookingService {
     businessId: string,
     serviceId: string,
     dateString: string, // YYYY-MM-DD
-    staffId?: string | null
+    staffId?: string | null,
+    excludeBookingId?: string
   ): Promise<TimeSlot[]> {
-    const targetDate = new Date(dateString + 'T00:00:00');
-    const dayOfWeek = targetDate.getDay();
+    const dayOfWeek = new Date(dateString + 'T12:00:00Z').getUTCDay();
 
     // 1. Fetch service info
     const { data: service, error: serviceError } = await supabase
       .from('service_offerings')
       .select('duration_minutes')
+      .eq('business_id', businessId)
+      .eq('is_active', true)
       .eq('id', serviceId)
       .single();
 
-    if (serviceError || !service) return [];
+    if (serviceError) throw serviceError;
+    if (!service || !Number.isInteger(service.duration_minutes) || service.duration_minutes <= 0)
+      return [];
     const durationMs = service.duration_minutes * 60 * 1000;
 
     // 2. Check for blackout or custom hours on date
@@ -194,11 +248,12 @@ export class BookingService {
       .select('*')
       .eq('business_id', businessId)
       .eq('date', dateString);
-    if (staffId) excQ = excQ.eq('staff_id', staffId);
-    const { data: exception } = await excQ.maybeSingle();
+    excQ = staffId ? excQ.eq('staff_id', staffId) : excQ.is('staff_id', null);
+    const { data: exception, error: exceptionError } = await excQ.maybeSingle();
+    if (exceptionError) throw exceptionError;
 
     if (exception && exception.is_blackout) {
-      return []; // Fully booked / blackout
+      return []; // Fully blackout
     }
 
     // 3. Get standard weekly availability for day of week
@@ -214,54 +269,45 @@ export class BookingService {
         .select('*')
         .eq('business_id', businessId)
         .eq('day_of_week', dayOfWeek);
-      if (staffId) wq = wq.eq('staff_id', staffId);
-      const { data: weekly } = await wq.maybeSingle();
+      wq = staffId ? wq.eq('staff_id', staffId) : wq.is('staff_id', null);
+      const { data: weekly, error: weeklyError } = await wq.maybeSingle();
+      if (weeklyError) throw weeklyError;
 
       if (!weekly || !weekly.is_available) {
-        return []; // Provider does not work on this day
+        return []; // Closed on this day
       }
       startTimeStr = weekly.start_time;
       endTimeStr = weekly.end_time;
     }
 
-    // 4. Fetch existing non-cancelled bookings for date
-    const dayStartISO = new Date(`${dateString}T00:00:00`).toISOString();
-    const dayEndISO = new Date(`${dateString}T23:59:59`).toISOString();
-
-    let bookingsQ: any = supabase
-      .from('bookings')
-      .select('appointment_time, end_time')
-      .eq('business_id', businessId)
-      .not('status', 'in', '("cancelled","late_cancelled")')
-      .gte('appointment_time', dayStartISO)
-      .lte('appointment_time', dayEndISO);
-    if (staffId) bookingsQ = bookingsQ.eq('staff_id', staffId);
-    const { data: existingBookings } = await bookingsQ;
+    const { data: existingBookings, error: bookingsError } = await supabase.rpc(
+      'booking_busy_intervals',
+      {
+        p_business_id: businessId,
+        p_date: dateString,
+        p_staff_id: staffId || null,
+        p_exclude_booking_id: excludeBookingId || null,
+      }
+    );
+    if (bookingsError) throw bookingsError;
 
     const bookedIntervals = (existingBookings || []).map((b: any) => ({
       start: new Date(b.appointment_time).getTime(),
       end: new Date(b.end_time).getTime(),
     }));
 
-    // 5. Generate time slots (e.g. 30-minute intervals)
+    // 5. Generate time slots (30-min steps)
     const slots: TimeSlot[] = [];
-    const [startH, startM] = startTimeStr.split(':').map(Number);
-    const [endH, endM] = endTimeStr.split(':').map(Number);
+    const periodStart = new Date(`${dateString}T${startTimeStr}+01:00`);
+    const periodEnd = new Date(`${dateString}T${endTimeStr}+01:00`);
 
-    const periodStart = new Date(targetDate);
-    periodStart.setHours(startH, startM, 0, 0);
-
-    const periodEnd = new Date(targetDate);
-    periodEnd.setHours(endH, endM, 0, 0);
-
-    const stepMs = 30 * 60 * 1000; // 30 min steps
+    const stepMs = 30 * 60 * 1000;
     const nowMs = Date.now();
 
     let curr = periodStart.getTime();
     while (curr + durationMs <= periodEnd.getTime()) {
       const slotEnd = curr + durationMs;
 
-      // Check overlap with existing bookings
       const isOverlap = bookedIntervals.some((b: any) => curr < b.end && slotEnd > b.start);
 
       const isPast = curr <= nowMs;
@@ -272,6 +318,7 @@ export class BookingService {
         hour: '2-digit',
         minute: '2-digit',
         hour12: true,
+        timeZone: 'Africa/Lagos',
       });
 
       slots.push({
@@ -313,15 +360,9 @@ export class BookingService {
    * Confirm booking request (Provider action)
    */
   static async confirmBooking(bookingId: string): Promise<Booking> {
-    const { data, error } = await supabase
-      .from('bookings')
-      .update({ status: 'confirmed', updated_at: new Date().toISOString() })
-      .eq('id', bookingId)
-      .select(
-        '*, service:service_offerings(*), business:businesses(*), customer:public_profiles!bookings_customer_id_fkey(*)'
-      )
-      .single();
-
+    const { data, error } = await supabase.rpc('accept_service_booking', {
+      p_booking_id: bookingId,
+    });
     if (error) throw error;
     return data;
   }

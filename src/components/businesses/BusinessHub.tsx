@@ -1,4 +1,5 @@
 import { businessScreenStyles as businessUI } from './business-screen-styles';
+import { useTabBarClearance } from '../navigation/FloatingTabBar';
 import { StyleSheet as UnistylesStyleSheet, useUnistyles } from 'react-native-unistyles';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
@@ -6,7 +7,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  ScrollView,
   FlatList,
   RefreshControl,
   Animated,
@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Avatar } from '../Avatar';
+import { CategoryIcon } from '../discovery/CategoryIcon';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { supabase } from '../../lib/supabase/supabase';
@@ -33,6 +34,7 @@ interface CategoryTile {
 }
 
 export function BusinessHub({ searchQuery }: BusinessHubProps) {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const s = sStylesheet;
 
@@ -141,30 +143,6 @@ export function BusinessHub({ searchQuery }: BusinessHubProps) {
 
   const showingList = activeCategory !== null || searchQuery.trim().length > 0;
 
-  if (loading && businesses.length === 0) {
-    return (
-      <View style={s.skeletonGrid}>
-        {[1, 2, 3, 4].map((k) => {
-          return (
-            <View
-              key={k}
-              style={[
-                s.skeletonCard,
-                {
-                  backgroundColor: theme.colors.SURFACE,
-                  borderColor: theme.colors.GLASS_BORDER,
-                  borderWidth: theme.colors.DARK === '#FFFFFF' ? 0 : 1,
-                },
-              ]}
-            >
-              <Skeleton width="100%" height={150} />
-            </View>
-          );
-        })}
-      </View>
-    );
-  }
-
   const BusinessCard = ({ item }: { item: Business }) => {
     const [saved, setSaved] = useState(false);
     const heartScale = useRef(new Animated.Value(1)).current;
@@ -233,9 +211,12 @@ export function BusinessHub({ searchQuery }: BusinessHubProps) {
           <Text style={[s.bizName, { color: theme.colors.TEXT_PRIMARY }]} numberOfLines={1}>
             {item.name}
           </Text>
-          <Text style={[s.bizCat, { color: theme.colors.MUTED }]} numberOfLines={1}>
-            {item.category || 'Other'}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <CategoryIcon category={item.category} size={14} color={theme.colors.MUTED} />
+            <Text style={[s.bizCat, { color: theme.colors.MUTED, flex: 1 }]} numberOfLines={1}>
+              {item.category || 'Other'}
+            </Text>
+          </View>
 
           <View style={s.bizMetaRow}>
             <View style={s.bizRating}>
@@ -272,125 +253,102 @@ export function BusinessHub({ searchQuery }: BusinessHubProps) {
     );
   };
 
-  return (
-    <View style={s.container}>
-      <View style={{ paddingHorizontal: 20, paddingBottom: 20 }}>
-        <Text style={businessUI.eyebrow}>THE LOCAL DIRECTORY</Text>
-        <Text style={businessUI.title}>{activeCategory || 'Find your next favourite.'}</Text>
-        <Text style={businessUI.subtitle}>
-          {showingList
-            ? `${visibleBusinesses.length} ${visibleBusinesses.length === 1 ? 'business' : 'businesses'} to explore`
-            : 'Good food, everyday essentials and people who know their craft.'}
-        </Text>
-      </View>
+  const directoryHeader = (
+    <View style={{ paddingBottom: 16 }}>
+      <Text style={businessUI.eyebrow}>THE LOCAL DIRECTORY</Text>
+      <Text style={businessUI.title}>{activeCategory || 'Find your next favourite.'}</Text>
+      <Text style={businessUI.subtitle}>
+        {showingList
+          ? `${visibleBusinesses.length} ${visibleBusinesses.length === 1 ? 'business' : 'businesses'} to explore`
+          : 'Good food, everyday essentials and people who know their craft.'}
+      </Text>
       {loadError && (
-        <View style={[businessUI.notice, { marginHorizontal: 20 }]}>
+        <View style={[businessUI.notice, { marginTop: 14 }]}>
           <Text style={businessUI.noticeText}>We couldn’t refresh the directory.</Text>
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={onRefresh}
-            style={businessUI.secondaryButton}
-          >
+          <TouchableOpacity accessibilityRole="button" onPress={onRefresh} style={businessUI.secondaryButton}>
             <Text style={businessUI.secondaryButtonText}>Try again</Text>
           </TouchableOpacity>
         </View>
       )}
       {activeCategory && !searchQuery.trim() && (
-        <TouchableOpacity style={s.backBtn} onPress={() => setActiveCategory(null)}>
+        <TouchableOpacity style={[s.backBtn, { paddingHorizontal: 0 }]} onPress={() => setActiveCategory(null)}>
           <Ionicons name="chevron-back" size={18} color={theme.colors.MUTED} />
           <Text style={[s.backTxt, { color: theme.colors.MUTED }]}>Back to categories</Text>
         </TouchableOpacity>
       )}
+    </View>
+  );
 
-      {!showingList ? (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={theme.colors.G}
-            />
-          }
-          contentContainerStyle={s.contentPad}
-        >
-          {categoryTiles.length === 0 && !loadError && (
-            <View style={businessUI.empty}>
-              <Ionicons name="storefront-outline" size={40} color={theme.colors.LABEL} />
-              <Text style={businessUI.emptyTitle}>The neighbourhood is growing.</Text>
-              <Text style={businessUI.emptyText}>
-                Local businesses will appear here as they join.
-              </Text>
+  return (
+    <View style={s.container}>
+      <FlatList
+        key={showingList ? 'business-list' : 'business-categories'}
+        data={loading && businesses.length === 0 ? [] : showingList ? visibleBusinesses : categoryTiles}
+        keyExtractor={(item: any) => item.id || item.name}
+        numColumns={showingList ? 1 : 2}
+        columnWrapperStyle={!showingList ? { justifyContent: 'space-between' } : undefined}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.G} />}
+        contentContainerStyle={[s.contentPad, { flexGrow: 1, paddingBottom: tabClearance }]}
+        ListHeaderComponent={directoryHeader}
+        ListEmptyComponent={
+          loading ? (
+            <View style={s.skeletonGrid}>
+              {[1, 2, 3, 4].map((k) => (
+                <View key={k} style={[s.skeletonCard, {
+                  backgroundColor: theme.colors.SURFACE,
+                  borderColor: theme.colors.GLASS_BORDER,
+                  borderWidth: theme.colors.DARK === '#FFFFFF' ? 0 : 1,
+                }]}>
+                  <Skeleton width="100%" height={150} />
+                </View>
+              ))}
             </View>
-          )}
-          <View style={s.grid}>
-            {categoryTiles.map((tile) => {
-              return (
-                <TouchableOpacity
-                  key={tile.name}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${tile.name}, ${tile.count} businesses`}
-                  activeOpacity={0.8}
-                  onPress={() => setActiveCategory(tile.name)}
-                  style={s.tile}
-                >
-                  {tile.image ? (
-                    <Image
-                      source={{ uri: tile.image }}
-                      style={StyleSheet.absoluteFill}
-                      contentFit="cover"
-                    />
-                  ) : (
-                    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#493723' }]} />
-                  )}
-                  <View style={s.tileOverlay} />
-                  <View style={s.tileBadge}>
-                    <Text style={s.tileBadgeTxt}>{tile.count}</Text>
-                  </View>
-                  <Text style={s.tileTitle}>{tile.name}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </ScrollView>
-      ) : (
-        <FlatList
-          data={visibleBusinesses}
-          keyExtractor={(i) => i.id}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={theme.colors.G}
-            />
-          }
-          contentContainerStyle={s.contentPad}
-          ListEmptyComponent={
+          ) : loadError ? null : showingList ? (
             <View style={s.empty}>
-              <Ionicons
-                name="storefront-outline"
-                size={48}
-                color={theme.colors.MUTED}
-                style={{ opacity: 0.4, marginBottom: 12 }}
-              />
-              <Text style={[s.emptyTxt, { color: theme.colors.MUTED }]}>
-                No businesses match yet.
-              </Text>
+              <Ionicons name="storefront-outline" size={48} color={theme.colors.MUTED} style={{ opacity: 0.4, marginBottom: 12 }} />
+              <Text style={[s.emptyTxt, { color: theme.colors.MUTED }]}>No businesses match yet.</Text>
               <Text style={businessUI.emptyText}>Try another name or category.</Text>
               {!!activeCategory && (
-                <TouchableOpacity
-                  style={businessUI.secondaryButton}
-                  onPress={() => setActiveCategory(null)}
-                >
+                <TouchableOpacity style={businessUI.secondaryButton} onPress={() => setActiveCategory(null)}>
                   <Text style={businessUI.secondaryButtonText}>All categories</Text>
                 </TouchableOpacity>
               )}
             </View>
-          }
-          renderItem={({ item }) => <BusinessCard item={item} />}
-        />
-      )}
+          ) : (
+            <View style={businessUI.empty}>
+              <Ionicons name="storefront-outline" size={40} color={theme.colors.LABEL} />
+              <Text style={businessUI.emptyTitle}>The neighbourhood is growing.</Text>
+              <Text style={businessUI.emptyText}>Local businesses will appear here as they join.</Text>
+            </View>
+          )
+        }
+        renderItem={({ item }: { item: any }) => {
+          if (showingList) return <BusinessCard item={item as Business} />;
+          const tile = item as CategoryTile;
+          return (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`${tile.name}, ${tile.count} businesses`}
+              activeOpacity={0.8}
+              onPress={() => setActiveCategory(tile.name)}
+              style={s.tile}
+            >
+              {tile.image ? (
+                <Image source={{ uri: tile.image }} style={StyleSheet.absoluteFill} contentFit="cover" />
+              ) : (
+                <View style={[StyleSheet.absoluteFill, { backgroundColor: '#493723' }]} />
+              )}
+              <View style={s.tileOverlay} />
+              <View style={s.tileBadge}><Text style={s.tileBadgeTxt}>{tile.count}</Text></View>
+              <View style={{ position: 'absolute', top: 12, left: 12, padding: 8, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)' }}>
+                <CategoryIcon category={tile.name} size={22} color="#FFFFFF" />
+              </View>
+              <Text style={s.tileTitle}>{tile.name}</Text>
+            </TouchableOpacity>
+          );
+        }}
+      />
     </View>
   );
 }

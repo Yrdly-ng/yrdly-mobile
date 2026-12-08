@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
@@ -12,6 +13,7 @@ import {
   Platform,
   Share,
   DeviceEventEmitter,
+  AppState,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,7 +34,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import ImageViewing from 'react-native-image-viewing';
 import { Ionicons, Feather } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
 import { supabase } from '../../../lib/supabase/supabase';
 import { useAuth } from '../../../hooks/use-supabase-auth';
@@ -41,9 +43,11 @@ import { Event, TicketTier } from '../../../types/events';
 import { getEventById } from '../../../lib/events/event-service';
 import { api, WEB_APP_URL } from '../../../lib/network/api';
 import { PaylukCheckout } from '../../../components/payments/PaylukCheckout';
+import * as SecureStore from 'expo-secure-store';
 import { formatPrice } from '../../../lib/shared/utils';
 import { eventScreenStyles as eventUI } from '../../../components/events/event-screen-styles';
 import { getEventDateInfo } from '../../../lib/events/event-presentation';
+import { getTicketSaleAvailability } from '../../../lib/events/event-availability';
 import { AttendeeAvatars } from '../../../components/events/AttendeeAvatars';
 import { VerifiedBadge } from '../../../components/VerifiedBadge';
 import { directionsHref } from '../../../lib/location/directions';
@@ -126,6 +130,8 @@ export default function EventDetailScreen() {
   } | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [userHasTickets, setUserHasTickets] = useState(false);
+  const [ownedTicketCounts, setOwnedTicketCounts] = useState<Record<string, number>>({});
+  const ownershipEpoch = useRef(0);
 
   // Ticket success overlay
   const [ticketSuccess, setTicketSuccess] = useState(false);
@@ -198,17 +204,6 @@ export default function EventDetailScreen() {
               .maybeSingle();
             setIsFollowingOrganizer(!!fData);
           }
-
-          // Check if user has tickets
-          const { data: tData } = await supabase
-            .from('tickets')
-            .select('id')
-            .eq('buyer_id', profile.id)
-            .eq('event_id', data.id)
-            .limit(1);
-          if (tData && tData.length > 0) {
-            setUserHasTickets(true);
-          }
         }
 
         // Fetch related events (filtered by same LGA/state location)
@@ -246,12 +241,46 @@ export default function EventDetailScreen() {
     }
   }, [id, user]);
 
+  useFocusEffect(
+    useCallback(() => {
+      let current = true;
+      setUserHasTickets(false);
+      setOwnedTicketCounts({});
+      const refresh = async () => {
+        if (!user?.id || !id || AppState.currentState !== 'active') return;
+        const epoch = ++ownershipEpoch.current;
+        const { data, error } = await supabase
+          .from('tickets')
+          .select('tier_id')
+          .eq('buyer_id', user.id)
+          .eq('event_id', id)
+          .in('status', ['PAID', 'USED']);
+        if (!current || epoch !== ownershipEpoch.current || error) return;
+        const counts: Record<string, number> = {};
+        for (const ticket of data || []) counts[ticket.tier_id] = (counts[ticket.tier_id] || 0) + 1;
+        setOwnedTicketCounts(counts);
+        setUserHasTickets((data || []).length > 0);
+      };
+      void refresh();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void refresh();
+      });
+      const timer = setInterval(() => void refresh(), 30000);
+      return () => {
+        current = false;
+        ownershipEpoch.current += 1;
+        subscription.remove();
+        clearInterval(timer);
+      };
+    }, [user?.id, id])
+  );
+
   useEffect(() => {
     fetchEvent();
 
     if (!id) return;
     const channel = supabase
-      .channel(`public:events:${id}`)
+      .channel(`public:events:${id}:${randomUUID()}`)
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'events', filter: `id=eq.${id}` },
@@ -284,10 +313,11 @@ export default function EventDetailScreen() {
     if (!event) return;
     try {
       const url = `https://app.yrdly.ng/events/${event.id}`;
-      await Share.share({
-        message: `Check out ${event.title} on YRDLY! ${url}`,
-        url: url,
-      });
+      const message = `Check out ${event.title} on YRDLY!`;
+      await Share.share(
+        Platform.OS === 'ios' ? { message, url } : { message: `${message} ${url}` },
+        { dialogTitle: `Share ${event.title}` }
+      );
     } catch (error) {
       console.error(error);
     }
@@ -337,18 +367,18 @@ export default function EventDetailScreen() {
 
   const handleDeleteEvent = () => {
     Alert.alert(
-      'Delete Event',
-      'Are you sure you want to delete this event? This action cannot be undone.',
+      'Archive event?',
+      'Move this event out of your current list. This does not cancel tickets, issue refunds or change its financial history.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Delete',
+          text: 'Archive',
           style: 'destructive',
           onPress: async () => {
             try {
               const { error } = await supabase
                 .from('events')
-                .update({ is_archived: true, status: 'CANCELLED' })
+                .update({ is_archived: true })
                 .eq('id', event!.id)
                 .eq('organizer_id', user!.id);
               if (error) throw error;
@@ -356,7 +386,7 @@ export default function EventDetailScreen() {
               router.back();
             } catch (e: any) {
               console.error('Delete event error:', e);
-              Alert.alert('Error', e.message || 'Could not delete event.');
+              Alert.alert('Error', e.message || 'Could not archive event.');
             }
           },
         },
@@ -364,10 +394,10 @@ export default function EventDetailScreen() {
     );
   };
 
-  const verifyTicketCheckout = async () => {
-    if (!ticketCheckout || verifyInFlight.current) return;
+  const verifyTicketCheckout = async (savedCheckout = ticketCheckout) => {
+    if (!savedCheckout || verifyInFlight.current) return;
     verifyInFlight.current = true;
-    const checkout = ticketCheckout;
+    const checkout = savedCheckout;
     setTicketCheckout(null);
     setPurchasing(true);
     try {
@@ -381,7 +411,10 @@ export default function EventDetailScreen() {
       Alert.alert(
         'Payment awaiting confirmation',
         'Check My Tickets before paying again. Your ticket will appear after payment is verified.',
-        [{ text: 'My Tickets', onPress: () => router.push('/tickets' as any) }]
+        [
+          { text: 'My Tickets', onPress: () => router.push('/tickets' as any) },
+          { text: 'Check again', onPress: () => void verifyTicketCheckout(checkout) },
+        ]
       );
     } finally {
       verifyInFlight.current = false;
@@ -391,15 +424,12 @@ export default function EventDetailScreen() {
 
   const handlePurchase = async () => {
     if (!event || !selectedTier || purchaseInFlight.current) return;
-    if (!attendeeName.trim() || !attendeeEmail.trim()) {
-      Alert.alert('Error', 'Please enter your name and email.');
+    if (!getTicketSaleAvailability(event, selectedTier).available) {
+      Alert.alert('Tickets unavailable', 'Refresh the event to check current ticket availability.');
       return;
     }
-    if (selectedTier.price > 0 && !process.env.EXPO_PUBLIC_PAYLUK_PUBLIC_KEY) {
-      Alert.alert(
-        'Payments unavailable',
-        'Secure checkout is unavailable. Please try again later.'
-      );
+    if (!attendeeName.trim() || !attendeeEmail.trim()) {
+      Alert.alert('Error', 'Please enter your name and email.');
       return;
     }
     purchaseInFlight.current = true;
@@ -407,6 +437,7 @@ export default function EventDetailScreen() {
     try {
       const result = await api.post('/api/events/tickets/purchase', {
         event_id: event.id,
+        payment_client: 'hosted-v1',
         tier_id: selectedTier.id,
         attendee_name: attendeeName,
         attendee_email: attendeeEmail,
@@ -415,6 +446,11 @@ export default function EventDetailScreen() {
       });
       if (!result.success) throw new Error('Could not start checkout.');
       if (result.free || result.alreadyPaid) {
+        if (!result.free && result.alreadyPaid && typeof result.tx_ref === 'string') {
+          void import('@/lib/telemetry/google-measurement').then(({googleMeasurement}) => {
+            if (googleMeasurement.allowed()) return api.post('/api/events/tickets/verify', {tx_ref:result.tx_ref});
+          }).catch(()=>{});
+        }
         const tierName = selectedTier.name;
         setSelectedTier(null);
         showTicketSuccess(tierName);
@@ -424,6 +460,8 @@ export default function EventDetailScreen() {
         result.tx_ref &&
         result.transactionId
       ) {
+        if (!process.env.EXPO_PUBLIC_PAYLUK_PUBLIC_KEY)
+          throw new Error('Payment checkout is unavailable. Please contact support.');
         setTicketCheckout({
           paymentToken: result.paylukPaymentToken,
           transactionId: result.transactionId,
@@ -451,6 +489,8 @@ export default function EventDetailScreen() {
 
   const getEventStatus = (ev: Event) => {
     if (ev.status === 'CANCELLED') return { label: 'Cancelled', color: '#EF4444' };
+    if (ev.status === 'COMPLETED') return { label: 'Ended', color: '#6B7280' };
+    if (ev.status !== 'PUBLISHED') return { label: 'Not published', color: '#6B7280' };
     const now = new Date().getTime();
     const start = ev.start_time ? new Date(ev.start_time).getTime() : 0;
     const end = ev.end_time ? new Date(ev.end_time).getTime() : 0;
@@ -459,7 +499,7 @@ export default function EventDetailScreen() {
     if (start && now > start && (!end || now < end)) return { label: 'Live Now', color: '#EF4444' };
     if (start && start - now < 86400000 && start > now)
       return { label: 'Starting Soon', color: '#F59E0B' };
-    return { label: 'Upcoming', color: theme.colors.G };
+    return { label: 'Upcoming', color: theme.colors.ACTION };
   };
 
   const scrollToTickets = () => {
@@ -525,9 +565,6 @@ export default function EventDetailScreen() {
   const statusObj = getEventStatus(event);
   const isExpired = statusObj.label === 'Ended' || statusObj.label === 'Cancelled';
   const visibleTiers = event.ticket_tiers?.filter((tier) => tier.is_visible) || [];
-  const allTicketsSoldOut =
-    visibleTiers.length > 0 && visibleTiers.every((tier) => tier.is_sold_out);
-  const noTickets = visibleTiers.length === 0;
   const dateInfo = getEventDateInfo(event.start_time);
 
   const formattedDate = dateInfo?.full || 'Date to be announced';
@@ -627,8 +664,19 @@ export default function EventDetailScreen() {
               })}
             </ScrollView>
           ) : (
-            <View style={[stylesheet.placeholderImage, { backgroundColor: theme.colors.SURFACE }]}>
-              <Ionicons name="calendar-outline" size={64} color={theme.colors.LABEL} />
+            // Designed fallback: the date is the picture.
+            <View style={[stylesheet.placeholderImage, { backgroundColor: theme.colors.LIME_TINT }]}>
+              {dateInfo ? (
+                <View style={stylesheet.fallbackDate}>
+                  <Text style={[stylesheet.fallbackMonth, { color: theme.colors.ACTION }]}>{dateInfo.month}</Text>
+                  <Text style={stylesheet.fallbackDay}>{dateInfo.day}</Text>
+                  <Text style={stylesheet.fallbackWeekday}>
+                    {new Date(event.start_time).toLocaleDateString('en-NG', { weekday: 'long' })}
+                  </Text>
+                </View>
+              ) : (
+                <Ionicons name="calendar-outline" size={64} color={theme.colors.ACTION} />
+              )}
             </View>
           )}
           {imageUrls.length > 1 && (
@@ -681,7 +729,7 @@ export default function EventDetailScreen() {
           >
             <View style={stylesheet.infoRow}>
               <View style={[stylesheet.iconBox, { backgroundColor: theme.colors.G + '15' }]}>
-                <Feather name="calendar" size={20} color={theme.colors.G} />
+                <Feather name="calendar" size={20} color={theme.colors.ACTION} />
               </View>
               <View style={stylesheet.infoTextContainer}>
                 <Text style={[stylesheet.infoLabel, { color: theme.colors.LABEL }]}>Date</Text>
@@ -693,7 +741,7 @@ export default function EventDetailScreen() {
 
             <View style={stylesheet.infoRow}>
               <View style={[stylesheet.iconBox, { backgroundColor: theme.colors.G + '15' }]}>
-                <Feather name="clock" size={20} color={theme.colors.G} />
+                <Feather name="clock" size={20} color={theme.colors.ACTION} />
               </View>
               <View style={stylesheet.infoTextContainer}>
                 <Text style={[stylesheet.infoLabel, { color: theme.colors.LABEL }]}>Time</Text>
@@ -708,7 +756,7 @@ export default function EventDetailScreen() {
                 <Feather
                   name={event.location_online ? 'video' : 'map-pin'}
                   size={20}
-                  color={theme.colors.G}
+                  color={theme.colors.ACTION}
                 />
               </View>
               <View style={stylesheet.infoTextContainer}>
@@ -730,7 +778,7 @@ export default function EventDetailScreen() {
 
             <View style={stylesheet.infoRow}>
               <View style={[stylesheet.iconBox, { backgroundColor: theme.colors.G + '15' }]}>
-                <Feather name="users" size={20} color={theme.colors.G} />
+                <Feather name="users" size={20} color={theme.colors.ACTION} />
               </View>
               <View style={stylesheet.infoTextContainer}>
                 <Text style={[stylesheet.infoLabel, { color: theme.colors.LABEL }]}>Attendees</Text>
@@ -802,7 +850,7 @@ export default function EventDetailScreen() {
                 accessibilityState={{ expanded: aboutExpanded }}
                 style={{ marginTop: 8, minHeight: 44, justifyContent: 'center' }}
               >
-                <Text style={[stylesheet.readMoreText, { color: theme.colors.G }]}>
+                <Text style={[stylesheet.readMoreText, { color: theme.colors.ACTION }]}>
                   {aboutExpanded ? 'Read Less' : 'Read More'}
                 </Text>
               </TouchableOpacity>
@@ -880,17 +928,22 @@ export default function EventDetailScreen() {
                     accessibilityLabel="Message the organizer"
                     onPress={async (e) => {
                       e.stopPropagation();
-                      if (!user || !event.organizer_id) return;
+                      if (!user) {
+                        router.push('/login' as any);
+                        return;
+                      }
+                      if (!event.organizer_id) return;
                       try {
-                        const { data: convs } = await supabase
+                        const { data: convs, error: chatError } = await supabase
                           .from('conversations')
-                          .select('id, type, participant_ids, item_id')
-                          .eq('item_id', event.id)
+                          .select('id, type, participant_ids, item_id, context')
+                          .eq('context->>event_id', event.id)
                           .order('created_at', { ascending: true });
+                        if (chatError) throw chatError;
                         const existing = convs?.find(
                           (c) =>
                             c.type === 'event' &&
-                            c.item_id === event.id &&
+                            c.context?.event_id === event.id &&
                             c.participant_ids?.includes(user.id) &&
                             c.participant_ids?.includes(event.organizer_id)
                         );
@@ -902,6 +955,7 @@ export default function EventDetailScreen() {
                         }
                       } catch (err) {
                         console.error('Error starting chat', err);
+                        Alert.alert('Could not contact organiser', 'Please try again.');
                       }
                     }}
                   >
@@ -1002,6 +1056,8 @@ export default function EventDetailScreen() {
             event.ticket_tiers
               .filter((t) => t.is_visible)
               .map((tier) => {
+                const availability = getTicketSaleAvailability(event, tier);
+                const ownedCount = ownedTicketCounts[tier.id] || 0;
                 const remaining =
                   tier.capacity !== null ? Math.max(0, tier.capacity - tier.sold) : null;
                 const isLimited =
@@ -1013,8 +1069,10 @@ export default function EventDetailScreen() {
                   <TouchableOpacity
                     key={tier.id}
                     accessibilityRole="button"
-                    accessibilityLabel={`${tier.name}, ${tier.price === 0 ? 'free entry' : formatPrice(tier.price)}${tier.is_sold_out ? ', sold out' : ''}`}
-                    accessibilityState={{ disabled: !!(tier.is_sold_out || isExpired || isOwner) }}
+                    accessibilityLabel={`${tier.name}, ${tier.price === 0 ? 'free entry' : formatPrice(tier.price)}${!availability.available ? `, ${availability.label}` : ''}`}
+                    accessibilityState={{
+                      disabled: !availability.available || isOwner || ownedCount >= 5,
+                    }}
                     style={[
                       stylesheet.tierCard,
                       {
@@ -1022,8 +1080,11 @@ export default function EventDetailScreen() {
                         borderColor: tier.price === 0 ? theme.colors.G : theme.colors.GLASS_BORDER,
                       },
                     ]}
-                    disabled={tier.is_sold_out || isExpired || isOwner}
-                    onPress={() => setSelectedTier(tier)}
+                    disabled={!availability.available || isOwner || ownedCount >= 5}
+                    onPress={() => {
+                      setQuantity(1);
+                      setSelectedTier(tier);
+                    }}
                     activeOpacity={0.8}
                   >
                     <View
@@ -1035,6 +1096,11 @@ export default function EventDetailScreen() {
                       <Text style={[stylesheet.tierName, { color: theme.colors.TEXT_PRIMARY }]}>
                         {tier.name}
                       </Text>
+                      {ownedCount > 0 && (
+                        <Text style={{ color: theme.colors.ACTION, marginTop: 4 }}>
+                          {ownedCount} ticket{ownedCount === 1 ? '' : 's'} owned
+                        </Text>
+                      )}
                       {tier.description && (
                         <Text
                           style={[stylesheet.tierDesc, { color: theme.colors.LABEL }]}
@@ -1065,16 +1131,12 @@ export default function EventDetailScreen() {
                       </Text>
                     </View>
                     <View style={stylesheet.tierStatus}>
-                      {isExpired ? (
+                      {!availability.available ? (
                         <View style={[stylesheet.tierBadge, { backgroundColor: '#6B728020' }]}>
-                          <Text style={{ color: '#6B7280', fontSize: 12, fontWeight: 'bold' }}>
-                            Ended
-                          </Text>
-                        </View>
-                      ) : tier.is_sold_out ? (
-                        <View style={[stylesheet.tierBadge, { backgroundColor: '#EF444420' }]}>
-                          <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: 'bold' }}>
-                            Sold Out
+                          <Text
+                            style={{ color: theme.colors.LABEL, fontSize: 12, fontWeight: 'bold' }}
+                          >
+                            {availability.label}
                           </Text>
                         </View>
                       ) : (
@@ -1201,67 +1263,47 @@ export default function EventDetailScreen() {
         </View>
       </Animated.ScrollView>
 
-      {/* FLOATING ACTION BAR */}
-      <View
-        style={[
-          stylesheet.bottomActionBar,
-          {
-            backgroundColor: theme.colors.SURFACE,
-            borderTopColor: theme.colors.GLASS_BORDER,
-            paddingBottom: Math.max(insets.bottom, 16),
-          },
-        ]}
-      >
-        <TouchableOpacity
+      {/* Keep management/ticket access handy without a redundant purchase CTA. */}
+      {(isOwner || userHasTickets) && (
+        <View
           style={[
-            stylesheet.bottomPrimaryBtn,
+            stylesheet.bottomActionBar,
             {
-              backgroundColor: isOwner
-                ? theme.colors.DARK
-                : !userHasTickets && (isExpired || allTicketsSoldOut || noTickets)
-                  ? theme.colors.GLASS_BORDER
-                  : theme.colors.G,
-              borderWidth: isOwner ? 1 : 0,
-              borderColor: isOwner ? theme.colors.GLASS_BORDER : 'transparent',
+              backgroundColor: theme.colors.SURFACE,
+              borderTopColor: theme.colors.GLASS_BORDER,
+              paddingBottom: Math.max(insets.bottom, 16),
             },
           ]}
-          accessibilityRole="button"
-          accessibilityState={{
-            disabled: !isOwner && !userHasTickets && (isExpired || allTicketsSoldOut || noTickets),
-          }}
-          disabled={!isOwner && !userHasTickets && (isExpired || allTicketsSoldOut || noTickets)}
-          onPress={() => {
-            if (isOwner) router.push(`/events/${event.id}/manage` as any);
-            else if (userHasTickets) router.push('/tickets' as any);
-            else scrollToTickets();
-          }}
         >
-          <Text
+          <TouchableOpacity
             style={[
-              stylesheet.bottomPrimaryText,
+              stylesheet.bottomPrimaryBtn,
               {
-                color: isOwner
-                  ? theme.colors.TEXT_PRIMARY
-                  : !userHasTickets && (isExpired || allTicketsSoldOut || noTickets)
-                    ? theme.colors.MUTED
-                    : '#102110',
+                backgroundColor: isOwner ? theme.colors.DARK : theme.colors.G,
+                borderWidth: isOwner ? 1 : 0,
+                borderColor: isOwner ? theme.colors.GLASS_BORDER : 'transparent',
               },
             ]}
+            accessibilityRole="button"
+            onPress={() => {
+              if (isOwner) router.push(`/events/${event.id}/manage` as any);
+              else if (userHasTickets) router.push('/tickets' as any);
+              else scrollToTickets();
+            }}
           >
-            {isOwner
-              ? 'Manage Event'
-              : userHasTickets
-                ? 'View my tickets'
-                : isExpired
-                  ? 'Event ended'
-                  : noTickets
-                    ? 'Tickets not available'
-                    : allTicketsSoldOut
-                      ? 'Sold out'
-                      : 'Choose tickets'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+            <Text
+              style={[
+                stylesheet.bottomPrimaryText,
+                {
+                  color: isOwner ? theme.colors.TEXT_PRIMARY : '#102110',
+                },
+              ]}
+            >
+              {isOwner ? 'Manage Event' : 'View my tickets'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Ticket Purchase Modal */}
       <Modal
@@ -1321,7 +1363,7 @@ export default function EventDetailScreen() {
                     <Text style={[stylesheet.modalTierName, { color: theme.colors.TEXT_PRIMARY }]}>
                       {selectedTier.name}
                     </Text>
-                    <Text style={[stylesheet.modalTierPrice, { color: theme.colors.G }]}>
+                    <Text style={[stylesheet.modalTierPrice, { color: theme.colors.ACTION }]}>
                       {selectedTier.price === 0
                         ? 'FREE'
                         : formatPrice(selectedTier.price * quantity)}
@@ -1349,7 +1391,19 @@ export default function EventDetailScreen() {
                       accessibilityLabel="Add one ticket"
                       accessibilityState={{ disabled: quantity >= 5 || purchasing }}
                       disabled={quantity >= 5 || purchasing}
-                      onPress={() => setQuantity((q) => Math.min(5, q + 1))}
+                      onPress={() =>
+                        setQuantity((q) =>
+                          Math.max(
+                            1,
+                            Math.min(
+                              selectedTier
+                                ? getTicketSaleAvailability(event, selectedTier).maxQuantity
+                                : 1,
+                              q + 1
+                            )
+                          )
+                        )
+                      }
                       style={[
                         stylesheet.quantityBtn,
                         { backgroundColor: theme.colors.GLASS_BORDER },
@@ -1406,14 +1460,38 @@ export default function EventDetailScreen() {
                 keyboardType="phone-pad"
                 placeholderTextColor={theme.colors.LABEL}
               />
+              {(selectedTier?.price || 0) > 0 && (
+                <Text
+                  style={{ color: theme.colors.LABEL, fontSize: 12, lineHeight: 18, marginTop: 12 }}
+                >
+                  Refund requests are reviewed by the organiser with Yrdly support. Retained payment
+                  fees are deducted, even if the event is cancelled, so a refund may be less than
+                  your ticket price. Yrdly does not cover these fees. Request any refund before the
+                  organiser payout starts. Payluk cannot refund funds after they are released to the
+                  organiser.
+                </Text>
+              )}
             </ScrollView>
 
+            {selectedTier && !getTicketSaleAvailability(event, selectedTier).available && (
+              <Text
+                accessibilityRole="alert"
+                style={{ color: theme.colors.LABEL, marginBottom: 12 }}
+              >
+                {getTicketSaleAvailability(event, selectedTier).label}. Close this form and refresh
+                the event for current availability.
+              </Text>
+            )}
             <TouchableOpacity
               style={[
                 stylesheet.purchaseBtn,
                 { backgroundColor: purchasing ? theme.colors.GLASS_BORDER : theme.colors.G },
               ]}
-              disabled={purchasing}
+              disabled={
+                purchasing ||
+                !selectedTier ||
+                !getTicketSaleAvailability(event, selectedTier).available
+              }
               onPress={handlePurchase}
             >
               {purchasing ? (
@@ -1437,7 +1515,7 @@ export default function EventDetailScreen() {
           reference={ticketCheckout.transactionId}
           customerId={ticketCheckout.customerId}
           redirectUrl={`${WEB_APP_URL}/api/events/tickets/verify?tx_ref=${encodeURIComponent(ticketCheckout.txRef)}`}
-          onSuccess={verifyTicketCheckout}
+          onSuccess={() => void verifyTicketCheckout()}
           onCancel={() => {
             setTicketCheckout(null);
             Alert.alert(
@@ -1489,7 +1567,7 @@ export default function EventDetailScreen() {
           >
             <View style={stylesheet.successHandleBar} />
             <View style={{ alignItems: 'center', marginVertical: 20 }}>
-              <Ionicons name="checkmark-circle" size={100} color="#82DB7E" />
+              <Ionicons name="checkmark-circle" size={100} color={theme.colors.ACTION} />
             </View>
             <Animated.View
               style={[
@@ -1500,7 +1578,7 @@ export default function EventDetailScreen() {
               <Text style={[stylesheet.successTitle, { color: theme.colors.TEXT_PRIMARY }]}>
                 You're In! 🎟️
               </Text>
-              <Text style={[stylesheet.successTier, { color: theme.colors.G }]}>
+              <Text style={[stylesheet.successTier, { color: theme.colors.ACTION }]}>
                 {successTierName}
               </Text>
               <Text style={[stylesheet.successBody, { color: theme.colors.LABEL }]}>
@@ -1568,6 +1646,16 @@ const _stylesheet = StyleSheet.create((theme, rt) => ({
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
   },
+  fallbackDate: {
+    alignItems: 'center',
+    paddingHorizontal: 32,
+    paddingVertical: 20,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+  },
+  fallbackMonth: { fontFamily: 'Inter-SemiBold', fontSize: 15, letterSpacing: 1.5 },
+  fallbackDay: { fontFamily: 'Outfit-Bold', fontSize: 64, lineHeight: 70, color: '#111511' },
+  fallbackWeekday: { fontFamily: 'Inter-Medium', fontSize: 15, color: '#5D665F' },
   placeholderImage: {
     width: rt.screen.width,
     height: rt.screen.width * 0.9,

@@ -1,0 +1,29 @@
+name: Business cart checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/app/business-cart/**'
+      - 'src/app/business-orders/**'
+      - 'src/app/businesses/**'
+      - 'src/app/transactions/**'
+      - 'tests/business-cart-contract.test.cjs'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+
+jobs:
+  business-cart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.2.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:business-cart
+      - run: pnpm typecheck

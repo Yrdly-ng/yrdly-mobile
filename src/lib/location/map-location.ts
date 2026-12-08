@@ -1,5 +1,5 @@
 import { supabase } from '../supabase/supabase';
-import { coordinates, mapCoordinates, type MapLocationResolver } from './map-model';
+import { coordinates,mapCoordinates,type MapLocationResolver } from './map-model';
 
 type Point = { lat: number; lng: number; approximate: boolean; state?: string; lga?: string };
 type Geocode = (address: string) => Promise<{

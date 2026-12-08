@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, Platform, ViewStyle } from 'react-native';
+import { View,StyleSheet,Platform,ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useUnistyles } from 'react-native-unistyles';
 

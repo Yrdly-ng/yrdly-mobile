@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-import { router, useGlobalSearchParams, usePathname } from 'expo-router';
+import { router,useGlobalSearchParams,usePathname } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { NotificationService } from '@/lib/notifications/notification-service';
 import {
-  getNotificationTarget,
-  getPushNotificationDestination,
+getNotificationTarget,
+getPushNotificationDestination,
 } from '@/lib/notifications/notification-routing';
 import { supabase } from '@/lib/supabase/supabase';
 

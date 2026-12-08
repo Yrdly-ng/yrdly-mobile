@@ -1,4 +1,5 @@
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { useTabBarClearance } from '../../components/navigation/FloatingTabBar';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
@@ -14,8 +15,10 @@ import {
 import { FlashList } from '@shopify/flash-list';
 import { Image } from 'expo-image';
 import { Feather, Ionicons } from '@expo/vector-icons';
+import EmptyState from '../../components/EmptyState';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { supabase } from '../../lib/supabase/supabase';
+import { NotificationTriggers } from '../../lib/notifications/notification-triggers';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
@@ -23,6 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Swipeable } from 'react-native-gesture-handler';
 import { getUserActivityStatus, isUserOnline } from '../../lib/activity/online-status';
 import { createMessagesChannel } from '../../lib/messages/realtime';
+import { ReplayLabel } from '../../components/telemetry/ReplayLabel';
 type ConvType = 'friend' | 'marketplace' | 'briefcase';
 type FilterTab = 'all' | 'friends' | 'marketplace' | 'business';
 
@@ -62,6 +66,7 @@ function timeLabel(ts: string) {
 }
 
 export default function MessagesTab() {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const stylesheet = _stylesheet;
 
@@ -78,7 +83,7 @@ export default function MessagesTab() {
   const [refreshing, setRefreshing] = useState(false);
   const [showNewMessage, setShowNewMessage] = useState(false);
   const [messageableUsers, setMessageableUsers] = useState<
-    { id: string; name: string; avatar_url: string | null; phone_verified?: boolean }[]
+    { id: string; name: string; username?: string | null; avatar_url: string | null; phone_verified?: boolean }[]
   >([]);
   const [loadingMessageableUsers, setLoadingMessageableUsers] = useState(false);
 
@@ -98,75 +103,64 @@ export default function MessagesTab() {
         .from('conversations')
         .select('*')
         .contains('participant_ids', [user.id])
-        .neq('type', 'group')
         .order('updated_at', { ascending: false });
 
       if (error || !data) return;
+      const conversationIds = data.map((conversation: any) => conversation.id);
 
-      const { data: unreadData } = await supabase
-        .from('messages')
-        .select('conversation_id')
-        .eq('is_read', false)
-        .neq('sender_id', user.id)
-        .in(
-          'conversation_id',
-          data.map((c: any) => c.id)
-        );
+      const { data: unreadData } = conversationIds.length
+        ? await supabase.from('messages')
+            .select('conversation_id, read_by, sender_id, message_type, deleted_for_everyone_at')
+            .neq('sender_id', user.id)
+            .in('conversation_id', conversationIds)
+        : { data: [] as any[] };
 
-      const unreadCounts = (unreadData || []).reduce((acc: Record<string, number>, curr: any) => {
-        acc[curr.conversation_id] = (acc[curr.conversation_id] || 0) + 1;
-        return acc;
-      }, {});
+      const unreadCounts = (unreadData || [])
+        .filter((message: any) => message.message_type !== 'system' && !message.deleted_for_everyone_at && !message.read_by?.includes(user.id))
+        .reduce((acc: Record<string, number>, message: any) => {
+          acc[message.conversation_id] = (acc[message.conversation_id] || 0) + 1;
+          return acc;
+        }, {});
 
-      const otherUserIds = Array.from(
-        new Set(
-          data
-            .map((c: any) => c.participant_ids?.find((id: string) => id !== user.id))
-            .filter(Boolean)
-        )
-      ) as string[];
+      const profileIds = Array.from(new Set(
+        data
+          .map((conversation: any) => conversation.participant_ids?.find((id: string) => id !== user.id))
+          .filter(Boolean)
+      )) as string[];
 
-      let usersMap = new Map();
-      if (otherUserIds.length > 0) {
+      let usersMap = new Map<string, any>();
+      if (profileIds.length > 0) {
         const { data: usersData } = await supabase
           .from('public_profiles')
           .select('id, name, username, avatar_url, is_online, last_seen, phone_verified')
-          .in('id', otherUserIds);
-
-        if (usersData) {
-          usersMap = new Map(usersData.map((u: any) => [u.id, u]));
-        }
+          .in('id', profileIds);
+        if (usersData) usersMap = new Map(usersData.map((profile: any) => [profile.id, profile]));
       }
 
       const formatted: Conversation[] = data
-        .filter((c: any) => !c.deleted_by?.includes(user.id) || (unreadCounts[c.id] || 0) > 0)
-        .map((c: any) => {
-          const otherId = c.participant_ids?.find((id: string) => id !== user.id);
-          const otherUser = usersMap.get(otherId);
-
+        .filter((conversation: any) => !conversation.deleted_by?.includes(user.id) || (unreadCounts[conversation.id] || 0) > 0)
+        .map((conversation: any) => {
+          const otherId = conversation.participant_ids?.find((id: string) => id !== user.id);
+          const otherUser = otherId ? usersMap.get(otherId) : null;
           let convType: ConvType = 'friend';
-          if (
-            c.type === 'marketplace' ||
-            (c.item_id && c.type !== 'briefcase' && c.type !== 'business')
-          )
+          if (conversation.type === 'marketplace' || (conversation.item_id && conversation.type !== 'briefcase' && conversation.type !== 'business'))
             convType = 'marketplace';
-          else if (c.type === 'briefcase' || c.type === 'business' || c.business_id)
+          else if (conversation.type === 'briefcase' || conversation.type === 'business' || conversation.business_id)
             convType = 'briefcase';
 
-          const isBiz = convType === 'briefcase' || !!c.business_id;
+          const isBiz = convType === 'briefcase' || !!conversation.business_id;
           const participantName = isBiz
-            ? c.business_name || c.item_title || otherUser?.name || 'Business'
-            : otherUser?.name || c.item_title || 'Neighbour';
-
+            ? conversation.business_name || conversation.item_title || otherUser?.name || 'Business'
+            : otherUser?.name || conversation.item_title || 'Neighbour';
           const participantAvatar =
-            isBiz && (c.business_image || c.item_image)
-              ? c.business_image || c.item_image
+            isBiz && (conversation.business_image || conversation.item_image)
+              ? conversation.business_image || conversation.item_image
               : otherUser?.avatar_url && !otherUser.avatar_url.startsWith('file://')
                 ? otherUser.avatar_url
                 : null;
 
           return {
-            id: c.id,
+            id: conversation.id,
             type: convType,
             participantId: otherId || '',
             participantName,
@@ -175,18 +169,17 @@ export default function MessagesTab() {
             isOnline: isUserOnline(otherUser?.is_online, otherUser?.last_seen),
             isAway: getUserActivityStatus(otherUser?.is_online, otherUser?.last_seen) === 'away',
             lastSeen: otherUser?.last_seen || null,
-            lastMessage: c.last_message_text || c.last_message || 'Tap to chat',
-            timestamp: c.updated_at || c.created_at,
-            unreadCount: unreadCounts[c.id] || 0,
-            context:
-              c.item_title || c.item_id || c.business_name
-                ? {
-                    itemId: c.item_id,
-                    itemTitle: c.item_title || c.business_name,
-                    itemImage: c.item_image || c.business_image,
-                    itemPrice: c.item_price,
-                  }
-                : undefined,
+            lastMessage: conversation.last_message_text || conversation.last_message || 'Tap to chat',
+            timestamp: conversation.last_message_timestamp || conversation.updated_at || conversation.created_at,
+            unreadCount: unreadCounts[conversation.id] || 0,
+            context: (conversation.item_title || conversation.item_id || conversation.business_name)
+              ? {
+                  itemId: conversation.item_id,
+                  itemTitle: conversation.item_title || conversation.business_name,
+                  itemImage: conversation.item_image || conversation.business_image,
+                  itemPrice: conversation.item_price,
+                }
+              : undefined,
           };
         });
 
@@ -321,7 +314,7 @@ export default function MessagesTab() {
 
         const { data: people, error: peopleError } = await supabase
           .from('public_profiles')
-          .select('id, name, avatar_url, phone_verified')
+          .select('id, name, username, avatar_url, phone_verified')
           .in('id', userIds)
           .order('name');
         if (peopleError) throw peopleError;
@@ -371,8 +364,8 @@ export default function MessagesTab() {
     (conversationId: string) => {
       if (!user) return;
       Alert.alert(
-        'Delete Conversation',
-        'Are you sure you want to delete this conversation? This action cannot be undone.',
+        'Delete conversation',
+        'Remove this conversation from your Messages list?',
         [
           { text: 'Cancel', style: 'cancel' },
           {
@@ -380,36 +373,25 @@ export default function MessagesTab() {
             style: 'destructive',
             onPress: async () => {
               try {
-                const { data, error } = await supabase
-                  .from('conversations')
-                  .select('deleted_by')
-                  .eq('id', conversationId)
-                  .single();
-
+                const { data, error } = await supabase.from('conversations').select('deleted_by').eq('id', conversationId).single();
                 if (error) throw error;
-
                 const currentDeletedBy = data.deleted_by || [];
                 if (!currentDeletedBy.includes(user.id)) {
-                  const newDeletedBy = [...currentDeletedBy, user.id];
-                  const { error: updateError } = await supabase
-                    .from('conversations')
-                    .update({ deleted_by: newDeletedBy })
-                    .eq('id', conversationId);
-
+                  const { error: updateError } = await supabase.from('conversations')
+                    .update({ deleted_by: [...currentDeletedBy, user.id] }).eq('id', conversationId);
                   if (updateError) throw updateError;
-
-                  setConversations((prev) => prev.filter((c) => c.id !== conversationId));
                 }
-              } catch (e) {
-                console.error('Failed to delete conversation', e);
-                Alert.alert('Error', 'Failed to delete conversation.');
+                setConversations((previous) => previous.filter((conversation) => conversation.id !== conversationId));
+              } catch (error: any) {
+                console.error('Failed to hide conversation', error);
+                Alert.alert('Error', error?.message || 'Failed to hide conversation.');
               }
             },
           },
         ]
       );
     },
-    [user]
+    [user, conversations]
   );
 
   const renderRightActions = useCallback(
@@ -467,7 +449,7 @@ export default function MessagesTab() {
         ) : (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Text style={stylesheet.headerTitle}>Messages</Text>
+              <ReplayLabel style={stylesheet.headerTitle}>Messages</ReplayLabel>
               {totalUnread > 0 && (
                 <View style={stylesheet.totalBadge}>
                   <Text style={stylesheet.totalBadgeText}>{totalUnread}</Text>
@@ -483,7 +465,7 @@ export default function MessagesTab() {
                 style={stylesheet.headerIconBtn}
                 onPress={() => setShowNewMessage(true)}
               >
-                <Ionicons name="person-add-outline" size={18} color={theme.colors.G} />
+                <Ionicons name="person-add-outline" size={18} color={theme.colors.ACTION} />
               </TouchableOpacity>
               <TouchableOpacity
                 style={[
@@ -530,24 +512,21 @@ export default function MessagesTab() {
       {/* ── Conversations List ── */}
       {loading ? (
         <View style={stylesheet.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : filteredConversations.length === 0 ? (
-        <View style={stylesheet.emptyContainer}>
-          <View style={stylesheet.emptyIconCircle}>
-            <Ionicons name="chatbubbles-outline" size={32} color={theme.colors.LABEL} />
-          </View>
-          <Text style={stylesheet.emptyTitle}>No messages yet</Text>
-          <Text style={stylesheet.emptySubtitle}>Say hello to someone in your neighbourhood.</Text>
-          <TouchableOpacity style={stylesheet.startBtn} onPress={() => setShowNewMessage(true)}>
-            <Text style={stylesheet.startBtnText}>Start a Conversation</Text>
-          </TouchableOpacity>
-        </View>
+        <EmptyState
+          style={{ flex: 1, justifyContent: 'center' }}
+          icon={<Ionicons name="chatbubbles-outline" size={24} color={theme.colors.ACTION} />}
+          title="No messages yet"
+          body="Say hello to a neighbour, or message a seller about something you like."
+          action={{ label: 'Start a conversation', onPress: () => setShowNewMessage(true) }}
+        />
       ) : (
         <FlashList
           data={filteredConversations}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={stylesheet.listContent}
+          contentContainerStyle={[stylesheet.listContent, { paddingBottom: tabClearance }]}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -564,7 +543,7 @@ export default function MessagesTab() {
                 <TouchableOpacity
                   style={[
                     stylesheet.convoRow,
-                    item.unreadCount > 0 && { backgroundColor: 'rgba(130,219,126,0.03)' },
+                    
                   ]}
                   onPress={() => router.push(`/chat/${item.id}`)}
                   activeOpacity={0.7}
@@ -608,7 +587,7 @@ export default function MessagesTab() {
                         style={[
                           stylesheet.time,
                           item.unreadCount > 0 && {
-                            color: theme.colors.G,
+                            color: theme.colors.ACTION,
                             fontFamily: 'Inter-Medium',
                           },
                         ]}
@@ -646,6 +625,16 @@ export default function MessagesTab() {
                       </View>
                     )}
                   </View>
+                  {/* What the chat is about, at a glance */}
+                  {item.context?.itemTitle &&
+                    item.context.itemImage &&
+                    item.context.itemImage !== item.participantAvatar && (
+                      <Image
+                        source={{ uri: item.context.itemImage }}
+                        style={{ width: 44, height: 44, borderRadius: 10, marginLeft: 10 }}
+                        contentFit="cover"
+                      />
+                    )}
                 </TouchableOpacity>
               </Swipeable>
             );
@@ -663,23 +652,28 @@ export default function MessagesTab() {
           <View
             style={[
               stylesheet.newMessageSheet,
-              { backgroundColor: theme.colors.DARK, borderColor: theme.colors.GLASS_BORDER },
+              {
+                backgroundColor: theme.colors.DARK,
+                borderColor: theme.colors.GLASS_BORDER,
+                paddingBottom: Math.max(insets.bottom, 18),
+              },
             ]}
           >
             <View style={stylesheet.newMessageHeader}>
-              <Text style={stylesheet.newMessageTitle}>New message</Text>
+              <ReplayLabel style={stylesheet.newMessageTitle}>New message</ReplayLabel>
               <TouchableOpacity onPress={() => setShowNewMessage(false)} accessibilityLabel="Close">
                 <Ionicons name="close" size={24} color={theme.colors.TEXT_PRIMARY} />
               </TouchableOpacity>
             </View>
             {loadingMessageableUsers ? (
-              <ActivityIndicator style={{ marginVertical: 28 }} color={theme.colors.G} />
+              <ActivityIndicator style={{ marginVertical: 28 }} color={theme.colors.ACTION} />
             ) : messageableUsers.length === 0 ? (
               <Text style={stylesheet.emptySubtitle}>
                 You don’t have any mutual friends you can message yet.
               </Text>
             ) : (
               <FlatList
+                style={stylesheet.messageableList}
                 data={messageableUsers}
                 keyExtractor={(item) => item.id}
                 keyboardShouldPersistTaps="handled"
@@ -695,7 +689,7 @@ export default function MessagesTab() {
                         contentFit="cover"
                       />
                     ) : (
-                      <View style={stylesheet.avatarPlaceholder}>
+                      <View style={stylesheet.messageableAvatarPlaceholder}>
                         <Text style={stylesheet.avatarInitial}>
                           {item.name?.charAt(0).toUpperCase() || '?'}
                         </Text>
@@ -770,7 +764,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     fontSize: 14,
     color: theme.colors.TEXT_PRIMARY,
   },
-  cancelText: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.G },
+  cancelText: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.ACTION },
   filterPill: {
     height: 32,
     paddingHorizontal: 16,
@@ -785,7 +779,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     borderColor: 'rgba(130,219,126,0.25)',
   },
   filterPillText: { fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.LABEL },
-  filterPillTextActive: { fontFamily: 'Inter-SemiBold', color: theme.colors.G },
+  filterPillTextActive: { fontFamily: 'Inter-SemiBold', color: theme.colors.ACTION },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   listContent: { paddingBottom: 90 },
   convoRow: {
@@ -804,10 +798,11 @@ const _stylesheet = StyleSheet.create((theme) => ({
     position: 'relative',
   },
   avatarImg: { width: '100%', height: '100%', borderRadius: 24 },
-  messageableAvatar: { width: 48, height: 48, borderRadius: 24 },
+  messageableAvatar: { width: 48, height: 48, borderRadius: 24, flexShrink: 0 },
   messageableAvatarPlaceholder: {
     width: 48,
     height: 48,
+    flexShrink: 0,
     borderRadius: 24,
     backgroundColor: 'rgba(130,219,126,0.08)',
     justifyContent: 'center',
@@ -821,7 +816,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  avatarInitial: { fontFamily: 'Outfit-Bold', fontSize: 18, color: theme.colors.G },
+  avatarInitial: { fontFamily: 'Outfit-Bold', fontSize: 18, color: theme.colors.ACTION },
   onlineDot: {
     position: 'absolute',
     bottom: 1,
@@ -855,7 +850,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.TEXT_PRIMARY,
     flexShrink: 1,
   },
-  time: { fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.LABEL, flexShrink: 0 },
+  time: { fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.LABEL, flexShrink: 0 },
   convoBottomRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   lastMsg: {
     fontFamily: 'Inter-Regular',
@@ -868,19 +863,19 @@ const _stylesheet = StyleSheet.create((theme) => ({
     minWidth: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: theme.colors.G,
+    backgroundColor: theme.colors.ACTION_FILL,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 5,
   },
-  unreadBadgeText: { fontFamily: 'Outfit-Bold', fontSize: 10, color: '#000' },
+  unreadBadgeText: { fontFamily: 'Outfit-Bold', fontSize: 11, color: '#FFFFFF' },
   listingContextPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     marginTop: 4,
   },
-  listingContextText: { fontFamily: 'Inter-Regular', fontSize: 11, color: theme.colors.LABEL },
+  listingContextText: { fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.LABEL },
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -936,6 +931,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     marginBottom: 14,
   },
   newMessageTitle: { fontFamily: 'Outfit-Bold', fontSize: 19, color: theme.colors.TEXT_PRIMARY },
+  messageableList: { flexShrink: 1, minHeight: 0 },
   messageableUser: {
     flexDirection: 'row',
     alignItems: 'center',

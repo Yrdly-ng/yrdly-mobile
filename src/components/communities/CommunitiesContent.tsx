@@ -27,11 +27,12 @@ import {
   X,
   Compass,
 } from 'phosphor-react-native';
-import { CommunityService, Community, CommunityPrivacy } from '@/lib/communities/community-service';
+import { CommunityService, Community, CommunityPrivacy, CommunityType } from '@/lib/communities/community-service';
 import type { MobileFile } from '@/lib/media/storage-service';
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { supabase } from '@/lib/supabase/supabase';
 import { useCachedRecords } from '@/hooks/use-cached-records';
+import { useTabBarClearance } from '../navigation/FloatingTabBar';
 
 let directoryChannelSequence = 0;
 
@@ -53,6 +54,12 @@ function CommunityDirectoryCard({
       : community.privacy === 'request'
         ? 'Request to join'
         : 'Open to join';
+  const activityAge = Date.now() - new Date(community.last_activity_at || community.created_at).getTime();
+  const activityLabel = community.last_activity_at && activityAge < 7 * 24 * 60 * 60 * 1000
+    ? 'ACTIVE'
+    : activityAge >= 30 * 24 * 60 * 60 * 1000
+      ? 'QUIET'
+      : null;
   const initials = community.name
     .trim()
     .split(/\s+/)
@@ -87,13 +94,14 @@ function CommunityDirectoryCard({
               ? 'WARD COMMUNITY'
               : community.type === 'lga'
                 ? 'LOCAL COMMUNITY'
-                : 'SHARED INTEREST'}
+                : 'CLUB'}
+            {activityLabel ? ` · ${activityLabel}` : ''}
           </Text>
           <Text style={s.commName} numberOfLines={2}>
             {community.name}
           </Text>
         </View>
-        {community.is_official && <ShieldCheck size={20} weight="fill" color={theme.colors.G} />}
+        {community.is_official && <ShieldCheck size={20} weight="fill" color={theme.colors.ACTION} />}
       </View>
       <Text style={s.commDesc} numberOfLines={2}>
         {community.description ||
@@ -126,16 +134,24 @@ function CommunityDirectoryCard({
 export function CommunitiesContent({
   embedded = false,
   visible = true,
+  communityType,
+  searchQuery,
+  hideSearch = false,
 }: {
   embedded?: boolean;
   visible?: boolean;
+  communityType?: CommunityType;
+  searchQuery?: string;
+  hideSearch?: boolean;
 }) {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const s = stylesheet;
   const router = useRouter();
   const { user, profile } = useAuth();
 
   const [tab, setTab] = useState<'mine' | 'discover'>('mine');
+  const [discoverSort, setDiscoverSort] = useState<'popular' | 'active' | 'newest'>('popular');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [invitations, setInvitations] = useState<any[]>([]);
@@ -148,6 +164,10 @@ export function CommunitiesContent({
     const timer = setTimeout(() => setDebouncedQuery(query), 250);
     return () => clearTimeout(timer);
   }, [query]);
+
+  useEffect(() => {
+    if (searchQuery !== undefined) setQuery(searchQuery);
+  }, [searchQuery]);
   const [myComms, setMyComms] = useState<Community[]>([]);
   const [privateOwner, setPrivateOwner] = useState<string | null>(null);
   const currentOwner = useRef(user?.id);
@@ -158,7 +178,7 @@ export function CommunitiesContent({
   }, [user?.id]);
   const [discovered, setDiscovered, communitiesCached] = useCachedRecords<Community>(
     'communities',
-    JSON.stringify([profile?.home_state, debouncedQuery])
+    JSON.stringify([profile?.home_state, debouncedQuery, discoverSort, communityType])
   );
   const [submissions, setSubmissions] = useState<Community[]>([]);
   const discoveredRef = useRef(discovered);
@@ -195,10 +215,10 @@ export function CommunitiesContent({
       return;
     }
     if (currentOwner.current !== owner || mineRequest.current !== request) return;
-    setMyComms(data);
-    setInvitations(invites);
+    setMyComms(data.filter((community) => !communityType || community.type === communityType));
+    setInvitations(invites.filter((invite) => !communityType || invite.community?.type === communityType));
     setPrivateOwner(owner);
-  }, [user?.id]);
+  }, [user?.id, communityType]);
 
   const loadSubmissions = useCallback(async () => {
     if (!user?.id) return;
@@ -209,9 +229,9 @@ export function CommunitiesContent({
       CommunityService.pendingSubmissionNames(user.id).catch(() => []),
     ]);
     if (currentOwner.current !== owner || submissionRequest.current !== request) return;
-    setSubmissions(data);
+    setSubmissions(data.filter((community) => !communityType || community.type === communityType));
     setPendingNames(names);
-  }, [user?.id]);
+  }, [user?.id, communityType]);
 
   useEffect(() => {
     setMyComms([]);
@@ -228,9 +248,11 @@ export function CommunitiesContent({
       try {
         const nextPage = append ? discoverPage.current + 1 : 0;
         const data = await CommunityService.discoverCommunities({
+          type: communityType,
           state: profile?.home_state ?? undefined,
           query: q ?? debouncedQuery,
           page: nextPage,
+          sort: discoverSort,
         });
         if (request !== discoverRequest.current) return;
         discoverPage.current = nextPage;
@@ -247,7 +269,7 @@ export function CommunitiesContent({
         /* Keep public cached metadata visible offline. */
       }
     },
-    [profile?.home_state, debouncedQuery, setDiscovered]
+    [profile?.home_state, debouncedQuery, setDiscovered, discoverSort, communityType]
   );
 
   useEffect(() => {
@@ -372,7 +394,7 @@ export function CommunitiesContent({
       setBannerFile(null);
       setPrivacy('open');
       await load();
-      Alert.alert('Sent for review', 'Your community will appear after a moderator approves it.');
+      Alert.alert('Sent for review', 'Your club will appear after a moderator approves it.');
     } catch (error: any) {
       Alert.alert('Could not submit', error.message || 'Please try again.');
     } finally {
@@ -384,22 +406,23 @@ export function CommunitiesContent({
   const sections = useMemo(() => {
     if (tab === 'mine') {
       const matching = myComms.filter((community) =>
+        (!communityType || community.type === communityType) &&
         community.name.toLowerCase().includes(query.trim().toLowerCase())
       );
       return privateOwner === user?.id && matching.length > 0
-        ? [{ title: 'Your communities', data: matching }]
+        ? [{ title: communityType === 'interest' ? 'Your Clubs' : 'Your communities', data: matching }]
         : [];
     }
     if (query.trim()) {
       return discovered.length > 0 ? [{ title: 'Search Results', data: discovered }] : [];
     }
 
-    const local = discovered.filter((c) => c.type === 'lga' || c.type === 'ward');
-    const interests = discovered.filter((c) => c.type === 'interest');
+    const local = communityType === 'interest' ? [] : discovered.filter((c) => c.type === 'lga' || c.type === 'ward');
+    const interests = communityType === 'interest' ? discovered : discovered.filter((c) => c.type === 'interest');
 
     const res = [];
     if (interests.length > 0) {
-      res.push({ title: 'Shared interests', data: interests });
+      res.push({ title: communityType === 'interest' ? 'Clubs' : 'Shared interests', data: interests });
     }
     if (local.length > 0) {
       res.push({
@@ -408,16 +431,17 @@ export function CommunitiesContent({
       });
     }
     return res;
-  }, [tab, query, myComms, discovered, profile, privateOwner, user?.id]);
+  }, [tab, query, myComms, discovered, profile, privateOwner, user?.id, communityType]);
 
-  const visibleSubmissions = privateOwner === user?.id ? submissions : [];
+  const visibleSubmissions = privateOwner === user?.id ? submissions.filter((item) => !communityType || item.type === communityType) : [];
+  const visibleInvitations = invitations.filter((invite) => !communityType || invite.community?.type === communityType);
   const directoryHeader = (
     <View style={{ marginHorizontal: -20 }}>
       {/* Header */}
       <View style={s.header}>
         <View style={{ flex: 1 }}>
-          <Text style={s.eyebrow}>YOUR PEOPLE, YOUR PLACE</Text>
-          <Text style={s.title}>Communities</Text>
+          <Text style={s.eyebrow}>{communityType === 'interest' ? 'CLUBS & INTERESTS' : 'YOUR PEOPLE, YOUR PLACE'}</Text>
+          <Text style={s.title}>{communityType === 'interest' ? 'Clubs' : 'Communities'}</Text>
         </View>
         <TouchableOpacity
           style={[
@@ -430,8 +454,8 @@ export function CommunitiesContent({
           accessibilityRole="button"
           accessibilityLabel={
             profile?.phone_verified
-              ? 'Create a community'
-              : 'Verify your phone to create a community'
+              ? (communityType === 'interest' ? 'Create a club' : 'Create a community')
+              : communityType === 'interest' ? 'Verify your phone to create a club' : 'Verify your phone to create a community'
           }
           onPress={() =>
             profile?.phone_verified ? setShowCreate(true) : router.push('/verify-phone' as any)
@@ -440,7 +464,7 @@ export function CommunitiesContent({
           {profile?.phone_verified ? (
             <Plus size={16} color="#000" />
           ) : (
-            <ShieldCheck size={16} color={theme.colors.G} />
+            <ShieldCheck size={16} color={theme.colors.ACTION} />
           )}
           <Text
             style={{
@@ -454,7 +478,7 @@ export function CommunitiesContent({
         </TouchableOpacity>
       </View>
 
-      <Text style={s.introduction}>Find your circle. Keep up with your neighbourhood.</Text>
+      <Text style={s.introduction}>{communityType === 'interest' ? 'Find people who share what you are into.' : 'Find your circle. Keep up with your neighbourhood.'}</Text>
 
       {(profile?.role === 'admin' ||
         profile?.role === 'moderator' ||
@@ -464,7 +488,7 @@ export function CommunitiesContent({
           accessibilityRole="button"
           style={{ marginHorizontal: 20, minHeight: 44, justifyContent: 'center' }}
         >
-          <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold', fontSize: 12 }}>
+          <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold', fontSize: 12 }}>
             Review community submissions
           </Text>
         </TouchableOpacity>
@@ -476,7 +500,7 @@ export function CommunitiesContent({
           onPress={() => setShowHistory((value) => !value)}
           style={{ paddingHorizontal: 16, paddingVertical: 12 }}
         >
-          <Text style={{ color: theme.colors.G }}>
+          <Text style={{ color: theme.colors.ACTION }}>
             Submission history ({visibleSubmissions.length}) {showHistory ? '−' : '+'}
           </Text>
         </TouchableOpacity>
@@ -530,7 +554,7 @@ export function CommunitiesContent({
                 }}
                 style={{ minHeight: 44, minWidth: 60, padding: 8, justifyContent: 'center' }}
               >
-                <Text style={{ color: theme.colors.G, fontSize: 12 }}>Dismiss</Text>
+                <Text style={{ color: theme.colors.ACTION, fontSize: 12 }}>Dismiss</Text>
               </TouchableOpacity>
             </View>
           ))}
@@ -543,7 +567,7 @@ export function CommunitiesContent({
         </Text>
       )}
       {privateOwner === user?.id &&
-        invitations.map((invitation) => (
+        visibleInvitations.map((invitation) => (
           <View
             key={invitation.id}
             style={{
@@ -579,7 +603,7 @@ export function CommunitiesContent({
                   }}
                   style={{ paddingVertical: 12 }}
                 >
-                  <Text style={{ color: theme.colors.G }}>
+                  <Text style={{ color: theme.colors.ACTION }}>
                     {action === 'accept_invite' ? 'Accept' : 'Decline'}
                   </Text>
                 </TouchableOpacity>
@@ -592,36 +616,37 @@ export function CommunitiesContent({
           Saved public communities · reconnect to refresh
         </Text>
       )}
-      {/* Search */}
-      <View
-        style={[
-          s.searchRow,
-          { backgroundColor: theme.colors.SURFACE, borderColor: theme.colors.GLASS_BORDER },
-        ]}
-      >
-        <MagnifyingGlass size={18} color={theme.colors.LABEL} />
-        <TextInput
-          accessibilityLabel="Search communities"
-          style={[s.searchInput, { color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-Regular' }]}
-          value={query}
-          onChangeText={onSearch}
-          returnKeyType="search"
-          placeholder={tab === 'mine' ? 'Search your communities' : 'Search communities nationwide'}
-          placeholderTextColor={theme.colors.LABEL}
-          autoCorrect={false}
-          autoCapitalize="none"
-        />
-        {!!query && (
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            onPress={() => setQuery('')}
-            style={s.clearSearch}
-          >
-            <X size={18} color={theme.colors.TEXT_SECONDARY} />
-          </TouchableOpacity>
-        )}
-      </View>
+      {!hideSearch && (
+        <View
+          style={[
+            s.searchRow,
+            { backgroundColor: theme.colors.SURFACE, borderColor: theme.colors.GLASS_BORDER },
+          ]}
+        >
+          <MagnifyingGlass size={18} color={theme.colors.LABEL} />
+          <TextInput
+            accessibilityLabel={communityType === 'interest' ? 'Search clubs' : 'Search communities'}
+            style={[s.searchInput, { color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-Regular' }]}
+            value={query}
+            onChangeText={onSearch}
+            returnKeyType="search"
+            placeholder={tab === 'mine' ? (communityType === 'interest' ? 'Search your clubs' : 'Search your communities') : (communityType === 'interest' ? 'Search clubs' : 'Search communities nationwide')}
+            placeholderTextColor={theme.colors.LABEL}
+            autoCorrect={false}
+            autoCapitalize="none"
+          />
+          {!!query && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              onPress={() => setQuery('')}
+              style={s.clearSearch}
+            >
+              <X size={18} color={theme.colors.TEXT_SECONDARY} />
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       {/* Tabs */}
       <View style={s.tabs}>
@@ -642,11 +667,29 @@ export function CommunitiesContent({
                 },
               ]}
             >
-              {t === 'mine' ? 'My communities' : 'Explore'}
+              {t === 'mine' ? (communityType === 'interest' ? 'My Clubs' : 'My communities') : (communityType === 'interest' ? 'Discover Clubs' : 'Explore')}
             </Text>
           </TouchableOpacity>
         ))}
       </View>
+      {tab === 'discover' && !query.trim() && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingTop: 8 }}>
+          <Text style={{ color: theme.colors.LABEL, fontSize: 12 }}>Sort by</Text>
+          {(['popular', 'active', 'newest'] as const).map((value) => (
+            <TouchableOpacity
+              key={value}
+              accessibilityRole="button"
+              accessibilityState={{ selected: discoverSort === value }}
+              onPress={() => setDiscoverSort(value)}
+              style={{ minHeight: 38, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 12, backgroundColor: discoverSort === value ? theme.colors.G + '20' : theme.colors.SURFACE, borderWidth: 1, borderColor: discoverSort === value ? theme.colors.G : theme.colors.GLASS_BORDER }}
+            >
+              <Text style={{ color: discoverSort === value ? theme.colors.G : theme.colors.TEXT_SECONDARY, fontSize: 12, fontFamily: 'Inter-SemiBold' }}>
+                {value === 'popular' ? 'Popular' : value === 'active' ? 'Active' : 'Newest'}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
     </View>
   );
   return (
@@ -667,8 +710,8 @@ export function CommunitiesContent({
           void loadDiscover(undefined, true).finally(() => setLoadingMore(false));
         }}
         onEndReachedThreshold={0.4}
-        ListFooterComponent={loadingMore ? <ActivityIndicator color={theme.colors.G} /> : null}
-        contentContainerStyle={s.listContent}
+        ListFooterComponent={loadingMore ? <ActivityIndicator color={theme.colors.ACTION} /> : null}
+        contentContainerStyle={[s.listContent, { paddingBottom: tabClearance }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -683,13 +726,13 @@ export function CommunitiesContent({
               accessibilityRole="progressbar"
               accessibilityLabel="Loading communities"
             >
-              <ActivityIndicator color={theme.colors.G} />
+              <ActivityIndicator color={theme.colors.ACTION} />
               <Text style={s.emptyText}>Finding your communities…</Text>
             </View>
           ) : (
             <View style={s.emptyWrap}>
               <View style={s.emptyIcon}>
-                <Compass size={36} color={theme.colors.G} weight="duotone" />
+                <Compass size={36} color={theme.colors.ACTION} weight="duotone" />
               </View>
               <Text style={s.emptyTitle}>
                 {loadError
@@ -697,7 +740,7 @@ export function CommunitiesContent({
                   : query.trim()
                     ? 'No matches yet'
                     : tab === 'mine'
-                      ? 'Your circle starts here'
+                      ? (communityType === 'interest' ? 'Your first club is waiting' : 'Your circle starts here')
                       : 'More connections ahead'}
               </Text>
               <Text style={s.emptyText}>
@@ -706,8 +749,8 @@ export function CommunitiesContent({
                   : query.trim()
                     ? 'Try another name or clear your search.'
                     : tab === 'mine'
-                      ? 'Join a community to swap ideas, ask questions and meet people around you.'
-                      : 'Search nationwide or start a community of your own.'}
+                      ? (communityType === 'interest' ? 'Join a club to meet people who share your interests.' : 'Join a community to swap ideas, ask questions and meet people around you.')
+                      : (communityType === 'interest' ? 'Discover clubs or start one of your own.' : 'Search nationwide or start a community of your own.')}
               </Text>
               <TouchableOpacity
                 accessibilityRole="button"
@@ -735,8 +778,8 @@ export function CommunitiesContent({
                     : query.trim()
                       ? 'Clear search'
                       : tab === 'mine'
-                        ? 'Explore communities'
-                        : 'Start a community'}
+                        ? (communityType === 'interest' ? 'Discover Clubs' : 'Explore communities')
+                        : (communityType === 'interest' ? 'Start a Club' : 'Start a community')}
                 </Text>
                 <ArrowRight size={18} color="#000" />
               </TouchableOpacity>
@@ -783,7 +826,7 @@ export function CommunitiesContent({
             <Text
               style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-Bold', fontSize: 19 }}
             >
-              Create a community
+              {communityType === 'interest' ? 'Create a Club' : 'Create a community'}
             </Text>
             <Text
               style={{ color: theme.colors.LABEL, fontSize: 12, marginTop: 4, marginBottom: 12 }}
@@ -795,7 +838,7 @@ export function CommunitiesContent({
                 value={name}
                 onChangeText={setName}
                 maxLength={60}
-                placeholder="Community name"
+                placeholder={communityType === 'interest' ? 'Club name' : 'Community name'}
                 placeholderTextColor={theme.colors.LABEL}
                 style={[
                   s.formInput,
@@ -838,7 +881,7 @@ export function CommunitiesContent({
                     <UsersThree size={21} color={theme.colors.LABEL} />
                   </View>
                 )}
-                <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>
+                <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>
                   {avatarFile ? 'Change profile image' : 'Choose profile image'}
                 </Text>
               </TouchableOpacity>
@@ -865,7 +908,7 @@ export function CommunitiesContent({
                     <UsersThree size={21} color={theme.colors.LABEL} />
                   </View>
                 )}
-                <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold' }}>
+                <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>
                   {bannerFile ? 'Change banner image' : 'Choose banner image'}
                 </Text>
               </TouchableOpacity>
@@ -939,7 +982,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     fontFamily: 'Inter-SemiBold',
     fontSize: 9,
     letterSpacing: 1.2,
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
     marginBottom: 5,
   },
   title: {
@@ -1052,7 +1095,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     borderWidth: 1,
     borderColor: theme.colors.G + '35',
   },
-  initials: { fontFamily: 'Outfit-Bold', color: theme.colors.G, fontSize: 23 },
+  initials: { fontFamily: 'Outfit-Bold', color: theme.colors.ACTION, fontSize: 23 },
   commName: {
     fontSize: 19,
     lineHeight: 24,
@@ -1097,7 +1140,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.TEXT_SECONDARY,
     fontSize: 11,
   },
-  joinedText: { color: theme.colors.G },
+  joinedText: { color: theme.colors.ACTION },
   loadingWrap: { alignItems: 'center', paddingTop: 56, gap: 14 },
   emptyWrap: { alignItems: 'center', paddingTop: 42, paddingBottom: 24, gap: 14 },
   emptyIcon: {

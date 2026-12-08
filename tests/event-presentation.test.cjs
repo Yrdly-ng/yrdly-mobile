@@ -48,7 +48,7 @@ test('event dates have useful valid labels and omit invalid dates', () => {
   assert.equal(labels.day, '24');
   assert.equal(labels.month, 'OCT');
   assert.match(labels.full, /24 Oct/);
-  assert.match(labels.time, /^\d{2}:\d{2}$/);
+  assert.match(labels.time, /^\d{1,2}:\d{2}\s?(am|pm)$/i); // 12-hour, matching web
 });
 
 test('actual event cards preserve readable identity and independent open/save actions on narrow screens', async () => {
@@ -103,6 +103,8 @@ test('actual event cards preserve readable identity and independent open/save ac
         if (name === 'react-native-unistyles')
           return { StyleSheet: { create: (fn) => fn(theme) }, useUnistyles: () => ({ theme }) };
         if (name === 'expo-image') return { Image: 'Image' };
+        // Outside a FlashList, recycling state behaves like useState.
+        if (name === '@shopify/flash-list') return { useRecyclingState: (initial) => hook(initial) };
         if (name === '@expo/vector-icons') return { Ionicons: 'Icon' };
         if (name.endsWith('/utils')) return { formatPrice: format };
         if (name.endsWith('/use-supabase-auth'))

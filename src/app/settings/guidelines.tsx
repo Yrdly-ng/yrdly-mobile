@@ -3,6 +3,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { LegalLinks } from '../../components/legal/LegalLinks';
 import { Ionicons, Feather } from '@expo/vector-icons';
 
 export default function GuidelinesScreen() {
@@ -30,7 +31,7 @@ export default function GuidelinesScreen() {
         {/* Card 1 */}
         <View style={s.sectionCard}>
           <View style={s.cardHeader}>
-            <Feather name="shield" size={20} color={theme.colors.G} />
+            <Feather name="shield" size={20} color={theme.colors.ACTION} />
             <Text style={s.cardTitle}>Be Respectful</Text>
           </View>
           <Text style={s.cardBody}>
@@ -42,7 +43,7 @@ export default function GuidelinesScreen() {
         {/* Card 2 */}
         <View style={s.sectionCard}>
           <View style={s.cardHeader}>
-            <Feather name="shopping-bag" size={20} color={theme.colors.G} />
+            <Feather name="shopping-bag" size={20} color={theme.colors.ACTION} />
             <Text style={s.cardTitle}>Honest Commerce</Text>
           </View>
           <Text style={s.cardBody}>
@@ -55,25 +56,47 @@ export default function GuidelinesScreen() {
         {/* Card 3 */}
         <View style={s.sectionCard}>
           <View style={s.cardHeader}>
-            <Feather name="map-pin" size={20} color={theme.colors.G} />
+            <Feather name="map-pin" size={20} color={theme.colors.ACTION} />
             <Text style={s.cardTitle}>Keep it Local & Relevant</Text>
           </View>
           <Text style={s.cardBody}>
             Post announcements, events, and listings that directly affect your local community. Do
-            not spam groups with external advertising, links, or off-topic discussions.
+            not spam Clubs with external advertising, links, or off-topic discussions.
           </Text>
         </View>
 
         {/* Card 4 */}
         <View style={s.sectionCard}>
           <View style={s.cardHeader}>
-            <Feather name="flag" size={20} color={theme.colors.G} />
+            <Feather name="flag" size={20} color={theme.colors.ACTION} />
             <Text style={s.cardTitle}>Report Suspicious Activity</Text>
           </View>
           <Text style={s.cardBody}>
             Help us protect the neighbourhood. If you notice listings that look like scams, or users
             acting inappropriately, flag them immediately using the "Report" button.
           </Text>
+        </View>
+
+        <View style={s.sectionCard}>
+          <View style={s.cardHeader}>
+            <Feather name="shield" size={20} color={theme.colors.ACTION} />
+            <Text style={s.cardTitle}>Protect Children</Text>
+          </View>
+          <Text style={s.cardBody}>
+            Yrdly accounts are for adults aged 18 and older. Child sexual abuse and exploitation,
+            grooming, and sexual content involving anyone under 18 are prohibited. Report a concern
+            using Child safety in Report an Issue. Describe where it happened; do not upload,
+            download or forward suspected illegal images or videos. If a child is in immediate
+            danger, contact local emergency services.
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/settings/report', params: { category: 'Child safety' } })}
+            style={{ minHeight: 48, justifyContent: 'center' }}
+          >
+            <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}>Report a child-safety concern</Text>
+          </TouchableOpacity>
+          <LegalLinks includeSafety color={theme.colors.ACTION} />
         </View>
 
         <Text style={s.footerText}>

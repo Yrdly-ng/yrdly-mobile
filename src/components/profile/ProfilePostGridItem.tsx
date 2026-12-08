@@ -1,8 +1,8 @@
-import React from 'react';
+import { mediaUrls } from '../../lib/media/media-urls';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
-import { VideoView, useVideoPlayer } from 'expo-video';
 import { Post } from '../../types/index';
 import { StorageService } from '../../lib/media/storage-service';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -16,33 +16,42 @@ interface ProfilePostGridItemProps {
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
-const GridVideoThumbnail = ({ source }: { source: string }) => {
-  const player = useVideoPlayer(source, (p) => {
-    p.muted = true;
-    p.pause();
-  });
-  return (
-    <VideoView
-      player={player}
-      style={{ width: '100%', height: '100%' }}
-      contentFit="cover"
-      nativeControls={false}
-    />
-  );
-};
-
 export function ProfilePostGridItem({ post, onPress, width }: ProfilePostGridItemProps) {
   const { theme } = useUnistyles();
   const styles = sStylesheet;
 
-  const parsedUrls = Array.isArray(post.image_urls)
-    ? post.image_urls
-    : typeof post.image_urls === 'string'
-      ? JSON.parse(post.image_urls || '[]')
-      : [];
+  const parsedUrls = mediaUrls(post.image_urls);
   const hasImages = parsedUrls.length > 0;
+  const videoUrl = mediaUrls(post.video_urls)[0] || (post as any).video_url || null;
+  const hasVideo = Boolean(videoUrl);
   const imageUrl = hasImages ? parsedUrls[0] : post.image_url || post.video_thumbnail_url;
-  const hasVideo = !!post.video_urls?.[0];
+  const [generatedThumbnail, setGeneratedThumbnail] = useState<string | null>(null);
+
+  // Older mobile uploads did not save video_thumbnail_url. Extract one still
+  // frame on demand (not a player/decoder session) so legacy profile posts also
+  // have a real image preview. The native toolkit is already part of this app.
+  useEffect(() => {
+    if (!hasVideo || imageUrl || !videoUrl) return;
+    let active = true;
+    void (async () => {
+      try {
+        const { MediaToolkit } = await import('react-native-media-toolkit');
+        const thumbnail = await MediaToolkit.getThumbnail(videoUrl, {
+          timeMs: 500,
+          quality: 78,
+          maxWidth: 640,
+        });
+        if (active && thumbnail?.uri) setGeneratedThumbnail(thumbnail.uri);
+      } catch {
+        // Keep the lightweight play placeholder if extraction is unsupported.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [hasVideo, imageUrl, videoUrl]);
+
+  const displayImageUrl = imageUrl || generatedThumbnail;
 
   const scale = useSharedValue(1);
 
@@ -74,21 +83,23 @@ export function ProfilePostGridItem({ post, onPress, width }: ProfilePostGridIte
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
     >
-      {imageUrl ? (
+      {displayImageUrl ? (
         <>
           <Image
-            source={{ uri: StorageService.getOptimizedImageUrl(imageUrl, 300) || imageUrl }}
+            source={{ uri: StorageService.getOptimizedImageUrl(displayImageUrl, 300) || displayImageUrl }}
             style={styles.image}
             contentFit="cover"
+            recyclingKey={displayImageUrl}
+            cachePolicy="memory-disk"
           />
-          {hasImages && post.image_urls!.length > 1 && !hasVideo && (
+          {hasImages && parsedUrls.length > 1 && !hasVideo && (
             <View style={styles.iconOverlay}>
               <Feather name="layers" size={14} color="#FFF" />
             </View>
           )}
         </>
       ) : hasVideo ? (
-        <GridVideoThumbnail source={post.video_urls![0]} />
+        <View style={[styles.placeholder, { backgroundColor: theme.colors.SURFACE_ALT }]}><Feather name="play" size={28} color={theme.colors.TEXT_PRIMARY} /></View>
       ) : (
         <View style={[styles.placeholder, { backgroundColor: theme.colors.SURFACE_ALT }]}>
           <Text style={styles.textSnippet} numberOfLines={3}>
@@ -110,7 +121,7 @@ export function ProfilePostGridItem({ post, onPress, width }: ProfilePostGridIte
         )}
       </View>
 
-      {hasVideo && imageUrl && (
+      {hasVideo && displayImageUrl && (
         <View style={styles.iconOverlay}>
           <Feather name="play" size={16} color="#FFF" />
         </View>

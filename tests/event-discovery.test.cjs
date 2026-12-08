@@ -36,7 +36,7 @@ function fixture() {
     ];
   };
   const q = {};
-  for (const method of ['select', 'eq', 'gte', 'lte', 'lt', 'ilike', 'order', 'limit'])
+  for (const method of ['select', 'eq', 'or', 'gte', 'lte', 'lt', 'ilike', 'order', 'limit'])
     q[method] = (...args) => {
       filters.push([method, ...args]);
       return q;
@@ -66,12 +66,17 @@ function fixture() {
     View: 'View',
     Text: 'Text',
     FlatList: 'FlatList',
+    FlashList: 'FlashList',
+    useTabBarClearance: () => 114,
+    PlaceGap: 'PlaceGap',
     ScrollView: 'ScrollView',
     RefreshControl: 'RefreshControl',
     TouchableOpacity: 'Button',
     ActivityIndicator: 'Spinner',
     Ionicons: 'Icon',
+    CategoryIcon: 'CategoryIcon',
     EventCard: 'EventCard',
+    UpcomingEventSpotlight: 'UpcomingEventSpotlight',
   };
   const module = { exports: {} };
   new Function(...Object.keys(deps), 'module', code)(...Object.values(deps), module);
@@ -103,7 +108,7 @@ const text = (tree) =>
     : tree && typeof tree === 'object'
       ? text(tree.props?.children)
       : String(tree ?? '');
-const list = (tree) => nodes(tree).find((node) => node.type === 'FlatList');
+const list = (tree) => nodes(tree).find((node) => node.type === 'FlashList');
 
 test('event discovery shortcuts open real attendee and organizer routes', () => {
   const app = fixture();
@@ -125,7 +130,7 @@ test('weekend filter constrains dates and only published unarchived events are r
   const app = fixture();
   let header = list(app.render()).props.ListHeaderComponent;
   nodes(header)
-    .find((node) => node.type === 'Button' && text(node) === 'Weekend')
+    .find((node) => node.type === 'Button' && text(node).trim() === 'Weekend')
     .props.onPress();
   app.render();
   await app.load();

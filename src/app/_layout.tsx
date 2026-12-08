@@ -1,3 +1,5 @@
+import { TermsAcceptanceGate } from '../components/legal/TermsAcceptanceGate';
+import { isAccountHelpRoute } from '../lib/legal/terms';
 import { UnistylesRuntime } from 'react-native-unistyles';
 import { getStoredThemePreference } from '../lib/theme-preference';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -5,13 +7,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/toast';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
-import { Stack, useRouter, useSegments } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { Stack,useRouter,useSegments } from 'expo-router';
+import { useCallback,useEffect,useState } from 'react';
+import { AppState,View } from 'react-native';
 import * as Sentry from '@sentry/react-native';
 import { TelemetryHandler } from '../components/TelemetryHandler';
 import { usePushNotifications } from '../hooks/notifications/use-push-notifications';
-import { AuthProvider, useAuth } from '../hooks/use-supabase-auth';
+import { AuthProvider,useAuth } from '../hooks/use-supabase-auth';
 import { ThemeProvider } from '../context/ThemeContext';
 import { LocationProvider } from '../context/LocationContext';
 import { NotificationBadgeProvider } from '../context/NotificationBadgeContext';
@@ -23,19 +25,19 @@ import { setAudioModeAsync } from 'expo-audio';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { useFonts } from 'expo-font';
 import {
-  Outfit_300Light,
-  Outfit_400Regular,
-  Outfit_500Medium,
-  Outfit_600SemiBold,
-  Outfit_700Bold,
-  Outfit_800ExtraBold,
-  Outfit_900Black,
+Outfit_300Light,
+Outfit_400Regular,
+Outfit_500Medium,
+Outfit_600SemiBold,
+Outfit_700Bold,
+Outfit_800ExtraBold,
+Outfit_900Black,
 } from '@expo-google-fonts/outfit';
 import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
+Inter_400Regular,
+Inter_500Medium,
+Inter_600SemiBold,
+Inter_700Bold,
 } from '@expo-google-fonts/inter';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -136,6 +138,9 @@ function RootNavigationGuard({
         return;
       }
 
+      // Account help and deletion remain accessible without accepting new terms.
+      if (isAccountHelpRoute(segments)) return;
+
       // Signed in — wait for profile to load
       if (!profile) {
         // Deadlock prevention: if we've waited > 4 seconds and profile is still null,
@@ -191,6 +196,7 @@ function RootNavigationGuard({
         />
         <Stack.Screen name="tickets" options={{ headerShown: false }} />
       </Stack>
+      <TermsAcceptanceGate />
     </ErrorBoundary>
   );
 }
@@ -209,6 +215,7 @@ function Layout() {
 
   const [authLoading, setAuthLoading] = useState(true);
   const [appFullyTransitioned, setAppFullyTransitioned] = useState(false);
+  const finishSplash = useCallback(() => setAppFullyTransitioned(true), []);
 
   const [fontsLoaded, fontError] = useFonts({
     Outfit: Outfit_400Regular,
@@ -235,10 +242,14 @@ function Layout() {
       {!appFullyTransitioned && (
         <AnimatedSplashScreen
           ready={(fontsLoaded || Boolean(fontError)) && !authLoading}
-          onFinished={() => setAppFullyTransitioned(true)}
+          fontsReady={fontsLoaded}
+          onFinished={finishSplash}
         />
       )}
-      <SafeAreaProvider>
+      <SafeAreaProvider
+        importantForAccessibility={appFullyTransitioned ? 'auto' : 'no-hide-descendants'}
+        accessibilityElementsHidden={!appFullyTransitioned}
+      >
         <ToastProvider position="bottom">
           <KeyboardProvider>
             <ThemeProvider>
@@ -264,15 +275,17 @@ function Layout() {
 }
 
 function RootLayout() {
-  useEffect(() => {
-    // This also runs if a startup provider fails and the boundary shows its fallback.
+  const revealLaunchSurface = useCallback(() => {
+    // Wait for a committed React surface, including the startup error fallback.
     SplashScreen.hideAsync().catch(() => {});
   }, []);
 
   return (
-    <ErrorBoundary screenName="startup">
-      <Layout />
-    </ErrorBoundary>
+    <View style={{ flex: 1 }} onLayout={revealLaunchSurface}>
+      <ErrorBoundary screenName="startup">
+        <Layout />
+      </ErrorBoundary>
+    </View>
   );
 }
 

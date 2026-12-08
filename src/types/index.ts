@@ -56,6 +56,7 @@ export interface CatalogItem {
   category: string;
   in_stock: boolean;
   quantity?: number;
+  inventory_count?: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -102,6 +103,8 @@ export type PostCategory =
 
 export interface Post {
   id: string;
+  daily_prompt_id?: string | null;
+  daily_challenge_id?: string | null;
   user_id: string;
   author_name: string;
   author_image?: string;
@@ -199,6 +202,7 @@ export interface User {
     geopoint?: GeoPoint;
   };
   share_location?: boolean;
+  nearby_enabled?: boolean;
   currentLocation?: {
     lat: number;
     lng: number;
@@ -362,6 +366,10 @@ export interface StrikeAppeal {
 }
 
 export interface Booking {
+  agreed_price?: number | null;
+  accepted_at?: string | null;
+  accepted_by?: string | null;
+  payment_flow?: 'legacy' | 'staged_50_50';
   id: string;
   customer_id: string;
   business_id: string;
@@ -456,6 +464,8 @@ export interface SafetyAlert {
 }
 
 export interface NotificationSettings {
+  /** Enabled by default; an explicit false disables daily reminders. */
+  dailyPrompts?: boolean;
   friendRequests: boolean;
   messages: boolean;
   postUpdates: boolean;

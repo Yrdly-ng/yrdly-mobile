@@ -12,6 +12,7 @@ import {
   Platform,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useToast } from '@/components/toast';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,6 +28,7 @@ import { resolveCoords } from '../../lib/location/geocoding-service';
 import ImagePicker from 'react-native-image-crop-picker';
 import { OpeningHoursPicker } from '../../components/businesses/OpeningHoursPicker';
 import { GooglePlacesAutocomplete } from '@/components/location/PlacesAutocomplete';
+import { googleMeasurement } from '@/lib/telemetry/google-measurement';
 import { captureAppError, trackEvent } from '@/lib/telemetry';
 
 const CATS = [
@@ -46,6 +48,7 @@ export default function BusinessEditScreen() {
 
   const { id } = useLocalSearchParams<{ id?: string }>();
   const router = useRouter();
+  const { showToast } = useToast();
   const { user } = useAuth();
   const selectedLocationRef = useRef<string | null>(null);
   const locationRequestRef = useRef(0);
@@ -311,14 +314,12 @@ export default function BusinessEditScreen() {
       }
 
       trackEvent('business_saved');
+      if (!id && businessId) void googleMeasurement.conversion('business_created',businessId);
       setSaved(true);
-      setTimeout(() => {
-        if (id) {
-          router.back();
-        } else {
-          router.replace(`/businesses/${businessId}` as any);
-        }
-      }, 1000);
+      // Go straight to the business page; no pause on a "Saved" button.
+      showToast({ message: id ? 'Business updated' : 'Business created' });
+      if (id) router.back();
+      else router.replace(`/businesses/${businessId}` as any);
     } catch (e: any) {
       captureAppError(e, 'business.save');
       Alert.alert('Error', e.message || 'Could not save business');
@@ -337,7 +338,7 @@ export default function BusinessEditScreen() {
           alignItems: 'center',
         }}
       >
-        <ActivityIndicator color={theme.colors.G} />
+        <ActivityIndicator color={theme.colors.ACTION} />
       </View>
     );
   }

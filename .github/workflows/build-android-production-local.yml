@@ -1,0 +1,151 @@
+name: Android Production AAB (self-hosted EAS local build)
+
+on:
+  # The versionCode comes from EAS's remote counter (eas.json: appVersionSource "remote",
+  # autoIncrement), which goes up by one on every build, so each AAB is accepted by Play.
+  # The number used is read back from the finished AAB and put in the artifact's name.
+  workflow_dispatch:
+    inputs:
+      note:
+        description: "Build note (optional)"
+        required: false
+        default: "Play Store upload"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yrdly-android-production-aab
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build signed Android production AAB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_PUBLIC_APP_ENV: production
+      GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
+      EXPO_PUBLIC_POSTHOG_API_KEY: ${{ secrets.EXPO_PUBLIC_POSTHOG_API_KEY }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_PAYLUK_PUBLIC_KEY: ${{ secrets.EXPO_PUBLIC_PAYLUK_PUBLIC_KEY }}
+      EXPO_PUBLIC_WEB_APP_URL: ${{ secrets.EXPO_PUBLIC_WEB_APP_URL }}
+      EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY }}
+      EXPO_PUBLIC_VEXO_API_KEY: ${{ secrets.EXPO_PUBLIC_VEXO_API_KEY }}
+      EXPO_PUBLIC_POSTHOG_KEY: ${{ secrets.EXPO_PUBLIC_POSTHOG_KEY }}
+      EXPO_PUBLIC_POSTHOG_HOST: ${{ secrets.EXPO_PUBLIC_POSTHOG_HOST }}
+      EAS_LOCAL_BUILD_ARTIFACTS_DIR: ${{ github.workspace }}/dist
+
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Validate required credentials and build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN" || { echo "::error::Add EXPO_TOKEN as a GitHub Actions repository secret. It is required to download YRDLY's existing EAS Android signing credentials."; exit 1; }
+          for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY EXPO_PUBLIC_WEB_APP_URL EXPO_PUBLIC_GOOGLE_MAPS_API_KEY; do
+            test -n "${!name:-}" || { echo "::error::Missing GitHub Actions secret for $name"; exit 1; }
+          done
+          test -s config/firebase/android-client.json || { echo "::error::Verified Firebase Android client config is missing."; exit 1; }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.15.0"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "11.2.2"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+
+      - name: Verify Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_HOME:-}" || { echo "::error::ANDROID_HOME is not available on this runner."; exit 1; }
+          command -v sdkmanager >/dev/null
+          command -v adb >/dev/null
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Configure Sentry build uploads
+        run: node scripts/configure-telemetry-build.cjs
+
+      - name: Write build environment file
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          {
+            printf 'EXPO_PUBLIC_SUPABASE_URL=%s\n' "$EXPO_PUBLIC_SUPABASE_URL"
+            printf 'EXPO_PUBLIC_SUPABASE_ANON_KEY=%s\n' "$EXPO_PUBLIC_SUPABASE_ANON_KEY"
+            printf 'EXPO_PUBLIC_PAYLUK_PUBLIC_KEY=%s\n' "$EXPO_PUBLIC_PAYLUK_PUBLIC_KEY"
+            printf 'EXPO_PUBLIC_WEB_APP_URL=%s\n' "$EXPO_PUBLIC_WEB_APP_URL"
+            printf 'EXPO_PUBLIC_GOOGLE_MAPS_API_KEY=%s\n' "$EXPO_PUBLIC_GOOGLE_MAPS_API_KEY"
+            printf 'EXPO_PUBLIC_VEXO_API_KEY=%s\n' "$EXPO_PUBLIC_VEXO_API_KEY"
+            printf 'EXPO_PUBLIC_POSTHOG_KEY=%s\n' "$EXPO_PUBLIC_POSTHOG_KEY"
+            printf 'EXPO_PUBLIC_POSTHOG_HOST=%s\n' "$EXPO_PUBLIC_POSTHOG_HOST"
+          } > .env
+
+      - name: Validate Firebase and Maps configuration
+        run: |
+          node -e 'const fs=require("fs"); require("./scripts/validate-android-firebase.cjs").validateAndroidFirebase(JSON.parse(fs.readFileSync("config/firebase/android-client.json","utf8"))); if (!(process.env.GOOGLE_MAPS_ANDROID_API_KEY || process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY)) throw new Error("Missing Android Maps key");'
+
+      - name: Build signed production AAB locally (no EAS cloud build)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          npx --yes eas-cli@latest build \
+            --platform android \
+            --profile production \
+            --local \
+            --non-interactive \
+
+      - name: Verify AAB artifact
+        id: aab
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAB_PATH="$(find dist -maxdepth 2 -type f -name "*.aab" -print -quit)"
+          test -n "$AAB_PATH" && test -s "$AAB_PATH" || { echo "::error::Production AAB was not generated."; exit 1; }
+          mv "$AAB_PATH" dist/yrdly-android-production.aab
+          file dist/yrdly-android-production.aab
+          ls -lh dist/yrdly-android-production.aab
+          # EAS builds in a temporary folder, so read the versionCode from the AAB itself.
+          curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          VERSION_CODE="$(java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle dist/yrdly-android-production.aab --xpath /manifest/@android:versionCode | tr -d '[:space:]')"
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Could not read versionCode from the AAB (got '$VERSION_CODE')."; exit 1; }
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "Verified AAB versionCode: $VERSION_CODE"
+          echo "### Android AAB ready: versionCode $VERSION_CODE" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload production AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: yrdly-android-production-aab-v${{ steps.aab.outputs.version_code }}
+          path: dist/yrdly-android-production.aab
+          if-no-files-found: error
+          retention-days: 7

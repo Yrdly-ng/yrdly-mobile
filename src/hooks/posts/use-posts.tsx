@@ -1,18 +1,18 @@
 import { api } from '@/lib/network/api';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState,useEffect,useCallback,useRef } from 'react';
 import { DeviceEventEmitter } from 'react-native';
 import { localCache } from '@/lib/offline/local-cache';
 import NetInfo from '@react-native-community/netinfo';
 // Removed Firebase imports - now using Supabase
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { supabase } from '@/lib/supabase/supabase';
-import { StorageService, MobileFile } from '@/lib/media/storage-service';
+import { StorageService,MobileFile } from '@/lib/media/storage-service';
 import { UserActivityService } from '@/lib/activity/user-activity-service';
 import { ModerationService } from '@/lib/moderation/moderation-service';
 import { assertMarketplaceListingUnpaid } from '@/lib/marketplace/marketplace-listing-service';
 import { PublishingOutcomeUncertainError } from '@/lib/posts/publishing-errors';
 
-import { Post, Business } from '@/types';
+import { Post,Business } from '@/types';
 import { useToast } from '@/components/toast';
 
 import { LocationFilter } from '@/context/LocationContext';
@@ -178,7 +178,7 @@ export const usePosts = (filter?: LocationFilter | null, enabled = true) => {
             locationClauses.push(`${field}.eq.${JSON.stringify(value)}`);
           }
           if (locationClauses.length) {
-            eventsQuery = eventsQuery.or(`and(${locationClauses.join(',')}),is_online.eq.true`);
+            eventsQuery = eventsQuery.or(`and(${locationClauses.join(',')}),location_online.eq.true`);
           }
 
           // Hide sold marketplace items from the feed
@@ -245,7 +245,7 @@ export const usePosts = (filter?: LocationFilter | null, enabled = true) => {
           };
           const canShowEvent = (event: any) =>
             !blocked.includes(event.organizer_id) &&
-            (event.is_online || matchesArea(event)) &&
+            (event.location_online || matchesArea(event)) &&
             event.status === 'PUBLISHED' &&
             !event.is_archived &&
             event.moderation_status === 'approved' &&

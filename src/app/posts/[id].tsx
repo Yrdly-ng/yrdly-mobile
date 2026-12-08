@@ -1,36 +1,33 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useState,useEffect,useCallback,useRef } from 'react';
 import {
-  View,
-  Text,
-  FlatList,
-  TextInput,
-  TouchableOpacity,
-  Platform,
-  ActivityIndicator,
-  Keyboard,
-  DeviceEventEmitter,
-  Alert,
+View,
+Text,
+FlatList,
+TextInput,
+TouchableOpacity,
+Platform,
+ActivityIndicator,
+DeviceEventEmitter,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
-import { ModerationService } from '../../lib/moderation/moderation-service';
-import { Feather, Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather,Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams,useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { supabase } from '../../lib/supabase/supabase';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
-import { usePosts } from '../../hooks/posts/use-posts';
 import { PostCard } from '../../components/posts/PostCard';
 import { Post } from '../../types';
 import { localCache } from '@/lib/offline/local-cache';
-import { timeAgo } from '../../lib/shared/utils';
+import { supportsPostEngagement } from '../../lib/posts/post-engagement';
 
 import { StorageService } from '../../lib/media/storage-service';
-import { CommentItem, CommentType } from '../../components/comments/CommentItem';
-import { CommentInput, CommentInputRef } from '../../components/comments/CommentInput';
+import { CommentItem,CommentType } from '../../components/comments/CommentItem';
+import { CommentInput,CommentInputRef } from '../../components/comments/CommentInput';
+import { CommentSkeleton } from '../../components/comments/CommentSkeleton';
+import { useCommentThread } from '../../hooks/comments/use-comment-thread';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 
 function PostDetailContent() {
@@ -41,84 +38,75 @@ function PostDetailContent() {
   const { id, focusComments } = useLocalSearchParams<{ id: string; focusComments?: string }>();
   const isFocused = useIsFocused();
   const [hasAutoScrolled, setHasAutoScrolled] = useState(false);
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const insets = useSafeAreaInsets();
 
   const [post, setPost] = useState<Post | null>(() => localCache.getPost(id));
-  const [comments, setComments] = useState<CommentType[]>([]);
-  const [loading, setLoading] = useState(true);
+  const allowSocial = supportsPostEngagement(post?.category);
   const [postLoading, setPostLoading] = useState(true);
   const [postMissing, setPostMissing] = useState(false);
   const [postLoadFailed, setPostLoadFailed] = useState(false);
-  useNotificationRouteAcknowledgement(!loading && !!post);
   const [replyingTo, setReplyingTo] = useState<{ id: string; name: string } | null>(null);
-
-  const { deletePost } = usePosts(undefined, false);
+  const [editing, setEditing] = useState<CommentType | null>(null);
 
   const flatListRef = useRef<FlatList>(null);
   const inputRef = useRef<CommentInputRef>(null);
 
-  // iOS Keyboard Gap Fix
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
-  useEffect(() => {
-    const showSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      () => setKeyboardVisible(true)
-    );
-    const hideSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => setKeyboardVisible(false)
-    );
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
+  const viewer = React.useMemo(
+    () =>
+      user
+        ? {
+            id: user.id,
+            name: profile?.name || user.user_metadata?.name || user.email || 'Anonymous',
+            avatar: profile?.avatar_url || user.user_metadata?.avatar_url || null,
+            verified: !!profile?.phone_verified,
+          }
+        : null,
+    [user, profile?.name, profile?.avatar_url, profile?.phone_verified]
+  );
+
+  const thread = useCommentThread({
+    postId: post && !postLoading ? id : null,
+    enabled: !!post && allowSocial,
+    postAuthorId: post?.user_id,
+    commentCount: post?.comment_count,
+    viewer,
+  });
+  useNotificationRouteAcknowledgement(!postLoading && !!post);
 
   const userAvatarSource = React.useMemo(() => {
-    if (user?.user_metadata?.avatar_url) {
-      return StorageService.getOptimizedImageUrl(user.user_metadata.avatar_url, 100) || '';
-    }
-    return '';
-  }, [user?.user_metadata?.avatar_url]);
+    const raw = profile?.avatar_url || user?.user_metadata?.avatar_url;
+    return raw ? StorageService.getOptimizedImageUrl(raw, 100) || raw : '';
+  }, [profile?.avatar_url, user?.user_metadata?.avatar_url]);
 
-  const handleReply = useCallback((item: CommentType) => {
-    const username = item.user?.name || item.author_name;
-    const parentId = item.parent_id || item.id;
-    if (username) {
-      setReplyingTo({ id: parentId, name: username });
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, 100);
-    }
+  const handleReply = useCallback(
+    (item: CommentType) => {
+      setEditing(null);
+      setReplyingTo({ id: thread.rootIdOf(item), name: item.user?.name || item.author_name });
+      setTimeout(() => inputRef.current?.focus(), 100);
+    },
+    [thread]
+  );
+
+  const handleEdit = useCallback((item: CommentType) => {
+    setReplyingTo(null);
+    setEditing(item);
   }, []);
 
-  const handleDeleteComment = useCallback(
-    async (item: CommentType) => {
-      if (!id) return;
-      try {
-        const { error } = await supabase.from('comments').delete().eq('id', item.id);
-        if (error) throw error;
-        setComments((prev) => prev.filter((c) => c.id !== item.id));
-        if (post) {
-          const newCount = Math.max((post.comment_count || 1) - 1, 0);
-          setPost((prev) => (prev ? { ...prev, comment_count: newCount } : null));
-          DeviceEventEmitter.emit('post_updated', {
-            postId: id,
-            updates: { comment_count: newCount },
-          });
-        }
-      } catch (e) {
-        console.error('Delete comment error:', e);
-      }
+  const handleSubmit = useCallback(
+    async (text: string, parentId?: string) => {
+      if (editing) return thread.edit(editing, text);
+      thread.send(text, parentId);
+      // New comments are pinned right under the post.
+      if (!parentId) flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
     },
-    [post, id]
+    [editing, thread]
   );
 
   const fetchPost = useCallback(async () => {
     if (!id) {
       setPostLoading(false);
-      return;
+      return null;
     }
     const snapshot = localCache.getPost(id);
     if (snapshot) setPost(snapshot);
@@ -138,45 +126,23 @@ function PostDetailContent() {
       if (data) {
         setPost(data);
         localCache.putPost(data);
+        return data as Post;
       } else {
         setPost(null);
         localCache.removePost(id);
         setPostMissing(true);
+        return null;
       }
     } catch {
       if (!snapshot) {
         setPost(null);
         setPostLoadFailed(true);
       }
+      return snapshot;
     } finally {
       setPostLoading(false);
     }
   }, [id]);
-
-  const fetchComments = useCallback(async () => {
-    if (!id) return;
-    const { data, error } = await supabase
-      .from('comments')
-      .select('*, user:public_profiles!comments_user_id_fkey(name, avatar_url, phone_verified)')
-      .eq('post_id', id)
-      .order('timestamp', { ascending: true });
-
-    if (!error && data) {
-      if (user?.id) {
-        const commentIds = data.map((c) => c.id);
-        const { data: likesData } = await supabase
-          .from('comment_likes')
-          .select('comment_id')
-          .eq('user_id', user.id)
-          .in('comment_id', commentIds);
-        const likedSet = new Set(likesData?.map((l) => l.comment_id) || []);
-        setComments(data.map((c) => ({ ...c, is_liked: likedSet.has(c.id) })));
-      } else {
-        setComments(data);
-      }
-    }
-    setLoading(false);
-  }, [id, user?.id]);
 
   useEffect(() => {
     const subscription = DeviceEventEmitter.addListener('post_updated', ({ postId, updates }) => {
@@ -189,169 +155,41 @@ function PostDetailContent() {
   }, [id]);
 
   useEffect(() => {
-    fetchPost();
-    fetchComments();
-
-    // Realtime comments
-    const ch = supabase
-      .channel(`comments-${id}-${Date.now()}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'comments',
-          filter: `post_id=eq.${id}`,
-        },
-        (payload) => {
-          setComments((prev) =>
-            prev.some((comment) => comment.id === payload.new.id)
-              ? prev
-              : [...prev, payload.new as CommentType]
-          );
-          setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(ch);
-    };
-  }, [id, fetchPost, fetchComments]);
+    void fetchPost();
+  }, [fetchPost]);
 
   useEffect(() => {
-    if (focusComments === 'true' && !loading && post && !hasAutoScrolled) {
+    if (focusComments === 'true' && !thread.loading && post && allowSocial && !hasAutoScrolled) {
       setHasAutoScrolled(true);
       setTimeout(() => {
-        if (comments.length > 0) {
+        if (thread.tree.length > 0) {
           try {
             flatListRef.current?.scrollToIndex({ index: 0, animated: true, viewPosition: 0 });
-          } catch (e) {
-            // fallback if layout isn't fully ready
+          } catch {
             flatListRef.current?.scrollToEnd({ animated: true });
           }
-        } else {
-          flatListRef.current?.scrollToEnd({ animated: true });
         }
         inputRef.current?.focus();
       }, 500);
     }
-  }, [focusComments, loading, post, hasAutoScrolled, comments]);
-
-  const handleSendComment = async (text: string, parentId?: string) => {
-    if (!text.trim() || !user || !id) return;
-    Keyboard.dismiss();
-
-    try {
-      const textMod = await ModerationService.checkText(text.trim());
-      if (!textMod.isSafe) {
-        Alert.alert('Content Flagged', 'Your comment contains inappropriate language.');
-        return;
-      }
-
-      const payload = {
-        post_id: id,
-        user_id: user.id,
-        author_name: user.user_metadata?.name || user.email || 'Anonymous',
-        author_image: user.user_metadata?.avatar_url || null,
-        text: text.trim(),
-        timestamp: new Date().toISOString(),
-        like_count: 0,
-        parent_id: parentId || null,
-      };
-
-      const { error } = await supabase.from('comments').insert(payload);
-      if (error) throw error;
-
-      // Update post comment count
-      if (post) {
-        const newCount = (post.comment_count || 0) + 1;
-        setPost({ ...post, comment_count: newCount });
-        DeviceEventEmitter.emit('post_updated', {
-          postId: id,
-          updates: { comment_count: newCount },
-        });
-      }
-
-      // Trigger notification
-      const { NotificationTriggers } =
-        await import('../../lib/notifications/notification-triggers');
-      void NotificationTriggers.onPostCommented(id, user.id, text.trim()).catch(() => {});
-
-      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
-    } catch (e) {
-      console.error('Post comment error:', e);
-      throw e;
-    }
-  };
-
-  const handleLikeComment = useCallback(
-    async (item: CommentType) => {
-      if (!user) return;
-      const isLiked = item.is_liked;
-      const newCount = Math.max(0, (item.like_count || 0) + (isLiked ? -1 : 1));
-      setComments((prev) =>
-        prev.map((c) => (c.id === item.id ? { ...c, is_liked: !isLiked, like_count: newCount } : c))
-      );
-      try {
-        if (isLiked) {
-          await supabase
-            .from('comment_likes')
-            .delete()
-            .match({ comment_id: item.id, user_id: user.id });
-        } else {
-          await supabase.from('comment_likes').insert({ comment_id: item.id, user_id: user.id });
-        }
-        await supabase.from('comments').update({ like_count: newCount }).eq('id', item.id);
-      } catch (e) {
-        console.error('Like comment error:', e);
-      }
-    },
-    [user]
-  );
-
-  const commentTree = React.useMemo(() => {
-    const rootComments = comments.filter((c) => !c.parent_id);
-    return rootComments.map((root) => ({
-      ...root,
-      replies: comments.filter((c) => c.parent_id === root.id),
-    }));
-  }, [comments]);
-
-  const handleDeletePost = () => {
-    Alert.alert(
-      'Delete Post',
-      'Are you sure you want to delete this post? This action cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            if (id) {
-              await deletePost(id);
-              DeviceEventEmitter.emit('post_deleted', id);
-              router.back();
-            }
-          },
-        },
-      ]
-    );
-  };
+  }, [focusComments, thread.loading, thread.tree.length, post, allowSocial, hasAutoScrolled]);
 
   const renderComment = useCallback(
-    ({ item }: { item: CommentType }) => {
-      return (
-        <CommentItem
-          item={item}
-          currentUserId={user?.id}
-          onReply={handleReply}
-          onLike={handleLikeComment}
-          onDelete={handleDeleteComment}
-        />
-      );
-    },
-    [handleReply, handleLikeComment, handleDeleteComment, user?.id]
+    ({ item }: { item: CommentType }) => (
+      <CommentItem
+        item={item}
+        currentUserId={user?.id}
+        postAuthorId={post?.user_id}
+        expanded={thread.expanded.has(item.id)}
+        onToggleReplies={thread.toggleReplies}
+        onReply={handleReply}
+        onLike={thread.like}
+        onDelete={thread.remove}
+        onEdit={handleEdit}
+        onRetry={thread.retry}
+      />
+    ),
+    [user?.id, post?.user_id, thread, handleReply, handleEdit]
   );
 
   return (
@@ -401,32 +239,13 @@ function PostDetailContent() {
           Post
         </Text>
 
-        {post?.user_id === user?.id ? (
-          <TouchableOpacity
-            onPress={handleDeletePost}
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              backgroundColor: theme.colors.SURFACE_ALT,
-              borderWidth: 1,
-              borderColor: theme.colors.GLASS_BORDER,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-          >
-            <Feather name="trash-2" size={18} color="#EF4444" />
-          </TouchableOpacity>
-        ) : (
-          <View style={{ width: 38 }} />
-        )}
+        <View style={{ width: 38 }} />
       </View>
 
       <View style={{ flex: 1 }}>
-        {' '}
         {postLoading && !post ? (
           <View style={stylesheet.center}>
-            <ActivityIndicator size="large" color={theme.colors.G} />
+            <ActivityIndicator size="large" color={theme.colors.ACTION} />
           </View>
         ) : !post && (postMissing || postLoadFailed) ? (
           <View style={[stylesheet.center, { paddingHorizontal: 28 }]}>
@@ -455,24 +274,33 @@ function PostDetailContent() {
             </Text>
             {postLoadFailed ? (
               <TouchableOpacity onPress={fetchPost}>
-                <Text style={{ color: theme.colors.G, fontFamily: 'Outfit', fontSize: 16 }}>
+                <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit', fontSize: 16 }}>
                   Try again
                 </Text>
               </TouchableOpacity>
             ) : (
               <TouchableOpacity onPress={() => router.back()}>
-                <Text style={{ color: theme.colors.G, fontFamily: 'Outfit', fontSize: 16 }}>
+                <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit', fontSize: 16 }}>
                   Go back
                 </Text>
               </TouchableOpacity>
             )}
           </View>
+        ) : post && !allowSocial ? (
+          <View style={{ flex: 1, padding: 20, gap: 20 }}>
+            <PostCard post={post} expanded isVisible={isFocused} />
+            <Text style={{ color: theme.colors.MUTED, textAlign: 'center' }}>
+              Comments are unavailable for events and marketplace listings.
+            </Text>
+          </View>
         ) : (
           <FlatList
             ref={flatListRef}
-            data={commentTree}
+            data={thread.loading ? [] : thread.tree}
             keyExtractor={(item) => item.id}
             renderItem={renderComment}
+            extraData={thread.expanded}
+            keyboardShouldPersistTaps="handled"
             ListHeaderComponent={
               <View style={stylesheet.listHeader}>
                 {post ? (
@@ -480,13 +308,10 @@ function PostDetailContent() {
                     post={post}
                     expanded
                     isVisible={isFocused}
-                    onComment={() => {
-                      inputRef.current?.focus();
-                      flatListRef.current?.scrollToEnd({ animated: true });
-                    }}
+                    onComment={() => inputRef.current?.focus()}
                   />
                 ) : (
-                  <ActivityIndicator size="small" color={theme.colors.G} style={{ padding: 20 }} />
+                  <ActivityIndicator size="small" color={theme.colors.ACTION} style={{ padding: 20 }} />
                 )}
                 <Text
                   style={[
@@ -501,26 +326,32 @@ function PostDetailContent() {
             contentContainerStyle={stylesheet.listContent}
             showsVerticalScrollIndicator={false}
             ListEmptyComponent={
+              thread.loading ? (
+                <CommentSkeleton rows={4} />
+              ) : (
               <View style={stylesheet.emptyContainer}>
                 <Feather name="message-square" size={40} color={theme.colors.LABEL} />
                 <Text
                   style={[stylesheet.emptyText, { color: theme.colors.MUTED, fontFamily: 'Inter' }]}
                 >
-                  No comments yet. Be the first!
+                  No comments yet. Start the conversation.
                 </Text>
               </View>
+              )
             }
           />
         )}
         {/* Input */}
-        {post ? (
+        {post && allowSocial ? (
           <CommentInput
             ref={inputRef}
             userAvatarSource={userAvatarSource}
-            userInitial={(user?.user_metadata?.name || user?.email || '?').charAt(0).toUpperCase()}
+            userInitial={(viewer?.name || '?').charAt(0).toUpperCase()}
             replyingTo={replyingTo}
             onClearReply={() => setReplyingTo(null)}
-            onSubmit={handleSendComment}
+            editing={editing ? { id: editing.id, text: editing.text } : null}
+            onClearEdit={() => setEditing(null)}
+            onSubmit={handleSubmit}
             InputComponent={TextInput}
           />
         ) : null}
@@ -539,7 +370,6 @@ const _stylesheet = StyleSheet.create((theme) => ({
     borderBottomWidth: 1,
   },
   backBtn: { width: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  deleteBtn: { width: 40, justifyContent: 'center', alignItems: 'flex-end' },
   headerTitle: { fontSize: 18, fontWeight: 'bold', flex: 1, textAlign: 'center' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   listContent: { paddingBottom: 20 },
@@ -551,9 +381,6 @@ const _stylesheet = StyleSheet.create((theme) => ({
 }));
 
 export default function PostDetailScreen() {
-  const { theme } = useUnistyles();
-  const stylesheet = _stylesheet;
-
   return (
     <ErrorBoundary screenName="PostDetail">
       <PostDetailContent />

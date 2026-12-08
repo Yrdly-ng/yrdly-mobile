@@ -167,7 +167,7 @@ export default function EditProfileScreen() {
             {loading ? (
               <ActivityIndicator size="small" color="#050505" />
             ) : (
-              <Text style={[s.saveBtnTxt, saved && { color: theme.colors.G }]}>
+              <Text style={[s.saveBtnTxt, saved && { color: theme.colors.ACTION }]}>
                 {saved ? '✓ Saved' : 'Save'}
               </Text>
             )}
@@ -330,7 +330,7 @@ export default function EditProfileScreen() {
                     </Text>
                   </View>
                   <View style={s.verifiedBadge}>
-                    <Feather name="check" size={12} color={theme.colors.G} />
+                    <Feather name="check" size={12} color={theme.colors.ACTION} />
                     <Text style={s.verifiedBadgeTxt}>Verified</Text>
                   </View>
                 </View>
@@ -413,7 +413,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  changePhotoTxt: { fontFamily: 'Inter-SemiBold', fontSize: 13, color: theme.colors.G },
+  changePhotoTxt: { fontFamily: 'Inter-SemiBold', fontSize: 13, color: theme.colors.ACTION },
   photoHintTxt: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.LABEL, marginTop: 4 },
 
   form: { paddingHorizontal: 20, paddingTop: 24, gap: 20 },
@@ -439,7 +439,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     paddingHorizontal: 16,
   },
   inputIcon: { marginRight: 12 },
-  inputPrefix: { fontFamily: 'Outfit-Bold', fontSize: 16, color: theme.colors.G, marginRight: 4 },
+  inputPrefix: { fontFamily: 'Outfit-Bold', fontSize: 16, color: theme.colors.ACTION, marginRight: 4 },
   input: {
     flex: 1,
     fontFamily: 'Inter',
@@ -496,7 +496,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
   },
   verifiedValue: { fontFamily: 'Inter', fontSize: 14, color: theme.colors.MUTED },
   verifiedBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  verifiedBadgeTxt: { fontFamily: 'Inter-SemiBold', fontSize: 11, color: theme.colors.G },
+  verifiedBadgeTxt: { fontFamily: 'Inter-SemiBold', fontSize: 11, color: theme.colors.ACTION },
   verifiedHint: {
     fontFamily: 'Inter',
     fontSize: 12,

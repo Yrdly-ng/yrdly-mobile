@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
+  Share,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Feather, Ionicons } from '@expo/vector-icons';
@@ -23,6 +24,7 @@ import { UserReviewService } from '../../lib/reviews/user-review-service';
 import { FontAwesome, MaterialIcons } from '@expo/vector-icons';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
 import { Avatar } from '../../components/Avatar';
+import { ErrorBoundary } from '../../components/ErrorBoundary';
 
 function timeAgo(dateString: string): string {
   try {
@@ -64,7 +66,7 @@ interface UserProfile {
   home_ward?: string | null;
 }
 
-export default function OtherUserProfileScreen() {
+function OtherUserProfileContent() {
   const { theme } = useUnistyles();
   const stylesheet = _stylesheet;
 
@@ -220,6 +222,15 @@ export default function OtherUserProfileScreen() {
     };
   }, [id]);
 
+  const handleProfileBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      // A copied profile URL can cold-start the app with no prior screen.
+      router.replace('/(tabs)' as any);
+    }
+  };
+
   const handleToggleFollow = async () => {
     if (!currentUser || !currentProfile || !profile) return;
     setFollowLoading(true);
@@ -251,6 +262,20 @@ export default function OtherUserProfileScreen() {
       Alert.alert('Error', e.message);
     } finally {
       setFollowLoading(false);
+    }
+  };
+
+  const handleShareProfile = async () => {
+    if (!profile?.id) return;
+    const profileUrl = `https://app.yrdly.ng/profile/${encodeURIComponent(profile.id)}`;
+    try {
+      await Share.share({
+        title: ` ${profile.name || 'YRDLY'} on YRDLY`.trim(),
+        message: `Check out ${profile.name || 'this profile'} on YRDLY!\n${profileUrl}`,
+      });
+    } catch (error) {
+      console.error('Unable to share profile:', error);
+      Alert.alert('Could not share profile', 'Please try again.');
     }
   };
 
@@ -289,7 +314,7 @@ export default function OtherUserProfileScreen() {
           { backgroundColor: theme.colors.DARK, justifyContent: 'center', alignItems: 'center' },
         ]}
       >
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </SafeAreaView>
     );
   }
@@ -298,7 +323,7 @@ export default function OtherUserProfileScreen() {
     return (
       <SafeAreaView style={[stylesheet.container, { backgroundColor: theme.colors.DARK }]}>
         <View style={[stylesheet.header, { borderBottomColor: theme.colors.GLASS_BORDER }]}>
-          <TouchableOpacity onPress={() => router.back()} style={stylesheet.navBtn}>
+          <TouchableOpacity onPress={handleProfileBack} style={stylesheet.navBtn}>
             <Ionicons name="chevron-back" size={24} color={theme.colors.TEXT_PRIMARY} />
           </TouchableOpacity>
           <Text
@@ -321,7 +346,7 @@ export default function OtherUserProfileScreen() {
     return (
       <SafeAreaView style={[stylesheet.container, { backgroundColor: theme.colors.DARK }]}>
         <View style={[stylesheet.header, { borderBottomColor: theme.colors.GLASS_BORDER }]}>
-          <TouchableOpacity onPress={() => router.back()} style={stylesheet.navBtn}>
+          <TouchableOpacity onPress={handleProfileBack} style={stylesheet.navBtn}>
             <Ionicons name="chevron-back" size={24} color={theme.colors.TEXT_PRIMARY} />
           </TouchableOpacity>
           <Text
@@ -400,7 +425,7 @@ export default function OtherUserProfileScreen() {
   return (
     <SafeAreaView style={[stylesheet.container, { backgroundColor: theme.colors.DARK }]}>
       <View style={stylesheet.header}>
-        <TouchableOpacity onPress={() => router.back()} style={stylesheet.navBtn}>
+        <TouchableOpacity onPress={handleProfileBack} style={stylesheet.navBtn}>
           <Ionicons name="chevron-back" size={20} color={theme.colors.TEXT_PRIMARY} />
         </TouchableOpacity>
         <Text
@@ -410,7 +435,13 @@ export default function OtherUserProfileScreen() {
         </Text>
         <TouchableOpacity
           onPress={() => {
-            if (isOwnProfile) return;
+            if (isOwnProfile) {
+              Alert.alert('Profile options', '', [
+                { text: 'Share profile', onPress: handleShareProfile },
+                { text: 'Cancel', style: 'cancel' },
+              ]);
+              return;
+            }
             Alert.alert('Options', '', [
               {
                 text: 'Block User',
@@ -427,22 +458,20 @@ export default function OtherUserProfileScreen() {
                       .insert({ blocker_id: currentProfile.id, blocked_id: profile.id });
                     Alert.alert('User blocked');
                     router.back();
-                  } catch (e) {}
+                  } catch {
+                    Alert.alert('Error', 'Failed to block user. Please try again.');
+                  }
                 },
               },
               {
                 text: 'Report User',
                 style: 'destructive',
-                onPress: async () => {
-                  try {
-                    if (!currentProfile) return;
-                    await supabase.from('reports').insert({
-                      reporter_id: currentProfile.id,
-                      reported_user_id: profile.id,
-                      reason: 'Inappropriate profile',
-                    });
-                    Alert.alert('User reported');
-                  } catch (e) {}
+                onPress: () => {
+                  if (!currentProfile) return;
+                  router.push({
+                    pathname: '/settings/report',
+                    params: { reported_user_id: profile.id },
+                  });
                 },
               },
               { text: 'Cancel', style: 'cancel' },
@@ -480,7 +509,7 @@ export default function OtherUserProfileScreen() {
               <Text style={stylesheet.heroHandle}>@{profile.username || 'user'}</Text>
 
               <View style={stylesheet.locationRow}>
-                <Ionicons name="location" size={12} color={theme.colors.G} />
+                <Ionicons name="location" size={12} color={theme.colors.ACTION} />
                 <Text style={stylesheet.locationTxt}>
                   {[
                     profile.home_ward || profile.location?.ward,
@@ -563,6 +592,32 @@ export default function OtherUserProfileScreen() {
                 )}
               </TouchableOpacity>
 
+              <TouchableOpacity
+                style={[
+                  stylesheet.btnAction,
+                  {
+                    backgroundColor: theme.colors.SURFACE,
+                    borderColor: theme.colors.GLASS_BORDER,
+                    borderWidth: 1,
+                  },
+                ]}
+                onPress={handleShareProfile}
+                accessibilityRole="button"
+                accessibilityLabel="Share profile"
+              >
+                <Ionicons
+                  name="share-outline"
+                  size={16}
+                  color={theme.colors.TEXT_PRIMARY}
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={[stylesheet.btnActionTxt, { color: theme.colors.TEXT_PRIMARY }]}>
+                  Share
+                </Text>
+              </TouchableOpacity>
+
+              
+
               {isFollowing && isFollower && (
                 <TouchableOpacity
                   style={[
@@ -615,8 +670,7 @@ export default function OtherUserProfileScreen() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: '100%' }}>
               {mediaPosts.length > 0 ? (
                 mediaPosts.map((post) => {
-                  const TARGET_TILE_WIDTH = 120;
-                  const numColumns = Math.max(3, Math.floor(windowWidth / TARGET_TILE_WIDTH));
+                  const numColumns = 3;
                   return (
                     <ProfilePostGridItem
                       key={post.id}
@@ -856,11 +910,11 @@ export default function OtherUserProfileScreen() {
                         </View>
                         {review.verified_purchase && (
                           <View style={stylesheet.verifiedBadge}>
-                            <Feather name="check-circle" size={12} color={theme.colors.G} />
+                            <Feather name="check-circle" size={12} color={theme.colors.ACTION} />
                             <Text
                               style={[
                                 stylesheet.verifiedText,
-                                { color: theme.colors.G, fontFamily: 'Inter' },
+                                { color: theme.colors.ACTION, fontFamily: 'Inter' },
                               ]}
                             >
                               Verified
@@ -984,9 +1038,11 @@ const _stylesheet = StyleSheet.create((theme) => ({
   statBtn: { alignItems: 'center' },
   statV: { fontSize: 18, fontFamily: 'Outfit-Bold', color: theme.colors.TEXT_PRIMARY },
   statL: { fontSize: 11, fontFamily: 'Inter-Regular', color: theme.colors.LABEL },
-  actionRow: { flexDirection: 'row', gap: 12 },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   btnAction: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '45%',
+    minWidth: 120,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1035,3 +1091,12 @@ const _stylesheet = StyleSheet.create((theme) => ({
   verifiedText: { fontSize: 11, fontWeight: 'bold', marginLeft: 4 },
   reviewComment: { fontSize: 14, lineHeight: 20, marginTop: 4 },
 }));
+
+
+export default function OtherUserProfileScreen() {
+  return (
+    <ErrorBoundary screenName="Profile">
+      <OtherUserProfileContent />
+    </ErrorBoundary>
+  );
+}

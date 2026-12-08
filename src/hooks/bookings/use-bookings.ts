@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
-import { BookingService, TimeSlot } from '@/lib/bookings/booking-service';
-import { ServiceOffering, ProviderAvailability, AvailabilityException, Booking } from '@/types';
+import { useState,useEffect,useCallback,useRef } from 'react';
+import { BookingService,TimeSlot } from '@/lib/bookings/booking-service';
+import { ServiceOffering,ProviderAvailability,AvailabilityException,Booking } from '@/types';
 
 export function useServiceOfferings(businessId?: string) {
   const [offerings, setOfferings] = useState<ServiceOffering[]>([]);
@@ -68,44 +68,62 @@ export function useAvailableSlots(
   businessId?: string,
   serviceId?: string,
   dateString?: string,
-  staffId?: string | null
+  staffId?: string | null,
+  excludeBookingId?: string
 ) {
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [loading, setLoading] = useState(false);
 
+  const [error, setError] = useState<string | null>(null);
+  const revision = useRef(0);
+
   const fetchSlots = useCallback(async () => {
+    const request = ++revision.current;
+    setError(null);
     if (!businessId || !serviceId || !dateString) {
       setSlots([]);
+      setLoading(false);
       return;
     }
     try {
       setLoading(true);
+      setSlots([]);
       const data = await BookingService.getAvailableSlots(
         businessId,
         serviceId,
         dateString,
-        staffId
+        staffId ?? null,
+        excludeBookingId
       );
-      setSlots(data);
+      if (request === revision.current) setSlots(data);
     } catch (err) {
+      if (request === revision.current)
+        setError(
+          err instanceof Error ? err.message : 'Could not load this information. Please try again.'
+        );
       console.error('Error fetching slots:', err);
     } finally {
-      setLoading(false);
+      if (request === revision.current) setLoading(false);
     }
-  }, [businessId, serviceId, dateString, staffId]);
+  }, [businessId, serviceId, dateString, staffId, excludeBookingId]);
 
   useEffect(() => {
-    fetchSlots();
+    void fetchSlots();
+    return () => {
+      revision.current++;
+    };
   }, [fetchSlots]);
 
-  return { slots, loading, refresh: fetchSlots };
+  return { slots, loading, error, refresh: fetchSlots };
 }
 
 export function useCustomerBookings(customerId?: string) {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchBookings = useCallback(async () => {
+    setError(null);
     if (!customerId) {
       setBookings([]);
       setLoading(false);
@@ -116,6 +134,7 @@ export function useCustomerBookings(customerId?: string) {
       const data = await BookingService.getCustomerBookings(customerId);
       setBookings(data);
     } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load bookings. Please try again.');
       console.error('Error fetching customer bookings:', err);
     } finally {
       setLoading(false);
@@ -126,14 +145,16 @@ export function useCustomerBookings(customerId?: string) {
     fetchBookings();
   }, [fetchBookings]);
 
-  return { bookings, loading, refresh: fetchBookings };
+  return { bookings, loading, error, refresh: fetchBookings };
 }
 
 export function useBusinessBookings(businessId?: string) {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchBookings = useCallback(async () => {
+    setError(null);
     if (!businessId) {
       setBookings([]);
       setLoading(false);
@@ -144,6 +165,7 @@ export function useBusinessBookings(businessId?: string) {
       const data = await BookingService.getBusinessBookings(businessId);
       setBookings(data);
     } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load bookings. Please try again.');
       console.error('Error fetching business bookings:', err);
     } finally {
       setLoading(false);
@@ -154,5 +176,5 @@ export function useBusinessBookings(businessId?: string) {
     fetchBookings();
   }, [fetchBookings]);
 
-  return { bookings, loading, refresh: fetchBookings };
+  return { bookings, loading, error, refresh: fetchBookings };
 }

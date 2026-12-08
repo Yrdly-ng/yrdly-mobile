@@ -119,6 +119,7 @@ export default function ManageAvailabilityScreen() {
       await BookingService.setAvailabilityException({
         business_id: id!,
         date: blackoutDate.trim(),
+        staff_id: selectedStaffId,
         is_blackout: true,
         reason: blackoutReason.trim() || 'Holiday / Unavailable',
       });
@@ -155,7 +156,7 @@ export default function ManageAvailabilityScreen() {
             disabled={saving || loading}
           >
             {saving ? (
-              <ActivityIndicator size="small" color={theme.colors.G} />
+              <ActivityIndicator size="small" color={theme.colors.ACTION} />
             ) : (
               <Text style={s.saveHeaderText}>Save</Text>
             )}
@@ -164,7 +165,7 @@ export default function ManageAvailabilityScreen() {
 
         {loading ? (
           <View style={s.center}>
-            <ActivityIndicator size="large" color={theme.colors.G} />
+            <ActivityIndicator size="large" color={theme.colors.ACTION} />
           </View>
         ) : (
           <ScrollView
@@ -332,17 +333,19 @@ export default function ManageAvailabilityScreen() {
             {exceptions.length === 0 && (
               <Text style={businessUI.muted}>No days off added. Your weekly hours apply.</Text>
             )}
-            {exceptions.map((exc) => (
-              <View key={exc.id} style={s.excCard}>
-                <View>
-                  <Text style={s.excDate}>{exc.date}</Text>
-                  {!!exc.reason && <Text style={s.excReason}>{exc.reason}</Text>}
+            {exceptions
+              .filter((exc) => (exc.staff_id ?? null) === selectedStaffId)
+              .map((exc) => (
+                <View key={exc.id} style={s.excCard}>
+                  <View>
+                    <Text style={s.excDate}>{exc.date}</Text>
+                    {!!exc.reason && <Text style={s.excReason}>{exc.reason}</Text>}
+                  </View>
+                  <View style={s.blackoutBadge}>
+                    <Text style={s.blackoutBadgeText}>Closed</Text>
+                  </View>
                 </View>
-                <View style={s.blackoutBadge}>
-                  <Text style={s.blackoutBadgeText}>Closed</Text>
-                </View>
-              </View>
-            ))}
+              ))}
           </ScrollView>
         )}
       </KeyboardAvoidingView>
@@ -377,7 +380,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.TEXT_PRIMARY,
   },
   saveHeaderBtn: { minHeight: 44, minWidth: 52, justifyContent: 'center', alignItems: 'center' },
-  saveHeaderText: { fontSize: 16, fontWeight: '700', color: theme.colors.G },
+  saveHeaderText: { fontSize: 16, fontWeight: '700', color: theme.colors.ACTION },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   content: { padding: 20, paddingBottom: 48 },
   sectionTitle: {

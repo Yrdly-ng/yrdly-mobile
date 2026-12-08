@@ -1,6 +1,6 @@
-import { isPaidPrice, MINIMUM_PRICE_MESSAGE } from '@/lib/marketplace/price-policy';
+import { isPaidPrice,MINIMUM_PRICE_MESSAGE } from '@/lib/marketplace/price-policy';
 import { supabase } from '../supabase/supabase';
-import type { QuoteRequest, QuoteMessage } from '../../types/index';
+import type { QuoteRequest,QuoteMessage } from '../../types/index';
 
 export class QuoteService {
   static async createQuoteRequest(p: {

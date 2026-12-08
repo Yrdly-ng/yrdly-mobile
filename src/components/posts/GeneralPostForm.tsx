@@ -119,8 +119,8 @@ export function GeneralPostForm({
                 ]}
                 onPress={onCategoryChange}
               >
-                <Text style={[stylesheet.pillTxt, { color: theme.colors.G }]}>General</Text>
-                <Ionicons name="chevron-down" size={11} color={theme.colors.G} />
+                <Text style={[stylesheet.pillTxt, { color: theme.colors.ACTION }]}>General</Text>
+                <Ionicons name="chevron-down" size={11} color={theme.colors.ACTION} />
               </TouchableOpacity>
               {showCategoryMenu && (
                 <View
@@ -158,9 +158,9 @@ export function GeneralPostForm({
             <Ionicons
               name={values.visibility === 'private' ? 'lock-closed-outline' : 'globe-outline'}
               size={11}
-              color={theme.colors.G}
+              color={theme.colors.ACTION}
             />
-            <Text style={[stylesheet.sub, { color: theme.colors.G }]}>
+            <Text style={[stylesheet.sub, { color: theme.colors.ACTION }]}>
               {values.visibility === 'private' ? 'Private' : 'Public'}
             </Text>
           </View>
@@ -286,7 +286,7 @@ export function GeneralPostForm({
           <Ionicons
             name={values.visibility === 'private' ? 'lock-closed-outline' : 'globe-outline'}
             size={18}
-            color={theme.colors.G}
+            color={theme.colors.ACTION}
           />
         </View>
         <View style={{ flex: 1, marginLeft: 12 }}>
@@ -298,10 +298,10 @@ export function GeneralPostForm({
           </Text>
         </View>
         <View style={[stylesheet.visPill, { borderColor: theme.colors.G }]}>
-          <Text style={[stylesheet.visPillTxt, { color: theme.colors.G }]}>
+          <Text style={[stylesheet.visPillTxt, { color: theme.colors.ACTION }]}>
             {values.visibility === 'private' ? 'Private' : 'Public'}
           </Text>
-          <Ionicons name="swap-vertical" size={12} color={theme.colors.G} />
+          <Ionicons name="swap-vertical" size={12} color={theme.colors.ACTION} />
         </View>
       </TouchableOpacity>
 

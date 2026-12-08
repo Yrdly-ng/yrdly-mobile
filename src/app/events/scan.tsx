@@ -87,7 +87,7 @@ export default function TicketScannerScreen() {
     return (
       <SafeAreaView style={[stylesheet.container, { backgroundColor: theme.colors.DARK }]}>
         <View style={stylesheet.noPermBox}>
-          <Ionicons name="calendar-outline" size={42} color={theme.colors.G} />
+          <Ionicons name="calendar-outline" size={42} color={theme.colors.ACTION} />
           <Text style={[stylesheet.noPermText, { color: theme.colors.TEXT_PRIMARY }]}>
             Choose an event to check in guests
           </Text>
@@ -248,7 +248,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
   },
   backBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   title: { fontSize: 18, fontFamily: 'Outfit-Bold' },
-  eyebrow: { fontFamily: 'Inter-Bold', color: theme.colors.G, fontSize: 11, letterSpacing: 1.8 },
+  eyebrow: { fontFamily: 'Inter-Bold', color: theme.colors.ACTION, fontSize: 11, letterSpacing: 1.8 },
   introTitle: {
     fontFamily: 'Outfit-Bold',
     fontSize: 30,

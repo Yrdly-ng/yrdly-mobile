@@ -1,18 +1,18 @@
 import { businessScreenStyles as businessUI } from '../../components/businesses/business-screen-styles';
-import React, { useState } from 'react';
+import React,{ useState } from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  ActivityIndicator,
-  Alert,
-  Platform,
+View,
+Text,
+ScrollView,
+TouchableOpacity,
+TextInput,
+ActivityIndicator,
+Alert,
+Platform,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import { useLocalSearchParams,useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/use-supabase-auth';
@@ -50,6 +50,7 @@ export default function CreateBookingScreen() {
   const [selectedDate, setSelectedDate] = useState(dates[0].isoDate);
   const [selectedSlotTime, setSelectedSlotTime] = useState<string | null>(null);
   const [staffList, setStaffList] = useState<any[]>([]);
+  const [requiresStaff, setRequiresStaff] = useState(false);
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -60,12 +61,12 @@ export default function CreateBookingScreen() {
   const [detailsError, setDetailsError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
-  const { slots, loading: slotsLoading } = useAvailableSlots(
-    businessId,
-    serviceId,
-    selectedDate,
-    selectedStaffId
-  );
+  const {
+    slots,
+    loading: slotsLoading,
+    error: slotsError,
+    refresh: refreshSlots,
+  } = useAvailableSlots(businessId, serviceId, selectedDate, selectedStaffId);
 
   React.useEffect(() => {
     const fetchDetails = async () => {
@@ -90,6 +91,11 @@ export default function CreateBookingScreen() {
           (st: any) => st.is_active && (assignedSet.size === 0 || assignedSet.has(st.id))
         );
         setStaffList(eligible);
+        setRequiresStaff(assignedSet.size > 0);
+        if (assignedSet.size > 0) {
+          setSelectedStaffId(eligible[0]?.id || null);
+          setSelectedSlotTime(null);
+        }
       } catch (err) {
         console.error('Error fetching booking details:', err);
         setDetailsError('We could not load this service. Please try again.');
@@ -109,6 +115,7 @@ export default function CreateBookingScreen() {
     if (
       !selectedSlotTime ||
       slotsLoading ||
+      slotsError ||
       !slots.some((slot) => slot.time === selectedSlotTime && slot.available)
     ) {
       return Alert.alert('Select Time', 'Please choose an available appointment slot');
@@ -138,19 +145,10 @@ export default function CreateBookingScreen() {
           serviceName: service.name,
           appointmentTime: selectedSlotTime,
           bookingId: newBooking.id,
-        });
+        }).catch((error) => console.error('Booking notification failed:', error));
       }
 
-      Alert.alert(
-        'Booking Requested',
-        'Your booking request has been submitted! The service provider will review and confirm.',
-        [
-          {
-            text: 'View My Bookings',
-            onPress: () => router.replace('/bookings' as any),
-          },
-        ]
-      );
+      router.replace(`/bookings/${newBooking.id}` as any);
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to submit booking request');
     } finally {
@@ -162,7 +160,7 @@ export default function CreateBookingScreen() {
     return (
       <SafeAreaView style={s.container}>
         <View style={s.center}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       </SafeAreaView>
     );
@@ -258,26 +256,30 @@ export default function CreateBookingScreen() {
           {/* Staff Selector (Optional) */}
           {staffList.length > 0 && (
             <View style={{ marginBottom: 16 }}>
-              <Text style={s.sectionTitle}>Choose your professional · optional</Text>
+              <Text style={s.sectionTitle}>
+                Choose your professional{requiresStaff ? '' : ' · optional'}
+              </Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={s.datesRow}
               >
-                <TouchableOpacity
-                  style={[s.dateChip, selectedStaffId === null && s.dateChipSelected]}
-                  onPress={() => {
-                    setSelectedStaffId(null);
-                    setSelectedSlotTime(null);
-                  }}
-                >
-                  <Text style={[s.dateDayTxt, selectedStaffId === null && s.dateDayTxtSelected]}>
-                    Any
-                  </Text>
-                  <Text style={[s.dateNumTxt, selectedStaffId === null && s.dateNumTxtSelected]}>
-                    Staff
-                  </Text>
-                </TouchableOpacity>
+                {!requiresStaff && (
+                  <TouchableOpacity
+                    style={[s.dateChip, selectedStaffId === null && s.dateChipSelected]}
+                    onPress={() => {
+                      setSelectedStaffId(null);
+                      setSelectedSlotTime(null);
+                    }}
+                  >
+                    <Text style={[s.dateDayTxt, selectedStaffId === null && s.dateDayTxtSelected]}>
+                      No specific
+                    </Text>
+                    <Text style={[s.dateNumTxt, selectedStaffId === null && s.dateNumTxtSelected]}>
+                      Staff
+                    </Text>
+                  </TouchableOpacity>
+                )}
                 {staffList.map((st) => {
                   const isSel = st.id === selectedStaffId;
                   return (
@@ -337,7 +339,18 @@ export default function CreateBookingScreen() {
           {/* Slot Picker */}
           <Text style={s.sectionTitle}>02 · Find a time</Text>
           {slotsLoading ? (
-            <ActivityIndicator size="small" color={theme.colors.G} style={{ marginVertical: 20 }} />
+            <ActivityIndicator size="small" color={theme.colors.ACTION} style={{ marginVertical: 20 }} />
+          ) : slotsError ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => {
+                setSelectedSlotTime(null);
+                void refreshSlots();
+              }}
+              style={s.noSlotsBox}
+            >
+              <Text style={s.noSlotsTxt}>Could not load appointment times. Tap to try again.</Text>
+            </TouchableOpacity>
           ) : slots.length === 0 ? (
             <View style={s.noSlotsBox}>
               <Text style={s.noSlotsTxt}>No times available. Try another day or professional.</Text>
@@ -460,7 +473,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     borderRadius: 6,
   },
   metaTxt: { fontSize: 12, color: theme.colors.LABEL },
-  priceTxt: { fontSize: 13, fontWeight: '700', color: theme.colors.G },
+  priceTxt: { fontSize: 13, fontWeight: '700', color: theme.colors.ACTION },
   flagWarningCard: {
     flexDirection: 'row',
     alignItems: 'center',

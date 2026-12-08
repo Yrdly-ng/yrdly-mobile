@@ -1,5 +1,6 @@
 import { supabase } from '../supabase/supabase';
 import { AuthService } from '../auth/auth-service';
+import { api } from '../network/api';
 
 export interface Alert {
   id: string;
@@ -34,36 +35,6 @@ export interface CreateAlertData extends Omit<
 
 export class AlertService {
   /**
-   * Fetches the most recent active alert.
-   */
-  static async getActiveAlert(): Promise<Alert | null> {
-    try {
-      const { data, error } = await supabase
-        .from('alerts')
-        .select('*')
-        .eq('is_resolved', false)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (error) {
-        console.error('Error fetching active alert:', error);
-        return null;
-      }
-
-      // Check if it's expired
-      if (data && data.expires_at && new Date(data.expires_at) < new Date()) {
-        return null;
-      }
-
-      return data;
-    } catch (error) {
-      console.error('getActiveAlert error:', error);
-      return null;
-    }
-  }
-
-  /**
    * Fetches all recent active alerts.
    */
   static async getActiveAlerts(): Promise<Alert[]> {
@@ -72,6 +43,8 @@ export class AlertService {
         .from('safety_alerts')
         .select('*')
         .eq('status', 'approved')
+        // Match the web feed: community alerts are visible for 24 hours only.
+        .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
         .order('created_at', { ascending: false });
 
       if (error) {
@@ -90,7 +63,8 @@ export class AlertService {
               severity: alert.severity,
               area: alert.area_name,
               source: 'user',
-              is_resolved: false,
+              is_resolved: Boolean(alert.is_resolved || alert.resolved_at || alert.status === 'resolved'),
+              status: alert.status === 'resolved' ? 'resolved' : 'active',
               created_at: alert.created_at,
               radius_km: 0,
             }) as Alert
@@ -164,15 +138,7 @@ export class AlertService {
         throw new Error('Not authorized to resolve alerts');
       }
 
-      const { error } = await supabase
-        .from('alerts')
-        .update({
-          is_resolved: true,
-          resolved_at: new Date().toISOString(),
-        })
-        .eq('id', alertId);
-
-      if (error) throw error;
+      await api.post('/api/alerts/resolve', { alertId });
       return { error: null };
     } catch (error) {
       console.error('resolveAlert error:', error);

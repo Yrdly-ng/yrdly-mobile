@@ -1,5 +1,10 @@
+import { captureAppError } from '@/lib/telemetry';
+import { useTabBarClearance } from '../../components/navigation/FloatingTabBar';
+import { diagnosticMessage } from '@/lib/telemetry/diagnostics';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { FlashList, useRecyclingState } from '@shopify/flash-list';
+import { localCache } from '@/lib/offline/local-cache';
 import {
   View,
   Text,
@@ -11,7 +16,6 @@ import {
   Dimensions,
   useWindowDimensions,
   Animated,
-  FlatList,
   ActivityIndicator,
   Alert,
   RefreshControl,
@@ -43,6 +47,7 @@ import * as Location from 'expo-location';
 import { LocationPicker, LocationValue } from '../../components/location/LocationPicker';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
 import { EventCard } from '../../components/events/EventCard';
+import { CategoryIcon } from '../../components/discovery/CategoryIcon';
 import { eventScreenStyles as eventUI } from '../../components/events/event-screen-styles';
 import { DiscoverPeopleSection } from '../../components/people/DiscoverPeopleSection';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
@@ -180,7 +185,7 @@ function CategoryDropdown({ category, setCategory, options, theme, label = 'Cate
                         {opt}
                       </Text>
                       {category === opt && (
-                        <Ionicons name="checkmark" size={20} color={theme.colors.G} />
+                        <Ionicons name="checkmark" size={20} color={theme.colors.ACTION} />
                       )}
                     </TouchableOpacity>
                   ))}
@@ -224,6 +229,67 @@ function MarketplaceCover({ item }: { item: Post }) {
   );
 }
 
+
+/**
+ * Discoverable category filters: keep the existing query values, but make
+ * popular categories visible without opening a separate dropdown.
+ */
+function DiscoveryCategoryChips({
+  values,
+  selected,
+  onSelect,
+}: {
+  values: readonly string[];
+  selected: string;
+  onSelect: (value: string) => void;
+}) {
+  const { theme } = useUnistyles();
+  return (
+    <ScrollView
+      horizontal
+      nestedScrollEnabled
+      showsHorizontalScrollIndicator={false}
+      accessibilityLabel="Browse categories"
+      contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingVertical: 4 }}
+    >
+      {values.map((value) => {
+        const active = value === selected;
+        return (
+          <TouchableOpacity
+            key={value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            onPress={() => onSelect(value)}
+            style={{
+              minHeight: 40,
+              borderRadius: 20,
+              paddingHorizontal: 15,
+              justifyContent: 'center',
+              alignItems: 'center',
+              flexDirection: 'row',
+              gap: 7,
+              borderWidth: 1,
+              borderColor: active ? theme.colors.G : theme.colors.GLASS_BORDER,
+              backgroundColor: active ? theme.colors.G : theme.colors.SURFACE,
+            }}
+          >
+            <CategoryIcon category={value} color={active ? '#102110' : theme.colors.TEXT_PRIMARY} size={16} />
+            <Text
+              style={{
+                fontFamily: 'Inter-SemiBold',
+                fontSize: 12,
+                color: active ? '#102110' : theme.colors.TEXT_PRIMARY,
+              }}
+            >
+              {value}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
 // ─── MARKETPLACE SECTION ─────────────────────────────────────────────────────
 function MarketplaceSection({
   currentLoc,
@@ -232,6 +298,7 @@ function MarketplaceSection({
   currentLoc: Location.LocationObject | null;
   search: string;
 }) {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const { width: viewportWidth, fontScale } = useWindowDimensions();
   const columns = viewportWidth < 360 || fontScale >= 1.3 ? 1 : 2;
@@ -360,151 +427,134 @@ function MarketplaceSection({
 
   return (
     <View style={sStylesheet.sectionContainer}>
-      <View
-        style={[
-          sStylesheet.marketplaceToolbar,
-          {
-            paddingHorizontal: 20,
-            paddingRight: 20,
-            justifyContent: 'space-between',
-            flexDirection: 'row',
-            alignItems: 'center',
-          },
-        ]}
-      >
-        <CategoryDropdown
-          category={category}
-          setCategory={setCategory}
-          options={CATS}
-          theme={theme}
-        />
-        <TouchableOpacity style={sStylesheet.filterBtn} onPress={() => setShowFilter(true)}>
-          <Ionicons name="options-outline" size={18} color={theme.colors.MUTED} />
-        </TouchableOpacity>
-      </View>
-
-      {loading ? (
-        <ActivityIndicator color={theme.colors.G} style={{ marginTop: 40 }} />
-      ) : (
-        <FlatList
-          key={columns}
-          data={items}
-          ListHeaderComponent={
-            isCached ? (
+      <FlashList
+        key={columns}
+        data={loading ? [] : items}
+        keyExtractor={(i) => i.id}
+        numColumns={columns}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: tabClearance }}
+        ListHeaderComponent={
+          <View style={{ gap: 12, paddingTop: 12, paddingBottom: 28 }}>
+            <View>
+              <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 23, color: theme.colors.TEXT_PRIMARY }}>
+                Buy & sell nearby
+              </Text>
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.TEXT_SECONDARY, marginTop: 4 }}>
+                Good finds, close to home.
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="List an item for sale"
+                onPress={() => router.push('/create-for-sale' as any)}
+                style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 12 }}
+              >
+                <Ionicons name="add-circle-outline" size={19} color={theme.colors.ACTION} />
+                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: theme.colors.ACTION }}>
+                  List an item
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingBottom: 4 }}>
+              <View style={{ flex: 1 }}>
+                <DiscoveryCategoryChips values={CATS} selected={category} onSelect={setCategory} />
+              </View>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Filter marketplace listings"
+                style={[sStylesheet.filterBtn, { marginRight: 0, marginLeft: 8 }]}
+                onPress={() => setShowFilter(true)}
+              >
+                <Ionicons name="options-outline" size={18} color={theme.colors.TEXT_PRIMARY} />
+              </TouchableOpacity>
+            </View>
+            {isCached ? (
               <Text style={{ color: theme.colors.MUTED, fontSize: 12 }}>
                 Saved listings · prices and availability refresh when connected
               </Text>
-            ) : null
-          }
-          keyExtractor={(i) => i.id}
-          numColumns={columns}
-          showsVerticalScrollIndicator={false}
-          columnWrapperStyle={columns === 2 ? { justifyContent: 'space-between' } : undefined}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100, gap: 16 }}
-          renderItem={({ item }) => {
-            return (
-              <View
-                style={[sStylesheet.marketplaceCard, { width: columns === 1 ? '100%' : '48%' }]}
-              >
-                <TouchableOpacity
-                  onPress={() => router.push(`/marketplace/${item.id}` as any)}
-                  activeOpacity={0.9}
-                  accessibilityRole="link"
-                  accessibilityLabel={[
-                    item.title || item.text || 'Item',
-                    getListingPriceLabel(item.price, formatPrice),
-                    item.condition,
-                    item.user?.name || item.author_name,
-                    item.lga,
-                    item.state,
-                  ]
-                    .filter(Boolean)
-                    .join(', ')}
-                  accessibilityHint="Opens listing details"
-                >
-                  <View style={sStylesheet.marketplaceCardImgWrap}>
-                    <MarketplaceCover item={item} />
-                    {item.condition ? (
-                      <View style={sStylesheet.marketplaceCardCond}>
-                        <Text style={sStylesheet.marketplaceCardCondText}>{item.condition}</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  <Text style={sStylesheet.marketplaceCardTitle} numberOfLines={2}>
-                    {item.title || item.text || 'Item'}
-                  </Text>
-                  <Text style={sStylesheet.marketplaceCardPrice}>
-                    {getListingPriceLabel(item.price, formatPrice)}
-                  </Text>
-                  <View style={sStylesheet.marketplaceCardSeller}>
-                    <View style={sStylesheet.marketplaceCardAvatarWrap}>
-                      {item.user?.avatar_url ? (
-                        <Image
-                          source={{ uri: item.user.avatar_url }}
-                          style={sStylesheet.marketplaceCardAvatar}
-                          contentFit="cover"
-                        />
-                      ) : (
-                        <View
-                          style={[
-                            sStylesheet.marketplaceCardAvatar,
-                            {
-                              backgroundColor: theme.colors.G,
-                              justifyContent: 'center',
-                              alignItems: 'center',
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={{ color: theme.colors.DARK, fontSize: 10, fontWeight: '700' }}
-                          >
-                            {(item.user?.name || item.author_name || 'S').charAt(0).toUpperCase()}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text style={sStylesheet.marketplaceCardArea} numberOfLines={1}>
-                      {item.user?.name || item.author_name || 'Seller'}
-                    </Text>
-                  </View>
-                  {item.lga || item.state ? (
-                    <Text style={[sStylesheet.marketplaceCardArea, { flex: 0 }]} numberOfLines={1}>
-                      {[item.lga, item.state].filter(Boolean).join(', ')}
-                    </Text>
-                  ) : null}
-                </TouchableOpacity>
-                <MarketplaceFavorite item={item} />
-              </View>
-            );
-          }}
-          ListEmptyComponent={
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator color={theme.colors.ACTION} style={{ marginTop: 40 }} />
+          ) : (
             <View style={{ alignItems: 'center', paddingTop: 60, paddingHorizontal: 32 }}>
-              <Text
-                style={{
-                  fontFamily: 'Outfit-Bold',
-                  fontSize: 17,
-                  color: theme.colors.TEXT_PRIMARY,
-                  marginBottom: 12,
-                }}
-              >
+              <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 17, color: theme.colors.TEXT_PRIMARY, marginBottom: 12 }}>
                 Nothing nearby yet
               </Text>
-              <Text
-                style={{
-                  fontFamily: 'Inter-Regular',
-                  fontSize: 14,
-                  color: theme.colors.LABEL,
-                  textAlign: 'center',
-                  lineHeight: 22,
-                  marginBottom: 16,
-                }}
-              >
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: theme.colors.LABEL, textAlign: 'center', lineHeight: 22, marginBottom: 16 }}>
                 Be the first to list something in your neighbourhood.
               </Text>
             </View>
-          }
-        />
-      )}
+          )
+        }
+        renderItem={({ item, index }) => (
+          // FlashList gives each column an equal cell: the card fills it, with a 14pt gutter.
+          <View
+            style={[
+              sStylesheet.marketplaceCard,
+              columns === 2 && (index % 2 === 0 ? { marginRight: 7 } : { marginLeft: 7 }),
+            ]}
+          >
+            <TouchableOpacity
+              onPress={() => {
+                // The listing page opens with this card's data while it loads the rest.
+                localCache.putPost(item);
+                router.push(`/marketplace/${item.id}` as any);
+              }}
+              activeOpacity={0.9}
+              accessibilityRole="link"
+              accessibilityLabel={[
+                item.title || item.text || 'Item',
+                getListingPriceLabel(item.price, formatPrice),
+                item.condition,
+                item.user?.name || item.author_name,
+                item.lga,
+                item.state,
+              ].filter(Boolean).join(', ')}
+              accessibilityHint="Opens listing details"
+            >
+              <View style={sStylesheet.marketplaceCardImgWrap}>
+                <MarketplaceCover item={item} />
+                {item.condition ? (
+                  <View style={sStylesheet.marketplaceCardCond}>
+                    <Text style={sStylesheet.marketplaceCardCondText}>{item.condition}</Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text style={sStylesheet.marketplaceCardTitle} numberOfLines={2}>
+                {item.title || item.text || 'Item'}
+              </Text>
+              <Text style={sStylesheet.marketplaceCardPrice}>
+                {getListingPriceLabel(item.price, formatPrice)}
+              </Text>
+              <View style={sStylesheet.marketplaceCardSeller}>
+                <View style={sStylesheet.marketplaceCardAvatarWrap}>
+                  {item.user?.avatar_url ? (
+                    <Image source={{ uri: item.user.avatar_url }} style={sStylesheet.marketplaceCardAvatar} contentFit="cover" />
+                  ) : (
+                    <View style={[sStylesheet.marketplaceCardAvatar, { backgroundColor: theme.colors.G, justifyContent: 'center', alignItems: 'center' }]}>
+                      <Text style={{ color: theme.colors.DARK, fontSize: 10, fontWeight: '700' }}>
+                        {(item.user?.name || item.author_name || 'S').charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={sStylesheet.marketplaceCardArea} numberOfLines={1}>
+                  {item.user?.name || item.author_name || 'Seller'}
+                </Text>
+              </View>
+              {item.lga || item.state ? (
+                <Text style={[sStylesheet.marketplaceCardArea, { flex: 0 }]} numberOfLines={1}>
+                  {[item.lga, item.state].filter(Boolean).join(', ')}
+                </Text>
+              ) : null}
+            </TouchableOpacity>
+            <MarketplaceFavorite item={item} />
+          </View>
+        )}
+      />
 
       {/* Basic Filter Sheet */}
       <Modal visible={showFilter} transparent animationType="slide">
@@ -725,9 +775,11 @@ function MarketplaceSection({
 
 function CatalogEventCard({ item, router, theme, sStylesheet }: any) {
   const { user } = useAuth();
-  const [saved, setSaved] = useState(false);
+  // Resets when FlashList hands this card another event.
+  const [saved, setSaved] = useRecyclingState(false, [item.id]);
 
   useEffect(() => {
+    let active = true;
     if (user && item.id) {
       supabase
         .from('event_bookmarks')
@@ -735,9 +787,14 @@ function CatalogEventCard({ item, router, theme, sStylesheet }: any) {
         .eq('event_id', item.id)
         .eq('user_id', user.id)
         .maybeSingle()
-        .then(({ data }) => setSaved(!!data));
+        .then(({ data }) => {
+          if (active) setSaved(!!data);
+        });
     }
-  }, [user, item.id]);
+    return () => {
+      active = false;
+    };
+  }, [user, item.id, setSaved]);
 
   const toggleSave = async () => {
     if (!user) return;
@@ -830,6 +887,79 @@ function CatalogEventCard({ item, router, theme, sStylesheet }: any) {
   );
 }
 
+
+/**
+ * Spotlight the soonest actual published event. This is a presentation treatment,
+ * not a paid, promoted or manually verified "featured" designation.
+ */
+function UpcomingEventSpotlight({
+  event,
+  onPress,
+}: {
+  event: any;
+  onPress: () => void;
+}) {
+  const { theme } = useUnistyles();
+  const cover = event.cover_image_url || event.image_urls?.[0];
+  const eventDate = event.start_time
+    ? new Date(event.start_time).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })
+    : 'Date to be announced';
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={`View upcoming event ${event.title || 'Untitled event'}`}
+      onPress={onPress}
+      activeOpacity={0.9}
+      style={{
+        marginHorizontal: 20,
+        marginBottom: 20,
+        height: 238,
+        borderRadius: 20,
+        overflow: 'hidden',
+        backgroundColor: theme.colors.SURFACE_ALT,
+        borderWidth: 1,
+        borderColor: theme.colors.GLASS_BORDER,
+      }}
+    >
+      <Image
+        source={{ uri: cover }}
+        contentFit="cover"
+        style={{ width: '100%', height: '100%' }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          paddingHorizontal: 16,
+          paddingVertical: 15,
+          backgroundColor: 'rgba(10,21,14,0.84)',
+          gap: 5,
+        }}
+      >
+        <Text style={{ color: '#A8F5A1', fontFamily: 'Inter-Bold', fontSize: 10, letterSpacing: 1.2 }}>
+          UP NEXT
+        </Text>
+        <Text
+          numberOfLines={2}
+          style={{ color: '#FFFFFF', fontFamily: 'Outfit-Bold', fontSize: 21 }}
+        >
+          {event.title || 'Upcoming event'}
+        </Text>
+        <Text numberOfLines={1} style={{ color: '#E5F3E7', fontFamily: 'Inter-Regular', fontSize: 12 }}>
+          {[eventDate, event.location_online ? 'Online' : event.location_address]
+            .filter(Boolean).join(' · ')}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
+          <Text style={{ color: '#A8F5A1', fontFamily: 'Inter-SemiBold', fontSize: 12 }}>View event</Text>
+          <Ionicons name="arrow-forward" size={14} color="#A8F5A1" />
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 // ─── EVENTS SECTION ──────────────────────────────────────────────────────────
 function EventsSection({
   currentLoc,
@@ -838,6 +968,7 @@ function EventsSection({
   currentLoc: Location.LocationObject | null;
   search: string;
 }) {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const { activeFilter } = useLocation();
   const router = useRouter();
@@ -847,25 +978,30 @@ function EventsSection({
   const [error, setError] = useState(false);
   const [filter, setFilter] = useState('All');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [seenCategories, setSeenCategories] = useState<string[]>([]);
   useNotificationRouteAcknowledgement(!loading);
-  const filters = ['All', 'Today', 'This Week', 'Weekend', 'Community', 'Music', 'Food', 'Sports'];
+  const filters = Array.from(new Set([
+    'All', 'Today', 'This Week', 'Weekend', 'Community', 'Music', 'Food', 'Sports',
+    ...seenCategories,
+  ]));
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
       async function fetchEvents() {
         setError(false);
-        const today = new Date();
+        const now = new Date();
+        const today = new Date(now);
         today.setHours(0, 0, 0, 0);
         let q = supabase
           .from('events')
           .select('*, ticket_tiers(price, is_visible)')
           .eq('status', 'PUBLISHED')
           .eq('is_archived', false)
-          .gte('start_time', today.toISOString())
+          .or(`end_time.gte.${now.toISOString()},start_time.gte.${now.toISOString()}`)
           .order('start_time', { ascending: true })
           .limit(30);
-        if (['Community', 'Music', 'Food', 'Sports'].includes(filter)) {
+        if (filter !== 'All' && !['Today', 'This Week', 'Weekend'].includes(filter)) {
           q = q.ilike('category', `%${filter}%`);
         } else if (filter === 'Today') {
           const end = new Date(today);
@@ -882,7 +1018,9 @@ function EventsSection({
           if (today.getDay() === 0) saturday.setTime(today.getTime());
           const monday = new Date(saturday);
           monday.setDate(saturday.getDate() + (today.getDay() === 0 ? 1 : 2));
-          q = q.gte('start_time', saturday.toISOString()).lt('start_time', monday.toISOString());
+          q = q
+            .or(`end_time.gte.${saturday.toISOString()},start_time.gte.${saturday.toISOString()}`)
+            .lt('start_time', monday.toISOString());
         }
         if (activeFilter?.ward) q = q.eq('ward', activeFilter.ward);
         else if (activeFilter?.lga) q = q.eq('lga', activeFilter.lga);
@@ -892,7 +1030,17 @@ function EventsSection({
           const { data, error: fetchError } = await q;
           if (!active) return;
           if (fetchError) setError(true);
-          else setEvents(data || []);
+          else {
+            setEvents(data || []);
+            if (filter === 'All' && data?.length) {
+              const publishedCategories = data
+                .map((item) => typeof item.category === 'string' ? item.category.trim() : '')
+                .filter(Boolean);
+              setSeenCategories((previous) =>
+                Array.from(new Set([...previous, ...publishedCategories])).sort()
+              );
+            }
+          }
         } catch {
           if (active) setError(true);
         } finally {
@@ -913,13 +1061,19 @@ function EventsSection({
     setRefreshing(true);
     setRefreshKey((value) => value + 1);
   };
+  // No promoted claim: show an actual event only, in chronological order.
+  const showSpotlight =
+    !search.trim() &&
+    filter === 'All' &&
+    !error &&
+    !!(events[0]?.cover_image_url || events[0]?.image_urls?.[0]);
   return (
     <View style={eventUI.page}>
-      <FlatList
-        data={events}
+      <FlashList
+        data={showSpotlight ? events.slice(1) : events}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 110 }}
+        contentContainerStyle={{ paddingBottom: tabClearance }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={retry} tintColor={theme.colors.G} />
         }
@@ -951,6 +1105,14 @@ function EventsSection({
                 <TouchableOpacity
                   accessibilityRole="button"
                   style={eventUI.secondaryButton}
+                  onPress={() => router.push('/events/team' as any)}
+                >
+                  <Ionicons name="people-outline" size={17} color={theme.colors.TEXT_PRIMARY} />
+                  <Text style={eventUI.secondaryButtonText}>Assigned events</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={eventUI.secondaryButton}
                   onPress={() => router.push('/create-event' as any)}
                 >
                   <Ionicons name="add" size={17} color={theme.colors.TEXT_PRIMARY} />
@@ -969,30 +1131,39 @@ function EventsSection({
                   accessibilityRole="button"
                   accessibilityState={{ selected: filter === option }}
                   onPress={() => {
+                    if (filter === option) return;
                     setFilter(option);
                     setLoading(true);
                     setEvents([]);
                   }}
                   style={[
                     eventUI.chip,
+                    { flexDirection: 'row', gap: 7, alignItems: 'center' },
                     filter === option && {
                       backgroundColor: theme.colors.G,
                       borderColor: theme.colors.G,
                     },
                   ]}
                 >
+                  <CategoryIcon category={option} size={16} color={filter === option ? '#102110' : theme.colors.TEXT_PRIMARY} />
                   <Text style={[eventUI.chipText, filter === option && { color: '#102110' }]}>
                     {option}
                   </Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
+            {showSpotlight && (
+              <UpcomingEventSpotlight
+                event={events[0]}
+                onPress={() => router.push(`/events/${events[0].id}` as any)}
+              />
+            )}
             <View style={{ paddingHorizontal: 20, paddingBottom: 16 }}>
               <Text style={eventUI.sectionTitle}>
                 {search.trim()
                   ? 'Your search results'
                   : filter === 'All'
-                    ? 'Coming up near you'
+                    ? showSpotlight ? 'More events near you' : 'Coming up near you'
                     : filter}
               </Text>
               <Text style={eventUI.sectionHint}>
@@ -1015,10 +1186,10 @@ function EventsSection({
           </>
         }
         ListEmptyComponent={
-          loading ? (
+          events.length > 0 ? null : loading ? (
             <ActivityIndicator
               accessibilityLabel="Loading events"
-              color={theme.colors.G}
+              color={theme.colors.ACTION}
               style={{ padding: 40 }}
             />
           ) : error ? null : (
@@ -1066,6 +1237,8 @@ function EventsSection({
 // ─── PLACES SECTION ──────────────────────────────────────────────────────────
 let placesChannelGeneration = 0;
 
+const PlaceGap = () => <View style={{ height: 18 }} />;
+
 function PlacesSection({
   currentLoc,
   search,
@@ -1073,6 +1246,7 @@ function PlacesSection({
   currentLoc: Location.LocationObject | null;
   search: string;
 }) {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const sStylesheet = stylesheet;
   const { activeFilter } = useLocation();
@@ -1149,65 +1323,62 @@ function PlacesSection({
 
   return (
     <View style={sStylesheet.sectionContainer}>
-      <View style={sStylesheet.placesHeader}>
-        <Text style={businessUI.eyebrow}>THE LOCAL DIRECTORY</Text>
-        <Text style={businessUI.title}>Good things. Close to home.</Text>
-        <Text style={businessUI.subtitle}>
-          Find your next favourite shop, service or everyday essential.
-        </Text>
-        <View style={sStylesheet.placesFilterRow}>
-          <CategoryDropdown
-            category={category}
-            setCategory={setCategory}
-            options={PLACE_CATS}
-            theme={theme}
-            label="Category"
-          />
-          <Text style={businessUI.sectionHint}>
-            {category === 'All' ? 'All categories' : category}
-          </Text>
-        </View>
-      </View>
-      {loading ? (
-        <ActivityIndicator
-          accessibilityLabel="Loading businesses"
-          color={theme.colors.G}
-          style={{ marginTop: 40 }}
-        />
-      ) : (
-        <FlatList
-          data={businesses}
-          keyExtractor={(item) => item.id}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100, gap: 18 }}
-          ListHeaderComponent={
-            <View style={{ gap: 10 }}>
-              <View style={businessUI.sectionHeader}>
-                <Text style={businessUI.sectionTitle}>
-                  {search ? 'Search results' : 'Explore businesses'}
-                </Text>
-                <Text style={businessUI.sectionHint}>{businesses.length} shown</Text>
-              </View>
-              {businessesCached && (
-                <Text style={businessUI.sectionHint}>
-                  Saved businesses · details refresh when connected
-                </Text>
-              )}
-              {placesError && (
-                <View style={businessUI.notice}>
-                  <Text style={businessUI.noticeText}>{placesError}</Text>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    style={businessUI.secondaryButton}
-                    onPress={() => setReloadKey((key) => key + 1)}
-                  >
-                    <Text style={businessUI.secondaryButtonText}>Try again</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
+      <FlashList
+        data={loading ? [] : businesses}
+        keyExtractor={(item) => item.id}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: tabClearance }}
+        ItemSeparatorComponent={PlaceGap}
+        ListHeaderComponent={
+          <View style={{ gap: 10, paddingBottom: 18 }}>
+            <View style={[sStylesheet.placesHeader, { paddingHorizontal: 0 }]}>
+              <Text style={businessUI.eyebrow}>THE LOCAL DIRECTORY</Text>
+              <Text style={businessUI.title}>Good things. Close to home.</Text>
+              <Text style={businessUI.subtitle}>
+                Find your next favourite shop, service or everyday essential.
+              </Text>
+              <Text style={[businessUI.sectionHint, { marginTop: 4 }]}>
+                Browse by category
+              </Text>
             </View>
-          }
-          ListEmptyComponent={
+            <View style={{ marginHorizontal: -20 }}>
+              <DiscoveryCategoryChips values={PLACE_CATS} selected={category} onSelect={setCategory} />
+            </View>
+            <View style={{ height: 2 }}>
+            </View>
+            <View style={businessUI.sectionHeader}>
+              <Text style={businessUI.sectionTitle}>
+                {search ? 'Search results' : 'Explore businesses'}
+              </Text>
+              <Text style={businessUI.sectionHint}>{businesses.length} shown</Text>
+            </View>
+            {businessesCached && (
+              <Text style={businessUI.sectionHint}>
+                Saved businesses · details refresh when connected
+              </Text>
+            )}
+            {placesError && (
+              <View style={businessUI.notice}>
+                <Text style={businessUI.noticeText}>{placesError}</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={businessUI.secondaryButton}
+                  onPress={() => setReloadKey((key) => key + 1)}
+                >
+                  <Text style={businessUI.secondaryButtonText}>Try again</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        }
+        ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator
+              accessibilityLabel="Loading businesses"
+              color={theme.colors.ACTION}
+              style={{ marginTop: 40 }}
+            />
+          ) : (
             <View style={businessUI.empty}>
               <Ionicons name="storefront-outline" size={38} color={theme.colors.TEXT_SECONDARY} />
               <Text style={businessUI.emptyTitle}>Your next find is out there</Text>
@@ -1224,83 +1395,100 @@ function PlacesSection({
                 </TouchableOpacity>
               )}
             </View>
-          }
-          renderItem={({ item }) => {
-            const location = getBusinessLocation(item.location, item.lga, item.state);
-            const rating = getBusinessRating(item.rating, item.review_count);
-            const latitude = item.lat ?? item.location?.geopoint?.latitude;
-            const longitude = item.lng ?? item.location?.geopoint?.longitude;
-            const distance =
-              currentLoc && Number.isFinite(latitude) && Number.isFinite(longitude)
-                ? getDistanceStr(
-                    currentLoc.coords.latitude,
-                    currentLoc.coords.longitude,
-                    latitude,
-                    longitude
-                  )
-                : null;
-            return (
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={`View ${item.name}, ${item.category || getBusinessModeLabel(item.mode)}`}
-                style={sStylesheet.placeRow}
-                onPress={() => router.push(`/businesses/${item.id}` as any)}
-                activeOpacity={0.88}
-              >
-                <View style={sStylesheet.placePhotoWrap}>
-                  <BusinessImage
-                    uri={item.cover_image || item.image_urls?.[0] || item.logo_url || item.logo}
-                    style={sStylesheet.placePhoto}
-                    contentFit="cover"
-                  />
-                  <View style={sStylesheet.placeModeBadge}>
-                    <Text style={sStylesheet.placeModeText}>{getBusinessModeLabel(item.mode)}</Text>
-                  </View>
+          )
+        }
+        renderItem={({ item }) => {
+          const location = getBusinessLocation(item.location, item.lga, item.state);
+          const rating = getBusinessRating(item.rating, item.review_count);
+          const latitude = item.lat ?? item.location?.geopoint?.latitude;
+          const longitude = item.lng ?? item.location?.geopoint?.longitude;
+          const distance =
+            currentLoc && Number.isFinite(latitude) && Number.isFinite(longitude)
+              ? getDistanceStr(
+                  currentLoc.coords.latitude,
+                  currentLoc.coords.longitude,
+                  latitude,
+                  longitude
+                )
+              : null;
+          return (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`View ${item.name}, ${item.category || getBusinessModeLabel(item.mode)}`}
+              style={sStylesheet.placeRow}
+              onPress={() => router.push(`/businesses/${item.id}` as any)}
+              activeOpacity={0.88}
+            >
+              <View style={sStylesheet.placePhotoWrap}>
+                <BusinessImage
+                  uri={item.cover_image || item.image_urls?.[0] || item.logo_url || item.logo}
+                  style={sStylesheet.placePhoto}
+                  contentFit="cover"
+                />
+                <View style={sStylesheet.placeModeBadge}>
+                  <Text style={sStylesheet.placeModeText} numberOfLines={2} ellipsizeMode="tail">
+                    {getBusinessModeLabel(item.mode)}
+                  </Text>
                 </View>
-                <View style={sStylesheet.placeInfo}>
-                  <Text style={sStylesheet.placeCategory}>
+              </View>
+              <View style={sStylesheet.placeInfo}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <CategoryIcon category={item.category} size={14} color={theme.colors.TEXT_SECONDARY} />
+                  <Text style={sStylesheet.placeCategory} numberOfLines={1}>
                     {item.category || 'Independent business'}
                   </Text>
-                  <View style={sStylesheet.placeTitleRow}>
-                    <Text style={sStylesheet.placeName} numberOfLines={2}>
-                      {item.name}
-                    </Text>
-                    {(item as any).phone_verified && <VerifiedBadge size={17} />}
-                    <Ionicons name="arrow-forward" size={20} color={theme.colors.TEXT_PRIMARY} />
-                  </View>
-                  {!!item.description && (
-                    <Text style={sStylesheet.placeDescription} numberOfLines={2}>
-                      {item.description}
-                    </Text>
-                  )}
-                  {(location || distance || rating) && (
-                    <View style={sStylesheet.placeMetaRow}>
-                      {(location || distance) && (
-                        <View style={[sStylesheet.placeMetaItem, { flex: 1 }]}>
-                          <Ionicons
-                            name="location-outline"
-                            size={14}
-                            color={theme.colors.TEXT_SECONDARY}
-                          />
-                          <Text style={[sStylesheet.placeDistText, { flex: 1 }]} numberOfLines={1}>
-                            {distance || location}
-                          </Text>
-                        </View>
-                      )}
-                      {rating && (
-                        <View style={sStylesheet.placeMetaItem}>
-                          <Ionicons name="star" size={13} color={theme.colors.GOLD} />
-                          <Text style={sStylesheet.placeRating}>{rating}</Text>
-                        </View>
-                      )}
+                </View>
+                <View style={sStylesheet.placeTitleRow}>
+                  <Text style={sStylesheet.placeName} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                  {(item as any).phone_verified && (
+                    <View accessibilityLabel="Phone number verified" style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                      <Ionicons name="call-outline" size={13} color={theme.colors.ACTION} />
+                      <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-Medium', fontSize: 10 }}>
+                        Phone verified
+                      </Text>
                     </View>
                   )}
                 </View>
-              </TouchableOpacity>
-            );
-          }}
-        />
-      )}
+                {!!item.description && (
+                  <Text style={sStylesheet.placeDescription} numberOfLines={2}>
+                    {item.description}
+                  </Text>
+                )}
+                {(location || distance || rating) && (
+                  <View style={[sStylesheet.placeMetaRow, { flexWrap: 'wrap' }]}>
+                    {(location || distance) && (
+                      <View style={[sStylesheet.placeMetaItem, { flex: 1 }]}>
+                        <Ionicons
+                          name="location-outline"
+                          size={14}
+                          color={theme.colors.TEXT_SECONDARY}
+                        />
+                        <Text style={[sStylesheet.placeDistText, { flex: 1 }]} numberOfLines={1}>
+                          {distance || location}
+                        </Text>
+                      </View>
+                    )}
+                    {rating && (
+                      <View style={sStylesheet.placeMetaItem}>
+                        <Ionicons name="star" size={13} color={theme.colors.GOLD} />
+                        <Text style={sStylesheet.placeRating}>{rating}</Text>
+                      </View>
+                    )}
+                  </View>
+                )}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }}>
+                  <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold', fontSize: 12 }}>
+                    View business
+                  </Text>
+                  <Ionicons name="arrow-forward" size={14} color={theme.colors.ACTION} />
+                </View>
+              </View>
+            </TouchableOpacity>
+          );
+        }}
+      />
     </View>
   );
 }
@@ -1354,12 +1542,23 @@ export default function CatalogTab() {
   }, [search]);
 
   useEffect(() => {
-    (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') return;
-      const l = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setCurrentLoc(l);
-    })();
+    let active = true;
+    async function loadLocation() {
+      let operation = 'catalog.location.permission';
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (!active || status !== 'granted') return;
+        operation = 'catalog.location.position';
+        const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        if (active) setCurrentLoc(location);
+      } catch (error) {
+        // GPS off or no fix is an expected device state; the screen falls back to the saved home filter.
+        if (diagnosticMessage(error) === 'Device location unavailable') return;
+        captureAppError(error, operation);
+      }
+    }
+    void loadLocation();
+    return () => { active = false; };
   }, []);
 
   const { displayLabel, activeFilter, setGlobalFilter } = useLocation();
@@ -1618,7 +1817,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     fontSize: 14,
     color: theme.colors.TEXT_PRIMARY,
   },
-  cancelText: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.G },
+  cancelText: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.ACTION },
 
   // Section Pills
   sectionPill: {
@@ -1689,8 +1888,8 @@ const stylesheet = StyleSheet.create((theme) => ({
     backgroundColor: 'rgba(130,219,126,0.15)',
     borderColor: 'rgba(130,219,126,0.4)',
   },
-  connectBtnText: { fontFamily: 'Inter-Bold', fontSize: 13, color: theme.colors.G },
-  connectBtnTextActive: { color: theme.colors.G },
+  connectBtnText: { fontFamily: 'Inter-Bold', fontSize: 13, color: theme.colors.ACTION },
+  connectBtnTextActive: { color: theme.colors.ACTION },
 
   mutualRow: {
     flexDirection: 'row',
@@ -1768,7 +1967,14 @@ const stylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
   },
 
-  marketplaceCard: { width: '48%' },
+  marketplaceCard: {
+    marginBottom: 16,
+    backgroundColor: theme.colors.SURFACE,
+    borderWidth: 1,
+    borderColor: theme.colors.GLASS_BORDER,
+    borderRadius: 18,
+    padding: 8,
+  },
   marketplaceCardImgWrap: {
     width: '100%',
     aspectRatio: 1,
@@ -1811,8 +2017,8 @@ const stylesheet = StyleSheet.create((theme) => ({
   },
   marketplaceCardPrice: {
     fontFamily: 'Outfit-ExtraBold',
-    fontSize: 15,
-    color: theme.colors.G,
+    fontSize: 17,
+    color: theme.colors.ACTION,
     marginBottom: 4,
   },
   marketplaceCardSeller: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -1877,7 +2083,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     borderWidth: 1,
     borderColor: 'rgba(130,219,126,0.28)',
   },
-  eventCardPriceText: { fontFamily: 'Inter-Bold', fontSize: 11, color: theme.colors.G },
+  eventCardPriceText: { fontFamily: 'Inter-Bold', fontSize: 11, color: theme.colors.ACTION },
   eventCardInfo: { paddingHorizontal: 16, paddingVertical: 14 },
   eventCardTitle: {
     fontFamily: 'Outfit-Bold',
@@ -1902,28 +2108,37 @@ const stylesheet = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.SURFACE,
     borderWidth: 1,
     borderColor: theme.colors.GLASS_BORDER,
-    borderRadius: 24,
+    borderRadius: 20,
     overflow: 'hidden',
+    flexDirection: 'row',
+    minHeight: 145,
   },
-  placePhotoWrap: { height: 170, width: '100%', backgroundColor: theme.colors.SURFACE_ALT },
+  placePhotoWrap: { height: 145, width: 116, backgroundColor: theme.colors.SURFACE_ALT },
   placePhoto: { width: '100%', height: '100%' },
   placeModeBadge: {
     position: 'absolute',
-    left: 14,
-    bottom: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    left: 6,
+    bottom: 6,
+    maxWidth: 104,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
     borderRadius: 10,
     backgroundColor: '#242017',
   },
-  placeModeText: { fontFamily: 'Inter-SemiBold', fontSize: 11, color: '#F6D8A5' },
-  placeInfo: { padding: 18, gap: 8 },
+  placeModeText: {
+    flexShrink: 1,
+    fontFamily: 'Inter-SemiBold',
+    fontSize: 10,
+    lineHeight: 13,
+    color: '#F6D8A5',
+  },
+  placeInfo: { flex: 1, padding: 12, gap: 5 },
   placeTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   placeName: {
     flex: 1,
     fontFamily: 'Outfit-Bold',
-    fontSize: 23,
-    lineHeight: 28,
+    fontSize: 16,
+    lineHeight: 21,
     color: theme.colors.TEXT_PRIMARY,
   },
   placeCategory: {
@@ -1935,7 +2150,7 @@ const stylesheet = StyleSheet.create((theme) => ({
   },
   placeDescription: {
     fontFamily: 'Inter-Regular',
-    fontSize: 13,
+    fontSize: 12,
     lineHeight: 20,
     color: theme.colors.TEXT_SECONDARY,
   },

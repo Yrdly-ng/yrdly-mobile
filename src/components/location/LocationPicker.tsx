@@ -114,8 +114,8 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
       >
         {detecting ? (
           <>
-            <ActivityIndicator size="small" color={theme.colors.G} style={{ marginRight: 8 }} />
-            <Text style={[stylesheet.gpsBtnText, { color: theme.colors.G }]}>
+            <ActivityIndicator size="small" color={theme.colors.ACTION} style={{ marginRight: 8 }} />
+            <Text style={[stylesheet.gpsBtnText, { color: theme.colors.ACTION }]}>
               Detecting your location…
             </Text>
           </>
@@ -124,10 +124,10 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
             <Ionicons
               name="location-outline"
               size={18}
-              color={theme.colors.G}
+              color={theme.colors.ACTION}
               style={{ marginRight: 8 }}
             />
-            <Text style={[stylesheet.gpsBtnText, { color: theme.colors.G }]}>
+            <Text style={[stylesheet.gpsBtnText, { color: theme.colors.ACTION }]}>
               Auto-detect my location
             </Text>
           </>
@@ -279,12 +279,12 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
                     style={[
                       stylesheet.listItemText,
                       { color: theme.colors.TEXT_PRIMARY },
-                      isSelected && { color: theme.colors.G, fontWeight: '700' },
+                      isSelected && { color: theme.colors.ACTION, fontWeight: '700' },
                     ]}
                   >
                     {item}
                   </Text>
-                  {isSelected && <Feather name="check" size={18} color={theme.colors.G} />}
+                  {isSelected && <Feather name="check" size={18} color={theme.colors.ACTION} />}
                 </TouchableOpacity>
               );
             }}

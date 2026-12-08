@@ -25,14 +25,42 @@ jobs:
           node-version: '24'
       - run: npm install --global pnpm@11.2.2
       - run: pnpm install --frozen-lockfile
+      - name: Checkout web app for shared Daily Challenges validation
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: Yrdly-ng/yrdly-app
+          ref: feat/daily-challenge-reward-operations
+          path: web-app
+      - name: Install web app dependencies
+        working-directory: web-app
+        run: pnpm install --frozen-lockfile
+      - name: Run web Daily Challenges and Postgres migration tests
+        working-directory: web-app
+        run: pnpm exec node --test tests/daily-challenges.test.cjs tests/daily-challenges-database.test.cjs
+      - name: Web app typecheck
+        working-directory: web-app
+        run: pnpm typecheck
+      - name: Web app lint
+        working-directory: web-app
+        run: pnpm exec eslint . --no-eslintrc --config .eslintrc.json --ext .js,.jsx,.ts,.tsx
+      # The web app is built and deployed by Vercel from the matching QA branch.
+      # Smoke-test that deployment here instead of duplicating a Next.js build with fake secrets.
+      - name: Smoke-test the isolated QA web deployment
+        run: curl --fail --silent --show-error --location --max-time 60 --output /dev/null https://qa-app.yrdly.ng/
+      - name: Remove web checkout from native TypeScript project tree
+        run: rm -rf web-app
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test:release
+      - run: pnpm test:payments
       - run: pnpm test:maps
       - run: pnpm test:telemetry
       - run: pnpm test:directions
 
+  # Draft PRs run source, type and regression checks without creating native bundles.
+  # Android/iOS bundle compilation is reserved for ready-for-review or manual release validation.
   native-bundles:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:

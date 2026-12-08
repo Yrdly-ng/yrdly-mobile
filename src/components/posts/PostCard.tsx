@@ -1,45 +1,47 @@
-import { StyleSheet as UnistylesStyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState, useEffect, useRef } from 'react';
+import { mediaUrls } from '../../lib/media/media-urls';
+import { StyleSheet as UnistylesStyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useState,useEffect,useRef } from 'react';
 import {
-  StyleSheet,
-  View,
-  Text,
-  TouchableOpacity,
-  useWindowDimensions,
-  Image as RNImage,
-  FlatList,
-  Share,
-  Platform,
-  ScrollView,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
-  Alert,
-  ActionSheetIOS,
-  DeviceEventEmitter,
+StyleSheet,
+View,
+Text,
+TouchableOpacity,
+useWindowDimensions,
+FlatList,
+Share,
+Platform,Alert,
+ActionSheetIOS,
+DeviceEventEmitter
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withSequence,
-  withTiming,
+import Animated,{
+useSharedValue,
+useAnimatedStyle,
+withSpring,
+withSequence,
+withTiming,
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
-import { VideoView, useVideoPlayer } from 'expo-video';
+import { useRecyclingState } from '@shopify/flash-list';
+import { VideoView,useVideoPlayer } from 'expo-video';
 import { useEventListener } from 'expo';
-import { Ionicons, Entypo } from '@expo/vector-icons';
+import { Ionicons,Entypo } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { VerifiedBadge } from '../VerifiedBadge';
 import { Post } from '../../types/index';
-import { timeAgo, formatPrice } from '../../lib/shared/utils';
+import { DailyPromptQuote } from '../daily-prompts/DailyPromptQuote';
+import { DailyChallengeQuote } from '../daily-challenges/DailyChallengeQuote';
+import { timeAgo,formatPrice } from '../../lib/shared/utils';
 import { useAuth } from '../../hooks/use-supabase-auth';
+import { supportsPostEngagement } from '../../lib/posts/post-engagement';
 
 import { supabase } from '../../lib/supabase/supabase';
 import { StorageService } from '../../lib/media/storage-service';
 import { localCache } from '@/lib/offline/local-cache';
 import { Avatar } from '../Avatar';
 import { useToast } from '../toast/index';
+import { AppState } from 'react-native';
+import { useIsFocused } from 'expo-router/react-navigation';
 
 interface PostCardProps {
   post: Post;
@@ -52,10 +54,8 @@ interface PostCardProps {
   onOpenImageViewer?: (images: { uri: string }[], index: number) => void;
   onDelete?: (postId: string) => void;
 }
-import { AppState } from 'react-native';
-import { useIsFocused } from 'expo-router/react-navigation';
 
-const PostVideo = React.memo(function PostVideo({
+const ActivePostVideo = React.memo(function ActivePostVideo({
   post,
   videoUrl,
   isVisible,
@@ -81,12 +81,12 @@ const PostVideo = React.memo(function PostVideo({
   const [progress, setProgress] = useState(0);
   const isFocused = useIsFocused();
 
-  const targetUrl = videoUrl || post.video_urls?.[0] || (post as any).video_url || '';
+  const targetUrl = videoUrl || mediaUrls(post.video_urls)[0] || mediaUrls((post as any).video_url)[0] || '';
 
   const player = useVideoPlayer(targetUrl, (player) => {
     player.loop = true;
     player.muted = isVideoMuted;
-    player.timeUpdateEventInterval = 0.05;
+    player.timeUpdateEventInterval = 0.25;
     if (isVisible !== false && isFocused && AppState.currentState === 'active') {
       player.play();
     }
@@ -157,7 +157,7 @@ const PostVideo = React.memo(function PostVideo({
       <VideoView
         player={player}
         style={{ width: '100%', height: '100%' }}
-        contentFit="contain"
+        contentFit={expanded ? 'contain' : 'cover'}
         nativeControls={expanded}
         onFirstFrameRender={() => setIsReady(true)}
       />
@@ -173,7 +173,9 @@ const PostVideo = React.memo(function PostVideo({
         <Image
           source={{ uri: post.video_thumbnail_url }}
           style={{ position: 'absolute', width: '100%', height: '100%', zIndex: 1 }}
-          contentFit="contain"
+          contentFit={expanded ? 'contain' : 'cover'}
+          recyclingKey={post.video_thumbnail_url}
+          cachePolicy="memory-disk"
         />
       )}
       <TouchableOpacity
@@ -235,6 +237,179 @@ const PostVideo = React.memo(function PostVideo({
   );
 });
 
+const PostVideo = React.memo(function PostVideo(props: React.ComponentProps<typeof ActivePostVideo>) {
+  const focused = useIsFocused();
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => setActive(state === 'active'));
+    return () => subscription.remove();
+  }, []);
+  // Pausing alone leaves decoders and video surfaces allocated for every slide.
+  if (props.isVisible === false || !focused || !active) {
+    return props.post.video_thumbnail_url ? (
+      <Image
+        source={{ uri: props.post.video_thumbnail_url }}
+        style={{ width: '100%', height: '100%' }}
+        contentFit="cover"
+        recyclingKey={props.post.video_thumbnail_url}
+        cachePolicy="memory-disk"
+      />
+    ) : <View style={{ width: '100%', height: '100%', backgroundColor: '#101510' }} />;
+  }
+  return <ActivePostVideo {...props} />;
+});
+
+
+/**
+ * A shoppable, adaptive image layout for existing For Sale posts.
+ * It never represents multiple products: every tile belongs to the same listing.
+ * Mixed photo/video posts keep the existing carousel to preserve playback.
+ */
+function MarketplaceFeedCollage({
+  images,
+  price,
+  onOpen,
+}: {
+  images: string[];
+  price?: number;
+  onOpen: (index: number) => void;
+}) {
+  const { theme } = useUnistyles();
+  const visible = images.slice(0, 3);
+  const more = Math.max(0, images.length - visible.length);
+  const tile = (url: string, index: number, height: number, showMore = false) => (
+    <TouchableOpacity
+      key={`${url}-${index}`}
+      accessibilityRole="button"
+      accessibilityLabel={`View listing photo ${index + 1} of ${images.length}`}
+      activeOpacity={0.86}
+      onPress={() => onOpen(index)}
+      style={{ flex: 1, height, overflow: 'hidden', backgroundColor: theme.colors.SURFACE_ALT }}
+    >
+      <Image
+        source={{ uri: StorageService.getOptimizedImageUrl(url, 720) || url }}
+        style={{ width: '100%', height: '100%' }}
+        contentFit="cover"
+        recyclingKey={url}
+        cachePolicy="memory-disk"
+        transition={120}
+      />
+      {showMore && more > 0 && (
+        <View
+          style={{
+            position: 'absolute', top: 0, bottom: 0, left: 0, right: 0,
+            justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.55)',
+          }}
+        >
+          <Text style={{ color: '#FFFFFF', fontFamily: 'Outfit-Bold', fontSize: 22 }}>
+            +{more}
+          </Text>
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+
+  return (
+    <View style={{ marginHorizontal: 16, marginBottom: 12, borderRadius: 16, overflow: 'hidden' }}>
+      <View style={{ height: 228, flexDirection: 'row', gap: 3 }}>
+        <View style={{ flex: 1.7 }}>
+          {tile(visible[0], 0, 228)}
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          {visible.length === 2
+            ? tile(visible[1], 1, 228)
+            : (
+              <>
+                {tile(visible[1], 1, 112)}
+                {tile(visible[2], 2, 113, true)}
+              </>
+            )}
+        </View>
+      </View>
+      {typeof price === 'number' && Number.isFinite(price) && (
+        <View
+          style={{
+            position: 'absolute', bottom: 10, right: 10,
+            backgroundColor: 'rgba(7,24,13,0.92)', borderRadius: 10,
+            paddingHorizontal: 12, paddingVertical: 7,
+          }}
+        >
+          <Text style={{ color: '#FFFFFF', fontFamily: 'Outfit-Bold', fontSize: 14 }}>
+            {formatPrice(price)}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+type PostLikeResult = { liked_by?: string[] | null; is_liked: boolean; likes_count: number } | null;
+
+// Network calls live outside the component so the React Compiler can optimise PostCard:
+// it skips any component whose body has try/finally, a throw inside try, or import().
+async function togglePostLikeRemote(postId: string, userId: string): Promise<PostLikeResult> {
+  const { data, error } = await supabase.rpc('toggle_post_like', {
+    p_post_id: postId,
+    p_user_id: userId,
+  });
+  if (error) throw error;
+  return data as PostLikeResult;
+}
+
+function notifyPostLike(postId: string, userId: string, liked: boolean) {
+  void import('../../lib/notifications/notification-triggers')
+    .then(({ NotificationTriggers }) =>
+      liked
+        ? NotificationTriggers.onPostLiked(postId, userId)
+        : NotificationTriggers.onPostUnliked(postId, userId)
+    )
+    .catch(() => {});
+}
+
+async function setPostBookmarkRemote(postId: string, userId: string, saved: boolean) {
+  const result = saved
+    ? await supabase.from('post_bookmarks').insert({ post_id: postId, user_id: userId })
+    : await supabase.from('post_bookmarks').delete().match({ post_id: postId, user_id: userId });
+  // 23505: already saved, which is what the user asked for.
+  if (result.error && !(saved && result.error.code === '23505')) throw result.error;
+}
+
+async function deletePostEverywhere(postId: string) {
+  await Promise.allSettled([
+    supabase.from('comments').delete().eq('post_id', postId),
+    supabase.from('post_likes').delete().eq('post_id', postId),
+    supabase.from('saved_posts').delete().eq('post_id', postId),
+    supabase.from('notifications').delete().eq('post_id', postId),
+    supabase.from('moderation_queue').delete().eq('content_id', postId).eq('table_name', 'posts'),
+  ]);
+  const { error } = await supabase.from('posts').delete().eq('id', postId);
+  if (error) throw error;
+}
+
+/** Opens the share sheet; resolves true when the user actually shared. */
+async function sharePostLink(post: Post) {
+  const shareKind =
+    post.category === 'For Sale' || post.category === 'Giveaway'
+      ? 'marketplace'
+      : post.category === 'Event'
+        ? 'events'
+        : 'posts';
+  const shareUrl = `https://app.yrdly.ng/${shareKind}/${post.id}`;
+  const title = post.title || (post.text ? post.text.substring(0, 60) : 'Check this post out');
+
+  // Include URL in message body so WhatsApp and other apps render it
+  // as a tappable deep link on both iOS and Android
+  const result = await Share.share(
+    {
+      message: Platform.OS === 'android' ? `${title}\n${shareUrl}` : title,
+      url: shareUrl, // iOS-only field, ignored on Android
+      title: 'YRDLY Post',
+    },
+    { dialogTitle: 'Share post' }
+  );
+  return result.action === Share.sharedAction;
+}
+
 export const PostCard = React.memo(
   function PostCard({
     post,
@@ -247,15 +422,18 @@ export const PostCard = React.memo(
     onDelete,
     expanded = false,
   }: PostCardProps) {
-    const { width } = useWindowDimensions();
+    const { width, height: windowHeight } = useWindowDimensions();
     const router = useRouter();
     const { user: currentUser, profile, updateProfile } = useAuth();
+    const allowSocial = supportsPostEngagement(post.category);
     const { showToast } = useToast();
 
     const [imageHeights, setImageHeights] = useState<Record<string, number>>({});
     const [mediaWidth, setMediaWidth] = useState(width);
     const imageDisplayWidth = mediaWidth;
-    const [isExpanded, setIsExpanded] = useState(false);
+    // FlashList reuses this card for other posts: these reset when the post changes, so a
+    // recycled card never opens expanded or on another post's third photo.
+    const [isExpanded, setIsExpanded] = useRecyclingState(false, [post.id]);
 
     const [likesCount, setLikesCount] = useState(post.liked_by?.length || 0);
     const [isLiked, setIsLiked] = useState(
@@ -302,7 +480,7 @@ export const PostCard = React.memo(
       };
     }, [post.id, currentUser?.id]);
 
-    const [activeImageIndex, setActiveImageIndex] = useState(0);
+    const [activeImageIndex, setActiveImageIndex] = useRecyclingState(0, [post.id]);
     const [isVideoMuted, setIsVideoMuted] = useState(true);
     const [videoAspectRatio, setVideoAspectRatio] = useState<number | null>(null);
     const [videoAspects, setVideoAspects] = useState<Record<string, number>>({});
@@ -316,15 +494,13 @@ export const PostCard = React.memo(
       }
 
       if (post.video_thumbnail_url) {
-        RNImage.getSize(
-          post.video_thumbnail_url,
-          (w, h) => {
-            if (w && h) {
-              setVideoAspectRatio(w / h);
+        void Image.loadAsync(post.video_thumbnail_url, { maxWidth: 1200, maxHeight: 1200 })
+          .then((image) => {
+            if (image.width > 0 && image.height > 0) {
+              setVideoAspectRatio(image.width / image.height);
             }
-          },
-          () => {}
-        );
+          })
+          .catch(() => {});
       }
     }, [post.video_urls, post.video_thumbnail_url, post.image_width, post.image_height]);
 
@@ -344,27 +520,25 @@ export const PostCard = React.memo(
     const heartScale = useSharedValue(0);
     const heartOpacity = useSharedValue(0);
 
-    const parsedUrls = Array.isArray(post.image_urls)
-      ? post.image_urls
-      : typeof post.image_urls === 'string'
-        ? JSON.parse(post.image_urls || '[]')
-        : [];
-    const urls = parsedUrls.length > 0 ? parsedUrls : post.image_url ? [post.image_url] : [];
+    const parsedUrls = mediaUrls(post.image_urls);
+    const urls = parsedUrls.length > 0 ? parsedUrls : mediaUrls(post.image_url);
+    const legacyVideoUrl = (post as any).video_url;
+
+    const showMarketplaceCollage =
+      !expanded &&
+      post.category === 'For Sale' &&
+      urls.length >= 2 &&
+      !mediaUrls(post.video_urls).length &&
+      !mediaUrls(legacyVideoUrl).length;
 
     const mediaItems = React.useMemo(() => {
       const items: Array<{ type: 'video' | 'image'; url: string }> = [];
 
-      const parsedVideoUrls = Array.isArray(post.video_urls)
-        ? post.video_urls
-        : typeof post.video_urls === 'string'
-          ? JSON.parse(post.video_urls || '[]')
-          : [];
+      const parsedVideoUrls = mediaUrls(post.video_urls);
       const videoUrls =
         parsedVideoUrls.length > 0
           ? parsedVideoUrls
-          : (post as any).video_url
-            ? [(post as any).video_url]
-            : [];
+          : mediaUrls(legacyVideoUrl);
 
       videoUrls.forEach((url: string) => {
         if (url) items.push({ type: 'video', url });
@@ -375,7 +549,7 @@ export const PostCard = React.memo(
       });
 
       return items;
-    }, [post.video_urls, (post as any).video_url, urls]);
+    }, [post.video_urls, legacyVideoUrl, urls]);
 
     useEffect(() => {
       if (isVisible === false) {
@@ -384,6 +558,7 @@ export const PostCard = React.memo(
     }, [isVisible]);
 
     useEffect(() => {
+      let active = true;
       urls.forEach((url: string) => {
         if (!url || imageHeights[url]) return;
 
@@ -393,19 +568,17 @@ export const PostCard = React.memo(
           return;
         }
 
-        RNImage.getSize(
-          url,
-          (naturalWidth, naturalHeight) => {
-            if (naturalWidth && naturalHeight) {
-              const displayHeight = (naturalHeight / naturalWidth) * imageDisplayWidth;
-              setImageHeights((prev) => ({ ...prev, [url]: displayHeight }));
-            }
-          },
-          () => {
-            // Silently handle get size errors
-          }
-        );
+        void Image.loadAsync(url, { maxWidth: 1600, maxHeight: 1600 })
+          .then((image) => {
+            if (!active || !image.width || !image.height) return;
+            const displayHeight = (image.height / image.width) * imageDisplayWidth;
+            setImageHeights((prev) => ({ ...prev, [url]: displayHeight }));
+          })
+          .catch(() => {
+            // Keep the existing aspect-ratio fallback when metadata cannot load.
+          });
       });
+      return () => { active = false; };
     }, [urls, post.image_width, post.image_height, imageDisplayWidth]);
 
     // Clamp rendered height: min 4:5 portrait, max 1.91:1 landscape
@@ -436,19 +609,27 @@ export const PostCard = React.memo(
     };
 
     const triggerHeartAnimation = () => {
-      heartScale.value = withSequence(
-        withTiming(0, { duration: 0 }),
-        withSpring(1.2, { damping: 10, stiffness: 100 }),
-        withTiming(1, { duration: 100 }),
-        withTiming(0, { duration: 200 })
+      heartScale.set(
+        withSequence(
+          withTiming(0, { duration: 0 }),
+          withSpring(1.2, { damping: 10, stiffness: 100 }),
+          withTiming(1, { duration: 100 }),
+          withTiming(0, { duration: 200 })
+        )
       );
-      heartOpacity.value = withSequence(
-        withTiming(0, { duration: 0 }),
-        withTiming(1, { duration: 100 }),
-        withTiming(1, { duration: 400 }),
-        withTiming(0, { duration: 200 })
+      heartOpacity.set(
+        withSequence(
+          withTiming(0, { duration: 0 }),
+          withTiming(1, { duration: 100 }),
+          withTiming(1, { duration: 400 }),
+          withTiming(0, { duration: 200 })
+        )
       );
     };
+
+    // The like button's own heart pops when you like, like Instagram's.
+    const likePop = useSharedValue(1);
+    const likePopStyle = useAnimatedStyle(() => ({ transform: [{ scale: likePop.value }] }));
 
     const heartAnimatedStyle = useAnimatedStyle(() => ({
       opacity: heartOpacity.value,
@@ -463,11 +644,13 @@ export const PostCard = React.memo(
         if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
         lastTapRef.current = 0;
 
-        if (!isLiked) {
+        if (allowSocial && !isLiked) {
           handleLike();
         }
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        triggerHeartAnimation();
+        if (allowSocial) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          triggerHeartAnimation();
+        }
       } else {
         lastTapRef.current = now;
         singleTapTimerRef.current = setTimeout(() => {
@@ -486,86 +669,77 @@ export const PostCard = React.memo(
       }
     };
 
-    const handleLike = async () => {
-      if (!currentUser || likePending.current) return;
+    const handleLike = () => {
+      if (!allowSocial || !currentUser || likePending.current) return;
       likePending.current = true;
 
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const newIsLiked = !isLiked;
+      if (newIsLiked) {
+        likePop.set(
+          withSequence(
+            withTiming(1.35, { duration: 120 }),
+            withSpring(1, { damping: 8, stiffness: 220 })
+          )
+        );
+      }
       setIsLiked(newIsLiked);
       setLikesCount((prev) => (newIsLiked ? prev + 1 : prev - 1));
       if (onLike) onLike();
 
-      try {
-        const { data, error } = await supabase.rpc('toggle_post_like', {
-          p_post_id: post.id,
-          p_user_id: currentUser.id,
+      togglePostLikeRemote(post.id, currentUser.id)
+        .then((data) => {
+          const newLikedBy = (data?.liked_by || []) as string[];
+          if (data) {
+            setIsLiked(data.is_liked);
+            setLikesCount(data.likes_count);
+          }
+
+          localCache.updatePost(post.id, { liked_by: newLikedBy });
+          DeviceEventEmitter.emit('post_updated', {
+            postId: post.id,
+            updates: { liked_by: newLikedBy },
+          });
+          notifyPostLike(post.id, currentUser.id, newIsLiked);
+        })
+        .catch((e) => {
+          console.error('Error liking post:', e);
+          // Revert optimistic update on failure
+          setIsLiked(!newIsLiked);
+          setLikesCount((prev) => (newIsLiked ? prev - 1 : prev + 1));
+          DeviceEventEmitter.emit('post_updated', {
+            postId: post.id,
+            updates: { liked_by: post.liked_by || [] },
+          });
+        })
+        .finally(() => {
+          likePending.current = false;
         });
-
-        if (error) throw error;
-
-        const newLikedBy = (data?.liked_by || []) as string[];
-        if (data) {
-          setIsLiked(data.is_liked);
-          setLikesCount(data.likes_count);
-        }
-
-        localCache.updatePost(post.id, { liked_by: newLikedBy });
-        DeviceEventEmitter.emit('post_updated', {
-          postId: post.id,
-          updates: { liked_by: newLikedBy },
-        });
-
-        void import('../../lib/notifications/notification-triggers')
-          .then(({ NotificationTriggers }) =>
-            newIsLiked
-              ? NotificationTriggers.onPostLiked(post.id, currentUser.id)
-              : NotificationTriggers.onPostUnliked(post.id, currentUser.id)
-          )
-          .catch(() => {});
-      } catch (e) {
-        console.error('Error liking post:', e);
-        // Revert optimistic update on failure
-        setIsLiked(!newIsLiked);
-        setLikesCount((prev) => (newIsLiked ? prev - 1 : prev + 1));
-        DeviceEventEmitter.emit('post_updated', {
-          postId: post.id,
-          updates: { liked_by: post.liked_by || [] },
-        });
-      } finally {
-        likePending.current = false;
-      }
     };
 
-    const handleBookmark = async () => {
+    const handleBookmark = () => {
       if (!currentUser || bookmarkPending.current) return;
       bookmarkPending.current = true;
       bookmarkRevision.current++;
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const next = !isBookmarked;
       setIsBookmarked(next);
-      try {
-        const result = next
-          ? await supabase
-              .from('post_bookmarks')
-              .insert({ post_id: post.id, user_id: currentUser.id })
-          : await supabase
-              .from('post_bookmarks')
-              .delete()
-              .match({ post_id: post.id, user_id: currentUser.id });
-        if (result.error && !(next && result.error.code === '23505')) throw result.error;
-        DeviceEventEmitter.emit('post_bookmark_updated', {
-          postId: post.id,
-          userId: currentUser.id,
-          saved: next,
+      setPostBookmarkRemote(post.id, currentUser.id, next)
+        .then(() => {
+          DeviceEventEmitter.emit('post_bookmark_updated', {
+            postId: post.id,
+            userId: currentUser.id,
+            saved: next,
+          });
+          if (next) showToast({ message: 'Saved' });
+        })
+        .catch(() => {
+          setIsBookmarked(!next);
+          showToast({ message: 'Could not update saved post. Try again.' });
+        })
+        .finally(() => {
+          bookmarkPending.current = false;
         });
-        if (next) showToast({ message: 'Saved' });
-      } catch {
-        setIsBookmarked(!next);
-        showToast({ message: 'Could not update saved post. Try again.' });
-      } finally {
-        bookmarkPending.current = false;
-      }
     };
 
     const handleMoreOptions = () => {
@@ -613,49 +787,33 @@ export const PostCard = React.memo(
           style: 'destructive',
           onPress: async () => {
             if (!currentUser) return;
-            try {
-              if (onDelete) {
-                onDelete(post.id);
-              } else {
-                await Promise.allSettled([
-                  supabase.from('comments').delete().eq('post_id', post.id),
-                  supabase.from('post_likes').delete().eq('post_id', post.id),
-                  supabase.from('saved_posts').delete().eq('post_id', post.id),
-                  supabase.from('notifications').delete().eq('post_id', post.id),
-                  supabase
-                    .from('moderation_queue')
-                    .delete()
-                    .eq('content_id', post.id)
-                    .eq('table_name', 'posts'),
-                ]);
-                const { error } = await supabase.from('posts').delete().eq('id', post.id);
-                if (error) throw error;
+            if (onDelete) {
+              onDelete(post.id);
+              return;
+            }
+            await deletePostEverywhere(post.id).then(
+              () => {
                 DeviceEventEmitter.emit('post_deleted', post.id);
                 Alert.alert('Success', 'Post deleted.');
-              }
-            } catch (e: any) {
-              Alert.alert('Error', e.message || 'Failed to delete post.');
-            }
+              },
+              (e: any) => Alert.alert('Error', e?.message || 'Failed to delete post.')
+            );
           },
         },
       ]);
     };
 
     const handleReport = () => {
-      Alert.alert('Report Post', 'Are you sure you want to report this post?', [
+      Alert.alert('Report Post', 'Choose the type of report you want to submit.', [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Report',
+          text: 'Other issue',
+          onPress: () => router.push({ pathname: '/settings/report', params: { reported_post_id: post.id } } as any),
+        },
+        {
+          text: 'Child safety',
           style: 'destructive',
-          onPress: async () => {
-            if (!currentUser) return;
-            await supabase.from('reports').insert({
-              reporter_id: currentUser.id,
-              reported_post_id: post.id,
-              reason: 'Inappropriate content',
-            });
-            Alert.alert('Success', 'Post reported to admins.');
-          },
+          onPress: () => router.push({ pathname: '/settings/report', params: { reported_post_id: post.id, category: 'Child safety' } } as any),
         },
       ]);
     };
@@ -681,52 +839,37 @@ export const PostCard = React.memo(
       ]);
     };
 
-    const handleShare = async () => {
-      try {
-        const shareKind =
-          post.category === 'For Sale' || post.category === 'Giveaway'
-            ? 'marketplace'
-            : post.category === 'Event'
-              ? 'events'
-              : 'posts';
-        const shareUrl = `https://app.yrdly.ng/${shareKind}/${post.id}`;
-        const title =
-          post.title || (post.text ? post.text.substring(0, 60) : 'Check this post out');
-
-        // Include URL in message body so WhatsApp and other apps render it
-        // as a tappable deep link on both iOS and Android
-        const result = await Share.share(
-          {
-            message: Platform.OS === 'android' ? `${title}\n${shareUrl}` : title,
-            url: shareUrl, // iOS-only field, ignored on Android
-            title: 'YRDLY Post',
-          },
-          { dialogTitle: 'Share post' }
-        );
-
-        // Increment share count locally and in db only if actually shared
-        if (result.action === Share.sharedAction) {
-          const newCount = (post.share_count || 0) + 1;
-          setShareCount(newCount);
-          supabase
-            .from('posts')
-            .update({ share_count: newCount })
-            .eq('id', post.id)
-            .then(
-              () => {},
-              (err) => console.error('Error updating share count:', err)
-            );
-        }
-
-        if (onShare) onShare();
-      } catch (error) {
-        console.error('Error sharing post:', error);
-      }
+    const handleShare = () => {
+      sharePostLink(post)
+        .then((shared) => {
+          // Increment share count locally and in db only if actually shared
+          if (shared) {
+            const newCount = (post.share_count || 0) + 1;
+            setShareCount(newCount);
+            supabase
+              .from('posts')
+              .update({ share_count: newCount })
+              .eq('id', post.id)
+              .then(
+                () => {},
+                (err) => console.error('Error updating share count:', err)
+              );
+          }
+          if (onShare) onShare();
+        })
+        .catch((error) => console.error('Error sharing post:', error));
     };
 
     const getInitials = (name?: string) => {
       return name ? name.charAt(0).toUpperCase() : '?';
     };
+
+    // Ward, then the widest area we know. Plain statements: the React Compiler cannot
+    // handle this chain of || inside JSX.
+    const postWard = post.ward || post.user?.location?.ward;
+    let postArea = post.lga || post.user?.location?.lga;
+    if (!postArea) postArea = post.state || post.user?.location?.state;
+    const postPlace = [postWard, postArea].filter(Boolean).join(', ') || '@neighbour';
 
     return (
       <View
@@ -777,11 +920,12 @@ export const PostCard = React.memo(
               }}
             />
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <View
-                style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}
-              >
+              {/* Two fixed lines, whatever the name's length: the name shrinks and ends
+                  in "…" with the badge kept beside it, then time · place on one line. */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Text
                   style={{
+                    flexShrink: 1,
                     fontFamily: 'Outfit-Bold',
                     fontWeight: '700',
                     fontSize: 15,
@@ -791,38 +935,23 @@ export const PostCard = React.memo(
                 >
                   {post.user?.name || post.author_name || 'Anonymous'}
                 </Text>
-                {(post.user as any)?.phone_verified && <VerifiedBadge size={15} />}
+                {(post.user as any)?.phone_verified && (
+                  <View style={{ flexShrink: 0 }}>
+                    <VerifiedBadge size={15} />
+                  </View>
+                )}
               </View>
-              <View
+              <Text
+                numberOfLines={1}
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
                   marginTop: 2,
+                  fontFamily: 'Inter-Regular',
+                  fontSize: 12,
+                  color: theme.colors.LABEL,
                 }}
               >
-                <Text
-                  style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.LABEL }}
-                >
-                  {[
-                    post.ward || post.user?.location?.ward,
-                    post.lga ||
-                      post.user?.location?.lga ||
-                      post.state ||
-                      post.user?.location?.state,
-                  ]
-                    .filter(Boolean)
-                    .join(', ') || '@neighbour'}
-                </Text>
-                <Text style={{ color: theme.colors.LABEL, fontSize: 10, marginHorizontal: 4 }}>
-                  ·
-                </Text>
-                <Text
-                  style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.LABEL }}
-                >
-                  {timeAgo(post.timestamp || post.created_at)}
-                </Text>
-              </View>
+                {[timeAgo(post.timestamp || post.created_at), postPlace].filter(Boolean).join(' · ')}
+              </Text>
             </View>
           </TouchableOpacity>
 
@@ -850,54 +979,6 @@ export const PostCard = React.memo(
             marginBottom: urls.length > 0 || post.video_urls?.[0] ? 14 : 0,
           }}
         >
-          <View
-            style={{
-              marginBottom: 8,
-              alignSelf: 'flex-start',
-              paddingHorizontal: 8,
-              paddingVertical: 4,
-              borderRadius: 6,
-              backgroundColor:
-                post.category === 'Event'
-                  ? 'rgba(130,219,126,0.15)'
-                  : post.category === 'For Sale' || post.category === 'Selling'
-                    ? 'rgba(255, 171, 0, 0.15)'
-                    : post.category === 'Wanted'
-                      ? 'rgba(255, 82, 82, 0.15)'
-                      : post.category === 'Request'
-                        ? 'rgba(68, 138, 255, 0.15)'
-                        : post.category === 'Recommendation'
-                          ? 'rgba(179, 136, 255, 0.15)'
-                          : post.category === 'Giveaway'
-                            ? 'rgba(0, 230, 118, 0.15)'
-                            : theme.colors.SURFACE_ALT,
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: 'Inter-SemiBold',
-                fontSize: 10,
-                color:
-                  post.category === 'Event'
-                    ? theme.colors.G
-                    : post.category === 'For Sale' || post.category === 'Selling'
-                      ? '#FFAB00'
-                      : post.category === 'Wanted'
-                        ? '#FF5252'
-                        : post.category === 'Request'
-                          ? '#448AFF'
-                          : post.category === 'Recommendation'
-                            ? '#B388FF'
-                            : post.category === 'Giveaway'
-                              ? '#00E676'
-                              : theme.colors.MUTED,
-                textTransform: 'uppercase',
-              }}
-            >
-              {post.category === 'For Sale' ? 'Selling' : post.category || 'General Post'}
-            </Text>
-          </View>
-
           {!!post.title && (
             <Text
               style={{
@@ -911,6 +992,8 @@ export const PostCard = React.memo(
               {post.title}
             </Text>
           )}
+          <DailyPromptQuote promptId={post.daily_prompt_id} />
+          <DailyChallengeQuote challengeId={post.daily_challenge_id} />
           {!!post.text &&
             (() => {
               const maxLength = 180;
@@ -954,8 +1037,17 @@ export const PostCard = React.memo(
             })()}
         </TouchableOpacity>
 
+        {/* Marketplace collage for photo-only listings; other posts keep swipeable media. */}
+        {showMarketplaceCollage && (
+          <MarketplaceFeedCollage
+            images={urls}
+            price={post.price}
+            onOpen={handleImageTap}
+          />
+        )}
+
         {/* Media Carousel (Unified Images & Videos) */}
-        {mediaItems.length > 0 && (
+        {!showMarketplaceCollage && mediaItems.length > 0 && (
           <View
             onLayout={(event) => setMediaWidth(event.nativeEvent.layout.width)}
             style={{ position: 'relative', marginBottom: 12 }}
@@ -974,7 +1066,13 @@ export const PostCard = React.memo(
                 const aspect = videoAspects[item.url] || effectiveVideoAspect;
                 const containerHeight =
                   item.type === 'video'
-                    ? mediaWidth / (expanded ? aspect : Math.min(3, Math.max(0.5, aspect)))
+                    ? expanded
+                      ? mediaWidth / aspect
+                      : Math.min(
+                          mediaWidth / Math.min(3, Math.max(0.5, aspect)),
+                          mediaWidth * 1.25,
+                          windowHeight * 0.55
+                        )
                     : getImageHeight(item.url);
 
                 if (item.type === 'video') {
@@ -1040,6 +1138,9 @@ export const PostCard = React.memo(
                       }}
                       style={{ width: '100%', height: '100%' }}
                       contentFit="contain"
+                      recyclingKey={item.url}
+                      cachePolicy="memory-disk"
+                      transition={120}
                       onLoad={(event) => {
                         if (event.source.width && event.source.height)
                           setImageHeights((previous) => ({
@@ -1053,7 +1154,7 @@ export const PostCard = React.memo(
                       <Ionicons
                         name="heart"
                         size={100}
-                        color={theme.colors.G}
+                        color={theme.colors.ACTION}
                         style={stylesheet.heartShadow}
                       />
                     </Animated.View>
@@ -1089,6 +1190,7 @@ export const PostCard = React.memo(
           }}
         >
           {(post.category === 'For Sale' || post.category === 'Event') &&
+            !showMarketplaceCollage &&
             post.price !== undefined && (
               <View style={{ paddingHorizontal: 20, marginBottom: 8 }}>
                 <Text
@@ -1096,7 +1198,7 @@ export const PostCard = React.memo(
                     fontFamily: 'Outfit-Bold',
                     fontWeight: '800',
                     fontSize: 16,
-                    color: theme.colors.G,
+                    color: theme.colors.ACTION,
                   }}
                 >
                   {post.category === 'Event' && (post.price === 0 || !post.price)
@@ -1119,7 +1221,7 @@ export const PostCard = React.memo(
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 24 }}>
-            <TouchableOpacity
+            {allowSocial && <TouchableOpacity
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -1133,11 +1235,13 @@ export const PostCard = React.memo(
                 handleLike();
               }}
             >
-              <Ionicons
-                name={isLiked ? 'heart' : 'heart-outline'}
-                size={20}
-                color={isLiked ? theme.colors.G : theme.colors.MUTED}
-              />
+              <Animated.View style={likePopStyle}>
+                <Ionicons
+                  name={isLiked ? 'heart' : 'heart-outline'}
+                  size={20}
+                  color={isLiked ? theme.colors.G : theme.colors.MUTED}
+                />
+              </Animated.View>
               {likesCount > 0 && (
                 <Text
                   style={{
@@ -1150,9 +1254,9 @@ export const PostCard = React.memo(
                   {likesCount}
                 </Text>
               )}
-            </TouchableOpacity>
+            </TouchableOpacity>}
 
-            {post.category !== 'For Sale' ? (
+            {allowSocial ? (
               <TouchableOpacity
                 style={{
                   flexDirection: 'row',
@@ -1181,7 +1285,7 @@ export const PostCard = React.memo(
                   </Text>
                 )}
               </TouchableOpacity>
-            ) : (
+            ) : ['For Sale', 'Selling', 'Giveaway'].includes(post.category || '') ? (
               <TouchableOpacity
                 style={{
                   flexDirection: 'row',
@@ -1208,7 +1312,7 @@ export const PostCard = React.memo(
                   Message
                 </Text>
               </TouchableOpacity>
-            )}
+            ) : null}
 
             <TouchableOpacity
               style={{
@@ -1327,15 +1431,6 @@ const _stylesheet = UnistylesStyleSheet.create((theme) => ({
   timeAgo: {
     fontSize: 12,
     marginTop: 1,
-  },
-  categoryBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  categoryText: {
-    fontSize: 11,
-    fontWeight: '600',
   },
   actionText: {
     fontSize: 14,

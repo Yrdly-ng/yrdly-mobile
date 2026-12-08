@@ -47,6 +47,6 @@ const stylesheet = StyleSheet.create((theme) => ({
   },
   fallbackText: {
     fontWeight: 'bold',
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
   },
 }));

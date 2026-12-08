@@ -1,36 +1,41 @@
-import { getGiphyMediaUrl, type GiphyGif } from '@/lib/messages/giphy';
+import { getGiphyMediaUrl,type GiphyGif } from '@/lib/messages/giphy';
 import { privateMediaReference } from '@/lib/media/private-media';
 import { usePrivateMedia } from '@/hooks/media/use-private-media';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import { Swipeable } from 'react-native-gesture-handler';
+import React,{ useState,useEffect,useLayoutEffect,useRef,useCallback,useMemo } from 'react';
 import {
-  View,
-  Text,
-  FlatList,
-  TextInput,
-  TouchableOpacity,
-  Modal,
-  Platform,
-  ActivityIndicator,
-  Alert,
-  Keyboard,
+View,
+Text,
+FlatList,
+TextInput,
+TouchableOpacity,
+Pressable,
+Modal,
+Platform,
+ActivityIndicator,
+Alert,
+type ViewToken,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardChatScrollView,KeyboardStickyView } from 'react-native-keyboard-controller';
+import { ChatDraftField,ChatSendButton,createChatDraft } from '../../components/chat/ChatComposer';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { Feather, Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { Feather,Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams,useRouter } from 'expo-router';
 import ImagePicker from 'react-native-image-crop-picker';
 import { useIsFocused } from 'expo-router/react-navigation';
 import * as Crypto from 'expo-crypto';
-import { StorageService, type MobileFile } from '@/lib/media/storage-service';
+import { StorageService,type MobileFile } from '@/lib/media/storage-service';
 import NetInfo from '@react-native-community/netinfo';
 import { discardEditedImage } from '@/hooks/media/use-image-editor';
 import { localCache } from '@/lib/offline/local-cache';
 import { checkActiveSession } from '@/lib/auth/session-policy';
 import ImageViewing from 'react-native-image-viewing';
-import { VideoView, useVideoPlayer } from 'expo-video';
+import { VideoView,useVideoPlayer } from 'expo-video';
 import { supabase } from '../../lib/supabase/supabase';
+import { createMessagesChannel } from '@/lib/messages/realtime';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -38,8 +43,8 @@ import { formatPrice } from '../../lib/shared/utils';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
 import { setActiveConversationId } from '../../lib/offline/active-chat-tracker';
-import { useVideoEditor, discardEditedVideo } from '@/hooks/media/use-video-editor';
-import { captureAppError, trackEvent } from '@/lib/telemetry';
+import { useVideoEditor,discardEditedVideo } from '@/hooks/media/use-video-editor';
+import { captureAppError,trackEvent,trackOnboardingMeaningfulAction } from '@/lib/telemetry';
 
 interface Message {
   id: string;
@@ -58,13 +63,25 @@ interface Message {
   local_asset?: MobileFile;
   delivered_by?: string[];
   read_by?: string[];
+  message_type?: 'user' | 'system';
+  system_event?: Record<string, unknown> | null;
+  deleted_for_everyone_at?: string | null;
+  deleted_for_everyone_by?: string | null;
+  reply_to_message_id?: string | null;
 }
 
 interface ConversationMeta {
   id: string;
   type: 'friend' | 'marketplace' | 'briefcase' | 'event' | 'business';
+  title?: string | null;
+  description?: string | null;
+  avatar_url?: string | null;
+  created_by?: string | null;
+  admin_ids?: string[];
+  members_can_invite?: boolean;
   participant_ids: string[];
   item_id?: string;
+  context?: { catalog_item_id?: string; catalog_item_business_id?: string; event_id?: string };
   item_title?: string;
   item_image?: string;
   item_price?: number;
@@ -130,6 +147,180 @@ const ChatVideo = React.memo(
   }
 );
 
+type MessageRowActions = {
+  longPress: (message: Message) => void;
+  reply: (message: Message) => void;
+  retry: (message: Message) => void;
+  openImage: (url: string) => void;
+};
+
+const MINE_TEXT = '#0B140C';
+
+const formatBubbleTime = (createdAt: string) =>
+  new Date(createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+/**
+ * One chat bubble. Memoised so typing, a new arrival or a read receipt re-renders only
+ * the rows that changed, not the whole conversation.
+ *
+ * Layout notes, both from real bugs:
+ * - The 80% width cap lives on a wrapper whose parent is the full-width row. Inside a
+ *   shrink-to-fit wrapper the percentage resolved against the bubble's own text, so
+ *   "Yeah" wrapped to "Yea / h" and the reflowed line was clipped under the time.
+ * - The time sits in the bubble's bottom-right corner like WhatsApp. An invisible copy of
+ *   it is appended to the text, so short messages stay on one line next to their time and
+ *   long ones push the time onto its own line instead of overlapping it.
+ */
+const MessageRow = React.memo(function MessageRow({
+  item,
+  isMine,
+  replyTo,
+  replyIsMine,
+  imgUrl,
+  vidUrl,
+  hasMedia,
+  isFocused,
+  actions,
+}: {
+  item: Message;
+  isMine: boolean;
+  replyTo: Message | null;
+  replyIsMine: boolean;
+  imgUrl: string | null;
+  vidUrl: string | null;
+  hasMedia: boolean;
+  isFocused: boolean;
+  actions: React.MutableRefObject<MessageRowActions>;
+}) {
+  const { theme } = useUnistyles();
+  const stylesheet = _stylesheet;
+  const swipeRef = useRef<Swipeable>(null);
+  const msgText = item.text || item.content || '';
+  const time = formatBubbleTime(item.created_at);
+  const sending = isMine && item.local_status === 'sending';
+  const failed = isMine && item.local_status === 'failed';
+  const status = failed ? 'Not sent · Tap to retry' : '';
+  // Same characters as the visible meta, plus room for the tick or clock icon. Every
+  // space is non-breaking so the reserved slot never splits across lines.
+  const spacer = `  ${time}${status ? ` · ${status}` : ''}${isMine && !status ? '     ' : ''}`.replace(
+    /\s/g,
+    '\u00A0'
+  );
+  // Own bubbles are lime in both themes, so their text stays dark in both themes.
+  const textColor = isMine ? MINE_TEXT : theme.colors.TEXT_PRIMARY;
+  const metaColor = failed ? '#8E1B1B' : isMine ? 'rgba(11,20,12,0.6)' : theme.colors.MUTED;
+  const mediaOnly = hasMedia && !msgText;
+
+  const bubbleStyle = [
+    stylesheet.bubble,
+    isMine ? stylesheet.bubbleMine : stylesheet.bubbleTheirs,
+    isMine
+      ? { backgroundColor: theme.colors.G }
+      : { backgroundColor: theme.colors.SURFACE, borderWidth: 1, borderColor: theme.colors.GLASS_BORDER },
+    mediaOnly ? stylesheet.bubbleMediaOnly : hasMedia ? stylesheet.bubbleWithMedia : null,
+    failed ? { opacity: 0.85 } : null,
+  ];
+
+  return (
+    <Swipeable
+      ref={swipeRef}
+      renderLeftActions={() => (
+        <View style={stylesheet.replyAction}>
+          <Ionicons name="arrow-undo" size={18} color={theme.colors.ACTION} />
+        </View>
+      )}
+      overshootLeft={false}
+      friction={1.6}
+      leftThreshold={56}
+      onSwipeableWillOpen={() => {
+        void Haptics.selectionAsync().catch(() => {});
+        actions.current.reply(item);
+      }}
+      onSwipeableOpen={() => swipeRef.current?.close()}
+    >
+      <View style={[stylesheet.msgRow, isMine ? stylesheet.msgRowRight : stylesheet.msgRowLeft]}>
+        <View style={stylesheet.bubbleWrap}>
+          <Pressable
+            onLongPress={() => actions.current.longPress(item)}
+            onPress={failed ? () => actions.current.retry(item) : undefined}
+            delayLongPress={280}
+            style={bubbleStyle}
+            accessibilityHint={failed ? 'Double tap to retry sending' : undefined}
+          >
+            {replyTo ? (
+              <View
+                style={[
+                  stylesheet.replyQuote,
+                  {
+                    borderLeftColor: isMine ? 'rgba(0,0,0,0.45)' : theme.colors.G,
+                    backgroundColor: isMine ? 'rgba(0,0,0,0.07)' : theme.colors.SURFACE_ALT,
+                  },
+                ]}
+              >
+                <Text numberOfLines={1} style={[stylesheet.replyName, { color: isMine ? MINE_TEXT : theme.colors.ACTION }]}>
+                  {replyIsMine ? 'You' : 'Reply'}
+                </Text>
+                <Text numberOfLines={2} style={[stylesheet.replyText, { color: textColor }]}>
+                  {replyTo.text || replyTo.content || 'Attachment'}
+                </Text>
+              </View>
+            ) : null}
+            {hasMedia && !imgUrl && !vidUrl ? (
+              <View style={stylesheet.mediaPlaceholder}>
+                <ActivityIndicator color={isMine ? MINE_TEXT : theme.colors.ACTION} />
+              </View>
+            ) : null}
+            {imgUrl ? (
+              <Pressable onPress={() => actions.current.openImage(imgUrl)} onLongPress={() => actions.current.longPress(item)}>
+                <Image
+                  source={{ uri: imgUrl }}
+                  style={[stylesheet.bubbleImage, { marginBottom: msgText ? 6 : 0 }]}
+                  contentFit="cover"
+                  transition={150}
+                  recyclingKey={item.id}
+                />
+                {!msgText ? (
+                  <View style={stylesheet.mediaTime}>
+                    <Text style={stylesheet.mediaTimeText}>{time}</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            ) : null}
+            {vidUrl ? (
+              <ChatVideo url={vidUrl} width={220} height={220} borderRadius={14} marginBottom={msgText ? 6 : 0} isFocused={isFocused} />
+            ) : null}
+            {msgText ? (
+              <Text style={[stylesheet.bubbleText, { color: textColor }, hasMedia ? stylesheet.bubbleTextWithMedia : null]}>
+                {msgText}
+                <Text style={stylesheet.bubbleTimeSpacer}>{spacer}</Text>
+              </Text>
+            ) : null}
+            {msgText ? (
+              <View style={[stylesheet.bubbleMeta, hasMedia ? { right: 10 } : null]} pointerEvents="none">
+                <Text style={[stylesheet.bubbleTime, { color: metaColor }]}>
+                  {time}
+                  {status ? ` · ${status}` : ''}
+                </Text>
+                {isMine && sending ? (
+                  <Ionicons accessibilityLabel="Sending" name="time-outline" size={13} color={metaColor} style={{ marginLeft: 3 }} />
+                ) : isMine && !status ? (
+                  <Ionicons
+                    accessibilityLabel={item.is_read ? 'Read' : item.delivered_by?.length ? 'Delivered' : 'Sent'}
+                    name={item.is_read || item.delivered_by?.length ? 'checkmark-done' : 'checkmark'}
+                    size={14}
+                    color={item.is_read ? '#0B5FAF' : 'rgba(11,20,12,0.5)'}
+                    style={{ marginLeft: 3 }}
+                  />
+                ) : null}
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
+      </View>
+    </Swipeable>
+  );
+});
+
 function ChatContent() {
   const { theme } = useUnistyles();
   const stylesheet = _stylesheet;
@@ -168,6 +359,7 @@ function ChatContent() {
   }, [isFocused, id]);
 
   const [meta, setMeta] = useState<ConversationMeta | null>(null);
+  const [replyToMessage, setReplyToMessage] = useState<Message | null>(null);
   const [otherUser, setOtherUser] = useState<{
     name: string;
     avatar_url: string | null;
@@ -185,7 +377,8 @@ function ChatContent() {
   );
   const [loading, setLoading] = useState(true);
   useNotificationRouteAcknowledgement(!loading && !!meta && id !== 'new');
-  const [inputText, setInputText] = useState('');
+  // Typed text lives in a small store so a keystroke re-renders only the field.
+  const [draft] = useState(createChatDraft);
   const [sending, setSending] = useState(false);
   const pendingMessages = useRef(new Map<string, Message>());
   const inFlightMessages = useRef(new Set<string>());
@@ -307,22 +500,34 @@ function ChatContent() {
     return result;
   }, [messages]);
 
-  // iOS Keyboard Gap Fix
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
-  useEffect(() => {
-    const showSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      () => setKeyboardVisible(true)
-    );
-    const hideSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => setKeyboardVisible(false)
-    );
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
+  // The composer rides on the keyboard (KeyboardStickyView) and the messages lift with it
+  // (KeyboardChatScrollView). Both move on the UI thread every frame, so nothing re-renders
+  // or re-measures while the keyboard opens. Closed, the composer keeps the home-indicator
+  // space below it; open, it sits 10pt above the keyboard.
+  const composerBottom = Math.max(insets.bottom, 24);
+  const composerLift = composerBottom - 10;
+  // iOS lifts an inverted list with a top content inset, so the newest message sits at
+  // offset -inset instead of 0. Android's inset is synthetic and never shows in offsets.
+  const listInsetTop = useRef(0);
+  const scrollToNewest = useCallback(() => {
+    flatListRef.current?.scrollToOffset({
+      offset: Platform.OS === 'ios' ? -listInsetTop.current : 0,
+      animated: true,
+    });
   }, []);
+  const renderChatScroll = useCallback(
+    (props: React.ComponentProps<typeof KeyboardChatScrollView>) => (
+      <KeyboardChatScrollView
+        {...props}
+        inverted
+        offset={composerLift}
+        onContentInsetChange={(inset) => {
+          listInsetTop.current = inset.top;
+        }}
+      />
+    ),
+    [composerLift]
+  );
 
   useEffect(() => {
     pendingMessages.current.clear();
@@ -332,7 +537,7 @@ function ChatContent() {
     setMessages([]);
     setOtherUser(null);
     setMeta(null);
-    setInputText('');
+    draft.set('');
     setEditingMessage(null);
     autoScroll.current = true;
     newConversationId.current = null;
@@ -393,16 +598,6 @@ function ChatContent() {
     const { data } = await supabase.from('conversations').select('*').eq('id', id).single();
     if (context !== requestContext.current) return;
     if (data) {
-      if (data.type === 'group') {
-        setLoading(false);
-        Alert.alert(
-          'Group chats are unavailable',
-          'Use Communities to talk with people around shared interests.'
-        );
-        router.replace('/(tabs)/messages' as any);
-        return;
-      }
-
       let resolvedMeta: ConversationMeta = { ...data };
       const otherId = data.participant_ids?.find((pid: string) => pid !== user.id);
 
@@ -536,7 +731,7 @@ function ChatContent() {
       .from('notifications')
       .delete()
       .eq('user_id', user.id)
-      .eq('type', 'message')
+      .in('type', ['message'])
       .eq('related_id', id)
       .then();
   }, [id, user, isFocused]);
@@ -548,8 +743,7 @@ function ChatContent() {
     fetchMessages();
 
     // Realtime subscriptions for messages table
-    const ch = supabase
-      .channel(`chat-${liveId}`)
+    const ch = createMessagesChannel(supabase, `chat-${liveId}`)
       .on(
         'postgres_changes',
         {
@@ -573,7 +767,7 @@ function ChatContent() {
               : [...previous, confirmed];
           });
           if (autoScroll.current)
-            setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
+            requestAnimationFrame(scrollToNewest);
 
           // Arrival proves delivery. Read acknowledgement waits for visible rows.
           void acknowledge([payload.new as Message]);
@@ -614,15 +808,20 @@ function ChatContent() {
     const creationContext = requestContext.current;
     let currentConvId = id === 'new' ? newConversationId.current || id : id;
     if (id === 'new' && !newConversationId.current) {
-      let validItemId = paramItemId || null;
-      if (validItemId) {
-        const [{ data: pData }, { data: cData }] = await Promise.all([
-          supabase.from('posts').select('id').eq('id', validItemId).maybeSingle(),
-          supabase.from('catalog_items').select('id').eq('id', validItemId).maybeSingle(),
-        ]);
-        if (!pData && !cData) {
-          validItemId = null;
-        }
+      let validItemId: string | null = null;
+      let context: ConversationMeta['context'] = undefined;
+      if (paramType === 'event' && paramItemId) {
+        const { data: event, error } = await supabase.from('events').select('id').eq('id', paramItemId).maybeSingle();
+        if (error || !event) throw new Error('This event is no longer available.');
+        context = { event_id: event.id };
+      } else if ((paramType === 'business' || paramType === 'briefcase') && paramItemId) {
+        const { data: item, error } = await supabase.from('catalog_items').select('id,business_id').eq('id', paramItemId).maybeSingle();
+        if (error || !item || (paramBusinessId && item.business_id !== paramBusinessId)) throw new Error('This catalog item is no longer available.');
+        context = { catalog_item_id: item.id, catalog_item_business_id: item.business_id };
+      } else if (paramItemId) {
+        const { data: post, error } = await supabase.from('posts').select('id').eq('id', paramItemId).maybeSingle();
+        if (error || !post) throw new Error('This listing is no longer available.');
+        validItemId = post.id;
       }
 
       const { data: newConv, error: newError } = await supabase
@@ -631,10 +830,11 @@ function ChatContent() {
           type: paramType || 'friend',
           participant_ids: [user.id, paramParticipantId],
           item_id: validItemId,
+          ...(context ? { context } : {}),
           item_title: paramItemTitle || null,
           item_image: paramItemImage || null,
           item_price: paramItemPrice ? Number(paramItemPrice) : null,
-          business_id: paramBusinessId || null,
+          business_id: paramBusinessId || context?.catalog_item_business_id || null,
           business_name: paramBusinessName || null,
           business_logo: paramBusinessImage || null,
           last_message_text: summary,
@@ -662,8 +862,9 @@ function ChatContent() {
     return conversationCreation.current;
   };
 
+  const reachedStart = useRef(false);
   const loadOlder = async () => {
-    if (loadingOlder || !id || id === 'new') return;
+    if (loadingOlder || reachedStart.current || !id || id === 'new') return;
     const first = messages.find(
       (message) => !message.local_status || message.local_status === 'sent'
     );
@@ -681,6 +882,7 @@ function ChatContent() {
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .limit(50);
+      if (!error && data && data.length < 50) reachedStart.current = true;
       if (!error && data)
         setMessages((previous) =>
           Array.from(
@@ -714,6 +916,9 @@ function ChatContent() {
     );
     try {
       if (currentOwner.current !== owner || requestContext.current !== context) return;
+      const recipientId = meta?.participant_ids?.find((pid) => pid !== owner) || paramParticipantId;
+      if (recipientId && profile?.blocked_users?.includes(recipientId))
+        throw new Error('Unblock this person in Settings before sending a message.');
       if ((await checkActiveSession()) === false)
         throw new Error('Your session has ended. Please sign in again.');
       const currentConvId =
@@ -767,6 +972,7 @@ function ChatContent() {
         text: message.text || '',
         created_at: message.created_at,
         conversation_id: currentConvId,
+        ...(message.reply_to_message_id ? { reply_to_message_id: message.reply_to_message_id } : {}),
         ...(mediaReference ? { media_url: mediaReference, media_type: message.media_type } : {}),
       };
       const result = await supabase
@@ -774,7 +980,14 @@ function ChatContent() {
         .upsert(payload, { onConflict: 'id', ignoreDuplicates: true })
         .select()
         .maybeSingle();
-      if (result.error) throw result.error;
+      if (result.error) {
+        if (result.error.code === '23503' && id === 'new') {
+          newConversationId.current = null;
+          pendingMessages.current.set(message.id, { ...pending, conversation_id: 'new' });
+          persistOutbox();
+        }
+        throw result.error;
+      }
       // A retry after an uncertain response returns the existing authoritative row.
       const confirmed =
         result.data ||
@@ -789,7 +1002,11 @@ function ChatContent() {
         ).data;
       if (!confirmed) throw new Error('Message acknowledgement unavailable. Tap to retry.');
       if (currentOwner.current !== owner || requestContext.current !== context) return;
-      if (result.data) trackEvent('message_sent');
+      if (result.data) {
+        trackEvent('message_sent');
+        if (meta?.type === 'business' || meta?.type === 'briefcase' || meta?.business_id || paramType === 'business' || paramType === 'briefcase' || paramBusinessId)
+          trackOnboardingMeaningfulAction('business_message');
+      }
       pendingMessages.current.delete(message.id);
       persistOutbox();
       setMessages((previous) =>
@@ -811,12 +1028,12 @@ function ChatContent() {
         void discardEditedVideo(message.local_asset);
         void discardEditedImage(message.local_asset);
       }
-      if (recipient && result.data) {
+      if (result.data) {
         void import('../../lib/notifications/notification-triggers')
-          .then(({ NotificationTriggers }) =>
-            NotificationTriggers.onMessageSent(recipient, owner, currentConvId, message.text || '')
-          )
-          .catch(() => {});
+          .then(({ NotificationTriggers }) => recipient
+            ? NotificationTriggers.onMessageSent(recipient, currentConvId)
+            : Promise.resolve())
+          .catch((error) => captureAppError(error, 'chat.notification_delivery'));
       }
       if (id === 'new' && pendingMessages.current.size === 0 && inFlightMessages.current.size === 1)
         router.replace({ pathname: '/chat/[id]', params: { id: currentConvId } });
@@ -843,7 +1060,7 @@ function ChatContent() {
   const sendMessage = async () => {
     if (
       submitting.current ||
-      !inputText.trim() ||
+      !draft.get().trim() ||
       !user ||
       !id ||
       sending ||
@@ -855,8 +1072,8 @@ function ChatContent() {
     queueMicrotask(() => {
       submitting.current = false;
     });
-    const body = inputText.trim();
-    setInputText('');
+    const body = draft.get().trim();
+    draft.set('');
     if (editingMessage) {
       setSending(true);
       try {
@@ -865,10 +1082,10 @@ function ChatContent() {
           if (!newText.endsWith('(Edited)')) {
             newText = newText + ' (Edited)';
           }
-          const { error: editErr } = await supabase
-            .from('messages')
-            .update({ text: newText })
-            .eq('id', editingMessage.id);
+          const { error: editErr } = await supabase.rpc('edit_message', {
+            p_message_id: editingMessage.id,
+            p_text: newText,
+          });
 
           if (editErr) {
             const msg = editErr.message?.includes('15 minutes')
@@ -876,7 +1093,7 @@ function ChatContent() {
               : editErr.message?.includes('sender')
                 ? 'You can only edit your own messages.'
                 : 'Failed to edit message. Please try again.';
-            setInputText(body);
+            draft.set(body);
             Alert.alert('Cannot Edit', msg);
             setSending(false);
             return;
@@ -886,23 +1103,12 @@ function ChatContent() {
             prev.map((m) => (m.id === editingMessage.id ? { ...m, text: newText } : m))
           );
 
-          // Optimistically update conversation if this was the last message
-          const isLatest =
-            messages.length > 0 && messages[messages.length - 1].id === editingMessage.id;
-          if (isLatest) {
-            supabase
-              .from('conversations')
-              .update({ last_message_text: newText })
-              .eq('id', id)
-              .then();
-          }
-
           setEditingMessage(null);
           setSending(false);
           return;
         }
       } catch {
-        setInputText(body);
+        draft.set(body);
         Alert.alert('Could not edit', 'Please try again.');
       } finally {
         setSending(false);
@@ -915,13 +1121,15 @@ function ChatContent() {
       text: body,
       created_at: new Date().toISOString(),
       conversation_id: id,
+      ...(replyToMessage ? { reply_to_message_id: replyToMessage.id } : {}),
       local_status: 'sending',
     };
+    setReplyToMessage(null);
     pendingMessages.current.set(message.id, message);
     persistOutbox();
     autoScroll.current = true;
     setMessages((previous) => [...previous, message]);
-    requestAnimationFrame(() => flatListRef.current?.scrollToEnd({ animated: true }));
+    requestAnimationFrame(scrollToNewest);
     void deliverMessage(message);
   };
 
@@ -1036,6 +1244,7 @@ function ChatContent() {
   const handleMessageLongPress = (item: Message) => {
     if (!user) return;
 
+    if (item.message_type === 'system' || item.deleted_for_everyone_at) return;
     const isMine = item.sender_id === user.id;
     const msgTime = new Date(item.created_at).getTime();
     const now = new Date().getTime();
@@ -1048,11 +1257,7 @@ function ChatContent() {
         style: 'destructive' as const,
         onPress: async () => {
           try {
-            const newDeletedBy = [...(item.deleted_by || []), user.id];
-            const { error: delMeErr } = await supabase
-              .from('messages')
-              .update({ deleted_by: newDeletedBy })
-              .eq('id', item.id);
+            const { error: delMeErr } = await supabase.rpc('delete_message_for_me', { p_message_id: item.id });
 
             if (delMeErr) {
               Alert.alert('Error', 'Failed to delete message. Please try again.');
@@ -1067,65 +1272,35 @@ function ChatContent() {
       },
     ];
 
-    if (canDeleteForEveryone) {
+    if (isMine && diffMins <= 15 && !item.deleted_for_everyone_at) {
       options.push({
         text: 'Edit',
         onPress: () => {
           setEditingMessage(item);
-          setInputText((item.text || item.content || '').replace(' (Edited)', ''));
+          draft.set((item.text || item.content || '').replace(' (Edited)', ''));
         },
       });
+    }
+    if (canDeleteForEveryone) {
       options.push({
         text: 'Delete for everyone',
         style: 'destructive' as const,
         onPress: async () => {
           try {
-            const { error: delErr } = await supabase
-              .from('messages')
-              .update({
-                text: 'This message was deleted',
-                media_url: null,
-                media_type: null,
-                image_url: null,
-                video_url: null,
-              })
-              .eq('id', item.id);
-
-            if (delErr) {
-              const msg = delErr.message?.includes('15 minutes')
-                ? 'You can only delete messages within 15 minutes of sending.'
-                : delErr.message?.includes('sender')
-                  ? 'You can only delete your own messages.'
-                  : 'Failed to delete message. Please try again.';
-              Alert.alert('Cannot Delete', msg);
-              return;
-            }
-
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === item.id
-                  ? {
-                      ...m,
-                      text: 'This message was deleted',
-                      media_url: undefined,
-                      image_url: undefined,
-                      video_url: undefined,
-                      media_type: undefined,
-                    }
-                  : m
-              )
-            );
-
-            const isLatest = messages.length > 0 && messages[messages.length - 1].id === item.id;
-            if (isLatest) {
-              supabase
-                .from('conversations')
-                .update({ last_message_text: 'This message was deleted' })
-                .eq('id', id)
-                .then();
-            }
-          } catch (e) {
-            console.error('Failed to delete message for everyone:', e);
+            const { error: delErr } = await supabase.rpc('delete_message_for_everyone', { p_message_id: item.id });
+            if (delErr) throw delErr;
+            setMessages((prev) => prev.map((message) => message.id === item.id ? {
+              ...message,
+              text: 'This message was deleted',
+              media_url: undefined,
+              image_url: undefined,
+              video_url: undefined,
+              media_type: undefined,
+              deleted_for_everyone_at: new Date().toISOString(),
+              deleted_for_everyone_by: user.id,
+            } : message));
+          } catch (error: any) {
+            Alert.alert('Cannot delete message', error?.message || 'The message could not be deleted.');
           }
         },
       });
@@ -1140,19 +1315,54 @@ function ChatContent() {
     Alert.alert('Message Options', 'Choose an action for this message', options);
   };
 
-  const renderMessage = ({ item }: { item: any }) => {
+  // Latest handlers for the memoised rows, so a row never re-renders just because a
+  // callback was recreated.
+  const rowActions = useRef<MessageRowActions>({
+    longPress: () => {},
+    // State setters never change, so this one can be wired once.
+    reply: (message) => setReplyToMessage(message),
+    retry: () => {},
+    openImage: () => {},
+  });
+  useLayoutEffect(() => {
+    rowActions.current = {
+      ...rowActions.current,
+      longPress: handleMessageLongPress,
+      retry: (message) => void deliverMessage(message),
+      openImage: openViewer,
+    };
+  });
+  // FlatList requires these to keep one identity for the list's lifetime.
+  const acknowledgeRef = useRef(acknowledge);
+  useLayoutEffect(() => {
+    acknowledgeRef.current = acknowledge;
+  });
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    void acknowledgeRef.current(
+      viewableItems.map((row) => row.item as Message).filter((row) => !!row?.sender_id),
+      true
+    );
+  }, []);
+  const viewabilityConfig = useMemo(() => ({ itemVisiblePercentThreshold: 60, minimumViewTime: 500 }), []);
+  const messagesById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
+  // Newest first: the list is inverted, so the conversation opens on the latest message
+  // with no scroll-to-bottom jump, and new messages slot in without re-measuring.
+  const listData = useMemo(() => [...messagesWithDates].reverse(), [messagesWithDates]);
+
+  const renderMessage = useCallback(({ item }: { item: any }) => {
     if (item.isDateHeader) {
       return (
-        <View style={{ alignItems: 'center', marginVertical: 12 }}>
-          <Text
-            style={{
-              color: theme.colors.MUTED,
-              fontSize: 12,
-              fontWeight: '500',
-              fontFamily: 'Inter',
-            }}
-          >
-            {item.dateText}
+        <View style={{ alignItems: 'center', marginVertical: 10 }}>
+          <Text style={stylesheet.dateChip}>{item.dateText}</Text>
+        </View>
+      );
+    }
+
+    if (item.message_type === 'system') {
+      return (
+        <View style={{ alignItems: 'center', paddingVertical: 7, paddingHorizontal: 24 }}>
+          <Text style={{ color: theme.colors.LABEL, fontSize: 11, textAlign: 'center', backgroundColor: theme.colors.SURFACE_ALT, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16 }}>
+            {item.text || 'Update'}
           </Text>
         </View>
       );
@@ -1164,179 +1374,36 @@ function ChatContent() {
     }
 
     const isMine = item.sender_id === user?.id;
-    const msgText = item.text || item.content || '';
     const reference = item.media_url || item.image_url || item.video_url;
     const mediaType =
       item.media_type || (item.video_url ? 'video' : item.image_url ? 'image' : undefined);
-    const imgUrl =
-      mediaType === 'image'
-        ? item.local_asset?.uri || (reference ? mediaUrls[reference] : null)
-        : null;
-    const vidUrl =
-      mediaType === 'video'
-        ? item.local_asset?.uri || (reference ? mediaUrls[reference] : null)
-        : null;
-    const hasMedia = !!reference || !!item.local_asset;
+    const resolved = item.local_asset?.uri || (reference ? mediaUrls[reference] : null) || null;
+    const replyTo = item.reply_to_message_id ? messagesById.get(item.reply_to_message_id) ?? null : null;
 
     return (
-      <View style={[stylesheet.msgRow, isMine ? stylesheet.msgRowRight : stylesheet.msgRowLeft]}>
-        <TouchableOpacity
-          activeOpacity={0.9}
-          onLongPress={() => handleMessageLongPress(item)}
-          style={[
-            stylesheet.bubble,
-            isMine ? stylesheet.bubbleMine : stylesheet.bubbleTheirs,
-            isMine
-              ? { backgroundColor: theme.colors.G, borderWidth: 0 }
-              : {
-                  backgroundColor: theme.colors.SURFACE,
-                  borderWidth: 1,
-                  borderColor: theme.colors.GLASS_BORDER,
-                },
-            hasMedia &&
-              !msgText && {
-                backgroundColor: 'transparent',
-                paddingHorizontal: 0,
-                paddingVertical: 0,
-                paddingBottom: 0,
-              },
-            hasMedia && msgText && { paddingHorizontal: 4, paddingVertical: 4, paddingBottom: 6 },
-          ]}
-        >
-          {hasMedia && !imgUrl && !vidUrl && (
-            <Text style={stylesheet.bubbleText}>Attachment unavailable or loading…</Text>
-          )}
-          {imgUrl && (
-            <TouchableOpacity
-              onPress={() => openViewer(imgUrl)}
-              onLongPress={() => handleMessageLongPress(item)}
-            >
-              <View style={{ position: 'relative' }}>
-                <Image
-                  source={{ uri: imgUrl }}
-                  style={[
-                    { width: 240, height: 300, borderRadius: 16, marginBottom: msgText ? 6 : 0 },
-                    !isMine && !msgText && { backgroundColor: 'transparent' },
-                  ]}
-                  contentFit="contain"
-                />
-                {!msgText && (
-                  <View
-                    style={{
-                      position: 'absolute',
-                      bottom: 8,
-                      right: 8,
-                      backgroundColor: 'rgba(0,0,0,0.5)',
-                      paddingHorizontal: 6,
-                      paddingVertical: 2,
-                      borderRadius: 10,
-                    }}
-                  >
-                    <Text style={{ fontSize: 10, color: theme.colors.TEXT_PRIMARY }}>
-                      {new Date(item.created_at).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </TouchableOpacity>
-          )}
-          {vidUrl && (
-            <TouchableOpacity activeOpacity={0.9} onLongPress={() => handleMessageLongPress(item)}>
-              <ChatVideo
-                url={vidUrl}
-                width={220}
-                height={220}
-                borderRadius={14}
-                marginBottom={msgText ? 6 : 0}
-                isFocused={isFocused}
-              />
-            </TouchableOpacity>
-          )}
-          {!!msgText && (
-            <Text
-              style={[
-                stylesheet.bubbleText,
-                {
-                  color: isMine ? theme.colors.DARK : theme.colors.TEXT_PRIMARY,
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  fontWeight: isMine ? '600' : '400',
-                },
-                hasMedia && { paddingHorizontal: 6 },
-              ]}
-            >
-              {msgText}
-            </Text>
-          )}
-          {!!msgText && (
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-                marginTop: 2,
-                paddingHorizontal: hasMedia ? 6 : 0,
-              }}
-            >
-              <Text
-                style={[
-                  stylesheet.bubbleTime,
-                  {
-                    color: isMine ? 'rgba(0,0,0,0.6)' : theme.colors.MUTED,
-                    fontFamily: 'Inter',
-                    fontSize: 10,
-                  },
-                ]}
-              >
-                {new Date(item.created_at).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </Text>
-              {isMine && (item.local_status === 'sending' || item.local_status === 'failed') ? (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    item.local_status === 'failed' ? 'Retry failed message' : 'Sending message'
-                  }
-                  disabled={item.local_status === 'sending'}
-                  onPress={() => void deliverMessage(item)}
-                  style={{ padding: 6 }}
-                >
-                  <Text style={{ color: '#17351C', fontSize: 11 }}>
-                    {item.local_status === 'failed' ? 'Failed · Retry' : 'Sending…'}
-                  </Text>
-                </TouchableOpacity>
-              ) : (
-                isMine && (
-                  <Ionicons
-                    accessibilityLabel={
-                      item.is_read ? 'Read' : item.delivered_by?.length ? 'Delivered' : 'Sent'
-                    }
-                    name={
-                      item.is_read || item.delivered_by?.length ? 'checkmark-done' : 'checkmark'
-                    }
-                    size={14}
-                    color={item.is_read ? theme.colors.TEXT_PRIMARY : theme.colors.LABEL}
-                    style={{ marginLeft: 4 }}
-                  />
-                )
-              )}
-            </View>
-          )}
-        </TouchableOpacity>
-      </View>
+      <MessageRow
+        item={item}
+        isMine={isMine}
+        replyTo={replyTo}
+        replyIsMine={!!replyTo && replyTo.sender_id === user?.id}
+        imgUrl={mediaType === 'image' ? resolved : null}
+        vidUrl={mediaType === 'video' ? resolved : null}
+        hasMedia={!!reference || !!item.local_asset}
+        isFocused={isFocused}
+        actions={rowActions}
+      />
     );
-  };
+  }, [user?.id, mediaUrls, messagesById, isFocused, theme, stylesheet]);
 
   const handleViewListing = useCallback(async () => {
     if (!meta) return;
 
     try {
-      const itemId = meta.item_id;
+      if (meta.type === 'event' && (meta.context?.event_id || meta.item_id)) {
+        router.push(`/events/${meta.context?.event_id || meta.item_id}` as any);
+        return;
+      }
+      const itemId = meta.context?.catalog_item_id || meta.item_id;
 
       if (itemId) {
         // 1. Check if itemId matches a catalog item
@@ -1477,11 +1544,7 @@ function ChatContent() {
     : otherUser?.avatar_url;
 
   return (
-    <KeyboardAvoidingView
-      style={[stylesheet.container, { backgroundColor: theme.colors.DARK, paddingTop: insets.top }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={0}
-    >
+    <View style={[stylesheet.container, { backgroundColor: theme.colors.DARK, paddingTop: insets.top }]}>
       {videoEditor}
       {/* Header */}
       <View
@@ -1556,7 +1619,7 @@ function ChatContent() {
                 alignItems: 'center',
               }}
             >
-              <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 16, color: theme.colors.G }}>
+              <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 16, color: theme.colors.ACTION }}>
                 {title.charAt(0).toUpperCase()}
               </Text>
             </View>
@@ -1599,7 +1662,14 @@ function ChatContent() {
                 { text: 'Cancel', style: 'cancel' },
                 {
                   text: 'Report User',
-                  onPress: () => Alert.alert('Report', 'User reported successfully.'),
+                  onPress: () => {
+                    const otherId = meta?.participant_ids?.find((pid) => pid !== user?.id);
+                    if (!otherId) return;
+                    router.push({
+                      pathname: '/settings/report',
+                      params: { reported_user_id: otherId, conversation_id: meta?.id || '' },
+                    });
+                  },
                 },
                 {
                   text: 'Block User',
@@ -1672,7 +1742,7 @@ function ChatContent() {
               {meta.item_title}
             </Text>
             {typeof meta.item_price === 'number' && meta.type !== 'event' && (
-              <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 13, color: theme.colors.G }}>
+              <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 13, color: theme.colors.ACTION }}>
                 {meta.item_price === 0 ? 'FREE' : formatPrice(meta.item_price)}
               </Text>
             )}
@@ -1688,7 +1758,7 @@ function ChatContent() {
               justifyContent: 'center',
             }}
           >
-            <Text style={{ color: theme.colors.G, fontFamily: 'Inter-SemiBold', fontSize: 12 }}>
+            <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold', fontSize: 12 }}>
               View {meta.type === 'event' ? 'Event' : 'Listing'}
             </Text>
           </View>
@@ -1705,14 +1775,14 @@ function ChatContent() {
               onPress={() => uploadController.current?.abort()}
               accessibilityRole="button"
             >
-              <Text style={{ color: theme.colors.G }}>Cancel</Text>
+              <Text style={{ color: theme.colors.ACTION }}>Cancel</Text>
             </TouchableOpacity>
           </View>
         )}
         {/* Messages */}
         {loading ? (
           <View style={stylesheet.center}>
-            <ActivityIndicator size="large" color={theme.colors.G} />
+            <ActivityIndicator size="large" color={theme.colors.ACTION} />
           </View>
         ) : messagesWithDates.length === 0 ? (
           <View style={stylesheet.center}>
@@ -1725,15 +1795,17 @@ function ChatContent() {
         ) : (
           <FlatList
             ref={flatListRef}
-            data={messagesWithDates}
-            ListHeaderComponent={
+            data={listData}
+            inverted
+            renderScrollComponent={renderChatScroll}
+            ListFooterComponent={
               id !== 'new' && messages.length >= 50 ? (
                 <TouchableOpacity
                   disabled={loadingOlder}
                   onPress={() => void loadOlder()}
                   style={{ padding: 14, alignItems: 'center' }}
                 >
-                  <Text style={{ color: theme.colors.G }}>
+                  <Text style={{ color: theme.colors.ACTION }}>
                     {loadingOlder ? 'Loading…' : 'Load earlier messages'}
                   </Text>
                 </TouchableOpacity>
@@ -1743,182 +1815,131 @@ function ChatContent() {
             renderItem={renderMessage}
             contentContainerStyle={stylesheet.msgListContent}
             showsVerticalScrollIndicator={false}
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            initialNumToRender={18}
+            maxToRenderPerBatch={12}
+            updateCellsBatchingPeriod={30}
+            windowSize={11}
+            removeClippedSubviews={Platform.OS === 'android'}
+            maintainVisibleContentPosition={{ minIndexForVisible: 1, autoscrollToTopThreshold: 80 }}
             onScroll={(event) => {
-              const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-              autoScroll.current =
-                contentSize.height - contentOffset.y - layoutMeasurement.height < 100;
+              // Inverted: offset 0 is the newest message at the bottom.
+              const fromNewest =
+                event.nativeEvent.contentOffset.y + (Platform.OS === 'ios' ? listInsetTop.current : 0);
+              autoScroll.current = fromNewest < 100;
             }}
-            scrollEventThrottle={100}
-            onViewableItemsChanged={({ viewableItems }) => {
-              void acknowledge(
-                viewableItems.map((row) => row.item as Message).filter((row) => !!row.sender_id),
-                true
-              );
+            scrollEventThrottle={64}
+            onEndReachedThreshold={0.4}
+            onEndReached={() => {
+              if (id !== 'new' && messages.length >= 50 && !loadingOlder && !reachedStart.current) void loadOlder();
             }}
-            viewabilityConfig={{ itemVisiblePercentThreshold: 60, minimumViewTime: 500 }}
-            onContentSizeChange={() => {
-              if (autoScroll.current && messagesWithDates.length > 0) {
-                setTimeout(() => flatListRef.current?.scrollToEnd({ animated: false }), 50);
-              }
-            }}
-            onLayout={() => {
-              if (autoScroll.current && messagesWithDates.length > 0) {
-                setTimeout(() => flatListRef.current?.scrollToEnd({ animated: false }), 50);
-              }
-            }}
+            onViewableItemsChanged={onViewableItemsChanged}
+            viewabilityConfig={viewabilityConfig}
           />
         )}
 
         {/* Input */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'flex-end',
-            paddingHorizontal: 16,
-            paddingTop: 12,
-            paddingBottom: keyboardVisible ? 10 : Math.max(insets.bottom, 24),
-            backgroundColor: theme.colors.DARK,
-            borderTopWidth: 1,
-            borderTopColor: theme.colors.GLASS_BORDER,
-            gap: 12,
-          }}
-        >
-          <TouchableOpacity
+        <KeyboardStickyView offset={{ closed: 0, opened: composerLift }}>
+          <View
             style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: theme.colors.SURFACE_ALT,
-              borderWidth: 1,
-              borderColor: theme.colors.GLASS_BORDER,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-            onPress={pickMedia}
-            disabled={uploadingMedia}
-          >
-            {uploadingMedia ? (
-              <ActivityIndicator size="small" color={theme.colors.G} />
-            ) : (
-              <Feather name="plus" size={18} color={theme.colors.MUTED} />
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Choose a GIF"
-            onPress={() => {
-              setGifQuery('');
-              setGifError('');
-              setGifPickerVisible(true);
-            }}
-            disabled={uploadingMedia || !!sendingGifId}
-            style={{
-              height: 40,
-              paddingHorizontal: 10,
-              borderRadius: 14,
-              backgroundColor: theme.colors.SURFACE_ALT,
-              borderWidth: 1,
-              borderColor: theme.colors.GLASS_BORDER,
-              justifyContent: 'center',
-              alignItems: 'center',
-              opacity: uploadingMedia || sendingGifId ? 0.5 : 1,
+              flexDirection: 'row',
+              alignItems: 'flex-end',
+              paddingHorizontal: 16,
+              paddingTop: 12,
+              paddingBottom: composerBottom,
+              backgroundColor: theme.colors.DARK,
+              borderTopWidth: 1,
+              borderTopColor: theme.colors.GLASS_BORDER,
+              gap: 12,
             }}
           >
-            <Text style={{ color: theme.colors.G, fontFamily: 'Outfit-Bold', fontSize: 12 }}>
-              GIF
-            </Text>
-          </TouchableOpacity>
-
-          <View style={{ flex: 1, flexDirection: 'column' }}>
-            {editingMessage && (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: 6,
-                  paddingHorizontal: 4,
-                }}
-              >
-                <Text style={{ color: theme.colors.G, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>
-                  Editing message
-                </Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    setEditingMessage(null);
-                    setInputText('');
-                  }}
-                >
-                  <Ionicons name="close-circle" size={16} color={theme.colors.LABEL} />
-                </TouchableOpacity>
-              </View>
-            )}
-            <View
+            <TouchableOpacity
               style={{
-                backgroundColor: theme.colors.SURFACE_ALT,
-                borderWidth: 1,
-                borderColor: inputText.trim()
-                  ? 'rgba(130,219,126,0.22)'
-                  : theme.colors.GLASS_BORDER,
-                borderRadius: 22,
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-              }}
-            >
-              <TextInput
-                style={{
-                  color: theme.colors.TEXT_PRIMARY,
-                  fontFamily: 'Inter-Regular',
-                  fontSize: 15,
-                  maxHeight: 96,
-                  padding: 0,
-                }}
-                placeholder="Message…"
-                placeholderTextColor={theme.colors.LABEL}
-                value={inputText}
-                onChangeText={setInputText}
-                multiline
-                onSubmitEditing={sendMessage}
-              />
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={[
-              {
                 width: 40,
                 height: 40,
                 borderRadius: 20,
+                backgroundColor: theme.colors.SURFACE_ALT,
                 borderWidth: 1,
+                borderColor: theme.colors.GLASS_BORDER,
                 justifyContent: 'center',
                 alignItems: 'center',
-              },
-              inputText.trim()
-                ? { backgroundColor: theme.colors.G, borderColor: theme.colors.G }
-                : {
-                    backgroundColor: theme.colors.SURFACE_ALT,
-                    borderColor: theme.colors.GLASS_BORDER,
-                  },
-            ]}
-            onPress={sendMessage}
-            disabled={!inputText.trim() || sending}
-          >
-            {sending ? (
-              <ActivityIndicator
-                size="small"
-                color={inputText.trim() ? '#000' : theme.colors.MUTED}
-              />
-            ) : (
-              <Feather
-                name="send"
-                size={16}
-                color={inputText.trim() ? '#000' : theme.colors.MUTED}
-                style={{ marginLeft: -2, marginTop: 2 }}
-              />
-            )}
-          </TouchableOpacity>
-        </View>
+              }}
+              onPress={pickMedia}
+              disabled={uploadingMedia}
+            >
+              {uploadingMedia ? (
+                <ActivityIndicator size="small" color={theme.colors.ACTION} />
+              ) : (
+                <Feather name="plus" size={18} color={theme.colors.MUTED} />
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Choose a GIF"
+              onPress={() => {
+                setGifQuery('');
+                setGifError('');
+                setGifPickerVisible(true);
+              }}
+              disabled={uploadingMedia || !!sendingGifId}
+              style={{
+                height: 40,
+                paddingHorizontal: 10,
+                borderRadius: 14,
+                backgroundColor: theme.colors.SURFACE_ALT,
+                borderWidth: 1,
+                borderColor: theme.colors.GLASS_BORDER,
+                justifyContent: 'center',
+                alignItems: 'center',
+                opacity: uploadingMedia || sendingGifId ? 0.5 : 1,
+              }}
+            >
+              <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit-Bold', fontSize: 12 }}>
+                GIF
+              </Text>
+            </TouchableOpacity>
+
+            <View style={{ flex: 1, flexDirection: 'column' }}>
+              {replyToMessage && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 7, marginBottom: 6, borderLeftWidth: 3, borderLeftColor: theme.colors.G, backgroundColor: theme.colors.SURFACE_ALT, borderRadius: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>Replying to {replyToMessage.sender_id === user?.id ? 'yourself' : 'message'}</Text>
+                    <Text numberOfLines={1} style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 12 }}>{replyToMessage.text || 'Attachment'}</Text>
+                  </View>
+                  <TouchableOpacity onPress={() => setReplyToMessage(null)} accessibilityLabel="Cancel reply"><Ionicons name="close" size={18} color={theme.colors.LABEL} /></TouchableOpacity>
+                </View>
+              )}
+              {editingMessage && (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 6,
+                    paddingHorizontal: 4,
+                  }}
+                >
+                  <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>
+                    Editing message
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setEditingMessage(null);
+                      draft.set('');
+                    }}
+                  >
+                    <Ionicons name="close-circle" size={16} color={theme.colors.LABEL} />
+                  </TouchableOpacity>
+                </View>
+              )}
+              <ChatDraftField draft={draft} onSubmit={sendMessage} />
+            </View>
+
+            <ChatSendButton draft={draft} sending={sending} onPress={sendMessage} />
+          </View>
+        </KeyboardStickyView>
       </View>
 
       <ImageViewing
@@ -2014,7 +2035,7 @@ function ChatContent() {
 
             {gifLoading && gifResults.length === 0 ? (
               <View style={{ flex: 1, justifyContent: 'center' }}>
-                <ActivityIndicator color={theme.colors.G} />
+                <ActivityIndicator color={theme.colors.ACTION} />
               </View>
             ) : gifError && gifResults.length === 0 ? (
               <View
@@ -2100,7 +2121,7 @@ function ChatContent() {
           </View>
         </View>
       </Modal>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -2131,21 +2152,48 @@ const _stylesheet = StyleSheet.create((theme) => ({
   contextImage: { width: 44, height: 44, borderRadius: 8, marginRight: 10 },
   contextTitle: { fontSize: 13, fontWeight: '600' },
   contextPrice: { fontSize: 14, fontWeight: 'bold', marginTop: 2 },
-  msgListContent: { padding: 16, paddingBottom: 8, flexGrow: 1, justifyContent: 'flex-start' },
-  msgRow: { marginVertical: 4 },
+  msgListContent: { paddingHorizontal: 12, paddingVertical: 10, flexGrow: 1 },
+  msgRow: { marginVertical: 2, width: '100%' },
   msgRowLeft: { alignItems: 'flex-start' },
   msgRowRight: { alignItems: 'flex-end' },
+  // The width cap lives here, against the full-width row, never on the bubble itself.
+  bubbleWrap: { maxWidth: '80%' },
   bubble: {
-    maxWidth: '78%',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingLeft: 12,
+    paddingRight: 10,
+    paddingTop: 7,
+    paddingBottom: 7,
     borderRadius: 18,
   },
-  bubbleMine: { borderBottomRightRadius: 4 },
-  bubbleTheirs: { borderBottomLeftRadius: 4 },
-  bubbleText: { fontSize: 15, lineHeight: 21 },
+  bubbleMine: { borderBottomRightRadius: 6 },
+  bubbleTheirs: { borderBottomLeftRadius: 6 },
+  bubbleMediaOnly: { backgroundColor: 'transparent', borderWidth: 0, padding: 0, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 },
+  bubbleWithMedia: { paddingLeft: 4, paddingRight: 4, paddingTop: 4, paddingBottom: 6 },
+  bubbleText: { fontFamily: 'Inter', fontSize: 15, lineHeight: 20 },
+  bubbleTextWithMedia: { paddingHorizontal: 6 },
   bubbleTextMine: {},
-  bubbleTime: { fontSize: 10, marginTop: 3, alignSelf: 'flex-end' },
+  // Invisible copy of the time that reserves its space on the last line.
+  bubbleTimeSpacer: { fontFamily: 'Inter', fontSize: 11, color: 'transparent' },
+  bubbleMeta: { position: 'absolute', right: 10, bottom: 6, flexDirection: 'row', alignItems: 'center' },
+  bubbleTime: { fontFamily: 'Inter', fontSize: 11 },
+  bubbleImage: { width: 240, height: 300, borderRadius: 14 },
+  mediaPlaceholder: { width: 240, height: 200, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  mediaTime: { position: 'absolute', bottom: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 },
+  mediaTimeText: { fontSize: 11, color: '#FFFFFF', fontFamily: 'Inter' },
+  replyAction: { justifyContent: 'center', alignItems: 'center', width: 52 },
+  replyQuote: { borderLeftWidth: 3, paddingLeft: 8, paddingRight: 8, paddingVertical: 5, marginBottom: 5, borderRadius: 8 },
+  replyName: { fontSize: 12, fontFamily: 'Inter-SemiBold' },
+  replyText: { fontSize: 13, fontFamily: 'Inter', opacity: 0.85 },
+  dateChip: {
+    fontSize: 12,
+    fontFamily: 'Inter-Medium',
+    color: theme.colors.MUTED,
+    backgroundColor: theme.colors.SURFACE,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',

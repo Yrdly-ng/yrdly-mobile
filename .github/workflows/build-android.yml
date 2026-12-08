@@ -1,19 +1,62 @@
 name: Build Android APK
+run-name: YRDLY Android Production APK • ${{ github.ref_name }} • run ${{ github.run_number }}
 
 on:
+  # Production Android APK build trigger for approved tester releases.
+  # Ordinary application commits will NOT trigger this potentially expensive APK job.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-android.yml'
+      - 'scripts/verify-firebase-installations.cjs'
+      - 'config/firebase/android-client.json'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-android.yml'
   workflow_dispatch:
     inputs:
       note:
         description: 'Build note (optional)'
         required: false
         default: 'Manual build'
+      architecture:
+        description: 'QA APK architecture (ARM64 physical phones, or universal fallback)'
+        required: true
+        type: choice
+        default: arm64
+        options:
+          - arm64
+          - universal
+      runner:
+        description: 'Runner used for manual speed comparisons'
+        required: true
+        type: choice
+        default: blacksmith
+        options:
+          - blacksmith
+          - github
+
+permissions:
+  contents: read
+
+# Avoid duplicate QA builds for the same branch when workflow is edited.
+concurrency:
+  group: android-test-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-android:
     name: Build Android APK
-    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    runs-on: ${{ (github.event_name == 'pull_request' || inputs.runner == 'github') && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     env:
       EXPO_PUBLIC_APP_ENV: production
+      YRDLY_BUILD_NUMBER: ${{ github.run_number }}
+      # Enabled for QA only, not for EAS/Play Store release builds.
+      YRDLY_ANDROID_QA_SIZE_OPTIMIZATIONS: '1'
+      YRDLY_QA_ABI: ${{ inputs.architecture || 'arm64' }}
+      GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
       EXPO_PUBLIC_POSTHOG_API_KEY: ${{ secrets.EXPO_PUBLIC_POSTHOG_API_KEY }}
       EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -22,7 +65,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: useblacksmith/checkout@v1
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -51,27 +94,137 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL=${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
           EXPO_PUBLIC_PAYLUK_PUBLIC_KEY=${{ secrets.EXPO_PUBLIC_PAYLUK_PUBLIC_KEY }}
-          EXPO_PUBLIC_WEB_APP_URL=${{ secrets.EXPO_PUBLIC_WEB_APP_URL }}
+          EXPO_PUBLIC_WEB_APP_URL=${{ secrets.EXPO_PUBLIC_WEB_APP_URL || 'https://app.yrdly.ng' }}
           EXPO_PUBLIC_GOOGLE_MAPS_API_KEY=${{ secrets.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY }}
           EXPO_PUBLIC_VEXO_API_KEY=${{ secrets.EXPO_PUBLIC_VEXO_API_KEY }}
           EXPO_PUBLIC_POSTHOG_KEY=${{ secrets.EXPO_PUBLIC_POSTHOG_KEY }}
           EXPO_PUBLIC_POSTHOG_HOST=${{ secrets.EXPO_PUBLIC_POSTHOG_HOST }}
           EOF
 
-      - name: Write google-services.json
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      - name: Verify production backend configuration
         run: |
-          node -e 'const fs = require("fs"); const value = process.env.GOOGLE_SERVICES_JSON; if (!value) throw new Error("Missing GOOGLE_SERVICES_JSON"); JSON.parse(value); fs.writeFileSync("google-services.json", value, { mode: 0o600 });'
+          node <<'NODE'
+          const fs = require('node:fs');
+          const env = Object.fromEntries(fs.readFileSync('.env', 'utf8').split(/\r?\n/).filter(Boolean).map(line => {
+            const i = line.indexOf('=');
+            return [line.slice(0, i), line.slice(i + 1)];
+          }));
+          const expectedSupabaseHost = 'yoiyqxtpmxnrrbqqidcs.supabase.co';
+          const actualSupabaseHost = new URL(env.EXPO_PUBLIC_SUPABASE_URL || '').hostname;
+          const expectedWebHost = 'app.yrdly.ng';
+          const actualWebHost = new URL(env.EXPO_PUBLIC_WEB_APP_URL || '').hostname;
+          if (actualSupabaseHost !== expectedSupabaseHost) {
+            throw new Error('APK build blocked: Supabase URL is not the confirmed YRDLY production project.');
+          }
+          if (actualWebHost !== expectedWebHost) {
+            throw new Error('APK build blocked: web app URL is not the confirmed YRDLY production app.');
+          }
+          console.log('PASS: APK is configured for the confirmed production Supabase project and app.');
+          NODE
+
+      - name: Write verified Firebase Android client configuration
+        run: |
+          node -e 'const fs = require("fs"); const value = fs.readFileSync("config/firebase/android-client.json", "utf8"); require("./scripts/validate-android-firebase.cjs").validateAndroidFirebase(JSON.parse(value)); fs.writeFileSync("google-services.json", value, { mode: 0o600 });'
+
+      - name: Validate Firebase client key and installation authentication
+        run: node scripts/verify-firebase-installations.cjs
+
+      - name: Validate native Google Maps configuration
+        run: node -e 'if (!(process.env.GOOGLE_MAPS_ANDROID_API_KEY || require("fs").readFileSync(".env", "utf8").match(/^EXPO_PUBLIC_GOOGLE_MAPS_API_KEY=(.+)$/m)?.[1]?.trim())) throw new Error("Missing Android Google Maps key");'
 
       - name: Run Expo prebuild
         run: npx expo prebuild --platform android --clean
+
+      - name: Verify generated Android Google Maps setup
+        run: |
+          node --env-file=.env <<'NODE'
+          const fs = require('node:fs');
+          const manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+          const application = manifest.match(/<application\b[^>]*>([\s\S]*?)<\/application>/)?.[1];
+          const mapsEntries = (application?.match(/<meta-data\b[^>]*>/g) || [])
+            .filter(tag => /\bandroid:name="com\.google\.android\.geo\.API_KEY"/.test(tag));
+          const expected = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim() ||
+            process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
+          const embedded = mapsEntries[0]?.match(/\bandroid:value="([^"]*)"/)?.[1];
+          if (mapsEntries.length !== 1 || !expected || embedded !== expected) {
+            throw new Error('Expo prebuild did not embed the configured Google Maps key in the Android manifest.');
+          }
+          NODE
+
+      - name: Verify generated Android Firebase setup
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const root = JSON.parse(fs.readFileSync('google-services.json', 'utf8'));
+          const generatedPath = 'android/app/google-services.json';
+          if (!fs.existsSync(generatedPath)) {
+            throw new Error('Expo prebuild did not copy google-services.json to android/app. Firebase cannot initialize from this APK.');
+          }
+          const generated = JSON.parse(fs.readFileSync(generatedPath, 'utf8'));
+          const select = config => config.client.find(x => x.client_info?.android_client_info?.package_name === 'com.yrdly');
+          const source = select(root), copy = select(generated);
+          if (!source || !copy) throw new Error('Firebase config missing com.yrdly Android client');
+          if (source.api_key?.[0]?.current_key !== copy.api_key?.[0]?.current_key ||
+              source.client_info?.mobilesdk_app_id !== copy.client_info?.mobilesdk_app_id) {
+            throw new Error('Expo prebuild copied a different Firebase client configuration');
+          }
+          const verified = select(JSON.parse(fs.readFileSync('config/firebase/android-client.json', 'utf8')));
+          const expectedKeyHash = crypto.createHash('sha256').update(verified.api_key[0].current_key).digest('hex');
+          const actualKeyHash = crypto.createHash('sha256').update(copy.api_key[0].current_key).digest('hex');
+          if (actualKeyHash !== expectedKeyHash) throw new Error('Firebase API key is not the expected restricted Android QA key');
+          const appGradle = fs.readFileSync('android/app/build.gradle', 'utf8');
+          if (!appGradle.includes('com.google.gms.google-services')) {
+            throw new Error('Expo generated android/app/build.gradle WITHOUT the Google Services plugin; google-services.json will not be compiled into Firebase resources');
+          }
+          console.log('PASS: prebuild copied the expected Firebase Android config and applied the Google Services Gradle plugin.');
+          console.log('Firebase project: ' + root.project_info.project_id + '; package: ' + copy.client_info.android_client_info.package_name);
+          NODE
+
+      - name: Configure resilient Maven Central mirror
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const root = 'android';
+          const mirror = 'https://maven-central.storage-download.googleapis.com/maven2/';
+          let changed = 0;
+          function walk(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const file = path.join(dir, entry.name);
+              if (entry.isDirectory()) walk(file);
+              else if (/\.gradle(?:\.kts)?$/.test(entry.name)) {
+                const kotlinDsl = entry.name.endsWith('.gradle.kts');
+                const source = fs.readFileSync(file, 'utf8');
+                const declaration = kotlinDsl
+                  ? 'maven { url = uri("' + mirror + '") }\n        mavenCentral()'
+                  : 'maven { url "' + mirror + '" }\n        mavenCentral()';
+                const updated = source.replace(/mavenCentral\(\)/g, () => declaration);
+                if (updated !== source) { fs.writeFileSync(file, updated); changed++; }
+              }
+            }
+          }
+          walk(root);
+          if (!changed) throw new Error('No generated Gradle Maven Central repositories found to mirror.');
+          console.log('Configured Google-hosted Maven Central mirror in ' + changed + ' generated Gradle file(s).');
+          NODE
 
       - name: Build Android APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew clean assembleRelease --info --stacktrace
+          case "$YRDLY_QA_ABI" in
+            arm64)
+              ./gradlew clean assembleRelease -PreactNativeArchitectures=arm64-v8a --info --stacktrace
+              ;;
+            universal)
+              ./gradlew clean assembleRelease --info --stacktrace
+              ;;
+            *)
+              echo "::error::Unsupported QA APK architecture: $YRDLY_QA_ABI"
+              exit 1
+              ;;
+          esac
 
       - name: Locate APK
         id: locate_apk
@@ -80,9 +233,123 @@ jobs:
           echo "APK_PATH=$APK_PATH" >> $GITHUB_ENV
           echo "Found APK at $APK_PATH"
 
+      - name: Verify QA APK architectures and report size
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const cp = require('node:child_process');
+          const apk = process.env.APK_PATH;
+          if (!apk || !fs.existsSync(apk)) throw new Error('APK is missing');
+          const paths = cp.execFileSync('unzip', ['-Z1', apk], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).split(/\r?\n/);
+          const abis = [...new Set(paths.map(p => p.match(/^lib\/([^/]+)\/[^/]+\.so$/)?.[1]).filter(Boolean))].sort();
+          if (!abis.length) throw new Error('APK has no packaged native libraries');
+          if (process.env.YRDLY_QA_ABI === 'arm64' && (abis.length !== 1 || abis[0] !== 'arm64-v8a')) {
+            throw new Error('Expected an ARM64-only APK; found ' + abis.join(', '));
+          }
+          const bytes = fs.statSync(apk).size;
+          const mib = (bytes / 1024 / 1024).toFixed(2);
+          console.log('APK size: ' + bytes + ' bytes (' + mib + ' MiB); ABIs: ' + abis.join(', '));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            '### Android QA APK size\n\n' + mib + ' MiB (' + bytes + ' bytes)\n\nArchitectures: ' + abis.join(', ') + '\n');
+          NODE
+
+      - name: Verify built APK does not request broad gallery access
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const cp = require('node:child_process');
+          const apk = process.env.APK_PATH;
+          if (!apk || !fs.existsSync(apk)) throw new Error('APK not found for permissions check');
+          const buildTools = fs.readdirSync(path.join(process.env.ANDROID_HOME, 'build-tools'))
+            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).at(-1);
+          const aapt2 = path.join(process.env.ANDROID_HOME, 'build-tools', buildTools, 'aapt2');
+          if (!fs.existsSync(aapt2)) throw new Error('aapt2 not found');
+          const manifest = cp.execFileSync(aapt2, ['dump', 'permissions', apk],
+            { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+          const banned = [
+            'android.permission.READ_MEDIA_IMAGES',
+            'android.permission.READ_MEDIA_VIDEO',
+            'android.permission.READ_EXTERNAL_STORAGE',
+            'android.permission.WRITE_EXTERNAL_STORAGE',
+          ];
+          for (const name of banned) {
+            if (manifest.includes(name)) throw new Error('APK requests forbidden media permission: ' + name);
+          }
+          console.log('PASS: signed APK does not request broad photo/video or legacy storage access.');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            '\nAndroid media permissions: PASS (no broad library or legacy storage access).\n');
+          NODE
+
+      - name: Verify Firebase resources inside built APK
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const cp = require('node:child_process');
+          const crypto = require('node:crypto');
+          const config = JSON.parse(fs.readFileSync('google-services.json','utf8'));
+          const client = config.client.find(c => c.client_info?.android_client_info?.package_name === 'com.yrdly');
+          const expected = {
+            google_api_key: client?.api_key?.[0]?.current_key,
+            google_app_id: client?.client_info?.mobilesdk_app_id,
+            gcm_defaultSenderId: String(config.project_info.project_number)
+          };
+          const buildTools = fs.readdirSync(path.join(process.env.ANDROID_HOME,'build-tools'))
+            .sort((a,b) => a.localeCompare(b, undefined, {numeric:true})).at(-1);
+          const aapt2 = path.join(process.env.ANDROID_HOME,'build-tools',buildTools,'aapt2');
+          if (!fs.existsSync(aapt2)) throw new Error('Android aapt2 not found');
+          const apkPath = process.env.APK_PATH;
+          if (!apkPath || !fs.existsSync(apkPath)) throw new Error('APK not found for Firebase resource inspection');
+          const output = cp.execFileSync(aapt2, ['dump','resources',apkPath],
+            {encoding:'utf8',maxBuffer:64*1024*1024});
+          const lines = output.split(/\r?\n/);
+          const readValue = name => {
+            for (let i=0; i<lines.length; i++) {
+              if (!lines[i].includes('string/'+name)) continue;
+              for (let j=i; j<Math.min(lines.length,i+8); j++) {
+                if (j>i && /\bresource\s+0x/i.test(lines[j])) break;
+                const found=lines[j].match(/"([^"]+)"/);
+                if (found) return found[1];
+              }
+              return null;
+            }
+            return null;
+          };
+          for (const [name,value] of Object.entries(expected)) {
+            const found = readValue(name);
+            if (found === null) {
+              throw new Error('Built APK is missing or cannot decode Firebase string resource '+name+
+                '. Inspect Google Services Gradle plugin outputs before testing push.');
+            }
+            if (found !== value) {
+              throw new Error('Built APK Firebase resource '+name+' does NOT match GOOGLE_SERVICES_JSON.');
+            }
+            console.log('PASS: compiled '+name+' matches the expected Firebase configuration.');
+          }
+          console.log('PASS: signed APK contains the expected Firebase API key, app ID and sender ID (key SHA-256 '+crypto.createHash('sha256').update(expected.google_api_key).digest('hex').slice(0,12)+'...).');
+          NODE
+
+      - name: Show APK signing certificate
+        if: ${{ always() && env.APK_PATH != '' }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          APK_SIGNER="$BUILD_TOOLS/apksigner"
+          if [ ! -x "$APK_SIGNER" ]; then
+            echo "::error::Android apksigner was not found at $APK_SIGNER"
+            exit 1
+          fi
+          echo "Inspecting Android APK signature: $APK_PATH"
+          # Print the actual verifier output, including errors if the APK is unsigned.
+          # Never pipe to grep: it hides apksigner errors and may fail on output variations.
+          "$APK_SIGNER" verify --verbose --print-certs "$APK_PATH"
+          echo "Compare the certificate SHA-1 with YRDLY Firebase Android Push API-key restrictions."
+
       - name: Upload APK artifact
+        if: ${{ always() && env.APK_PATH != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: yrdly-android-apk-${{ github.run_number }}
+          name: yrdly-android-${{ env.YRDLY_QA_ABI }}-apk-${{ github.run_number }}
           path: ${{ env.APK_PATH }}
           retention-days: 7

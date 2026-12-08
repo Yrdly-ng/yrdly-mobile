@@ -1,7 +1,7 @@
 import { businessScreenStyles as businessUI } from '../../components/businesses/business-screen-styles';
-import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import React,{ useState } from 'react';
+import { View,Text,ScrollView,TouchableOpacity,ActivityIndicator } from 'react-native';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,8 +17,8 @@ export default function BookingsDashboardScreen() {
 
   const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
 
-  const { bookings, loading, refresh } = useCustomerBookings(user?.id);
-  useNotificationRouteAcknowledgement(!loading);
+  const { bookings, loading, error, refresh } = useCustomerBookings(user?.id);
+  useNotificationRouteAcknowledgement(!loading && !error);
 
   const filteredBookings = React.useMemo(() => {
     const now = new Date().getTime();
@@ -107,7 +107,15 @@ export default function BookingsDashboardScreen() {
 
       {loading ? (
         <View style={s.center}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
+        </View>
+      ) : error ? (
+        <View style={businessUI.empty}>
+          <Text style={businessUI.emptyTitle}>Could not load bookings</Text>
+          <Text style={businessUI.emptyText}>{error}</Text>
+          <TouchableOpacity style={businessUI.primaryButton} onPress={refresh}>
+            <Text style={businessUI.primaryButtonText}>Try again</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <ScrollView
@@ -163,7 +171,7 @@ export default function BookingsDashboardScreen() {
                   <Text style={s.serviceTitle}>{b.service?.name || 'Service Appointment'}</Text>
 
                   <View style={s.timeRow}>
-                    <Ionicons name="time-outline" size={16} color={theme.colors.G} />
+                    <Ionicons name="time-outline" size={16} color={theme.colors.ACTION} />
                     <Text style={s.timeTxt}>{dateStr}</Text>
                   </View>
 

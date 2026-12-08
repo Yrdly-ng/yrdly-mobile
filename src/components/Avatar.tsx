@@ -46,6 +46,7 @@ export function Avatar({
         style={viewable ? { width: '100%', height: '100%' } : (style as any)}
         contentFit="cover"
         recyclingKey={url}
+        cachePolicy="memory-disk"
         onError={() => setFailedUrl(url || null)}
       />
     );
@@ -89,7 +90,7 @@ export function Avatar({
             fontFamily: 'Outfit-Bold',
             fontWeight: '700',
             fontSize: typeof dimension === 'number' ? dimension * 0.4 : 16,
-            color: theme.colors.G,
+            color: theme.colors.ACTION,
           },
           fallbackTextStyle,
         ]}

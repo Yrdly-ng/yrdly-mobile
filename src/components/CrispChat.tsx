@@ -1,14 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { useEffect,useRef } from 'react';
 import { Alert } from 'react-native';
 import {
-  configure,
-  resetSession,
-  setShouldPromptForNotificationPermission,
-  setSessionBool,
-  setSessionString,
-  setUserEmail,
-  setUserNickname,
-  openChat,
+configure,
+resetSession,
+setShouldPromptForNotificationPermission,
+setSessionBool,
+setSessionString,
+setUserEmail,
+setUserNickname,
+openChat,
 } from 'crisp-sdk-react-native';
 import { useAuth } from '../hooks/use-supabase-auth';
 import { supabase } from '../lib/supabase/supabase';

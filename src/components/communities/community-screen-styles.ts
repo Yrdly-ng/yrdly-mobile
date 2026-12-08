@@ -75,7 +75,7 @@ export const communityScreenStyles = StyleSheet.create((theme) => ({
     justifyContent: 'center',
   },
   buttonLabel: {
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
     fontFamily: 'Inter-SemiBold',
     fontSize: 14,
     textAlign: 'center',
@@ -173,7 +173,7 @@ export const communityScreenStyles = StyleSheet.create((theme) => ({
   },
   activeTab: { backgroundColor: theme.colors.G + '18', borderColor: theme.colors.G },
   tabLabel: { color: theme.colors.TEXT_SECONDARY, fontFamily: 'Inter-SemiBold', fontSize: 12 },
-  activeTabLabel: { color: theme.colors.G },
+  activeTabLabel: { color: theme.colors.ACTION },
   input: {
     color: theme.colors.TEXT_PRIMARY,
     backgroundColor: theme.colors.SURFACE,
@@ -195,7 +195,7 @@ export const communityScreenStyles = StyleSheet.create((theme) => ({
     gap: 8,
   },
   role: {
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
     fontFamily: 'Inter-SemiBold',
     fontSize: 11,
     textTransform: 'capitalize',

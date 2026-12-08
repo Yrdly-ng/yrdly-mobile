@@ -9,6 +9,8 @@ import { PostCard } from '../components/posts/PostCard';
 import { EventCard } from '../components/events/EventCard';
 import { useRouter } from 'expo-router';
 import { PostSkeleton } from '../components/Skeleton';
+import EmptyState from '../components/EmptyState';
+import { Ionicons } from '@expo/vector-icons';
 const { width } = Dimensions.get('window');
 
 export default function BookmarksScreen() {
@@ -42,10 +44,14 @@ export default function BookmarksScreen() {
         if (data) {
           const postIds = data.map((b: any) => b.post_id);
           if (postIds.length > 0) {
-            const { data: fullPosts } = await supabase
+            // Same author embed as the feed. The old "profiles" embed pointed at a
+            // table that does not exist, so this query failed and Saved Items
+            // always looked empty even when web showed the same bookmarks.
+            const { data: fullPosts, error: postsError } = await supabase
               .from('posts')
-              .select('*, profiles:user_id(*)')
+              .select('*, user:public_profiles!posts_user_id_fkey(id, name, avatar_url, phone_verified)')
               .in('id', postIds);
+            if (postsError) throw postsError;
 
             // Re-order by bookmark time
             const orderedPosts = postIds
@@ -163,11 +169,12 @@ export default function BookmarksScreen() {
             />
           }
           ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Text style={[styles.emptyText, { color: theme.colors.TEXT_SECONDARY }]}>
-                No saved posts yet.
-              </Text>
-            </View>
+            <EmptyState
+              icon={<Ionicons name="bookmark-outline" size={24} color={theme.colors.ACTION} />}
+              title="No saved posts yet"
+              body="Tap the bookmark on any post to keep it here for later."
+              action={{ label: 'Browse the feed', onPress: () => router.push('/(tabs)' as any) }}
+            />
           }
           renderItem={({ item }) => (
             <PostCard
@@ -192,11 +199,12 @@ export default function BookmarksScreen() {
             />
           }
           ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Text style={[styles.emptyText, { color: theme.colors.TEXT_SECONDARY }]}>
-                No saved events yet.
-              </Text>
-            </View>
+            <EmptyState
+              icon={<Ionicons name="calendar-outline" size={24} color={theme.colors.ACTION} />}
+              title="No saved events yet"
+              body="Save an event to find it again quickly and get a reminder before it starts."
+              action={{ label: 'Find events', onPress: () => router.push('/events' as any) }}
+            />
           }
           renderItem={({ item }) => (
             <EventCard event={item} onPress={() => router.push(`/events/${item.id}`)} />

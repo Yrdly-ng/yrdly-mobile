@@ -465,14 +465,14 @@ for (const role of ['member', 'moderator', 'admin', 'owner']) {
       .map(content);
     assert.ok(tabs.includes('Members'));
     assert.equal(tabs.includes('Reports'), role !== 'member');
-    assert.equal(tabs.includes('Settings'), ['owner', 'admin'].includes(role));
+    assert.equal(tabs.includes('Community settings'), ['owner', 'admin'].includes(role));
   });
 }
 test('a revoked admin cannot retain the settings form or private requests by keeping a selected tab', async () => {
   const { screen, props } = managementFixture('admin');
   screen.render();
   await screen.runEffects();
-  clickTab(screen, 'Settings');
+  clickTab(screen, 'Community settings');
   assert.match(content(screen.render()), /Save changes/);
   props.role = 'member';
   assert.doesNotMatch(content(screen.render()), /Save changes|Community details/);
@@ -504,7 +504,7 @@ for (const role of ['member', 'moderator', 'admin', 'owner']) {
     const shortcut = buttons.find(
       (node) =>
         node.props.accessibilityLabel ===
-        (role === 'member' ? 'View community members' : 'Manage community and members')
+        (role === 'member' ? 'View club members' : 'Manage club and members')
     );
     assert.ok(shortcut);
     shortcut.props.onPress();

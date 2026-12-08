@@ -1,36 +1,34 @@
-import { useImageEditor, discardEditedImage } from '@/hooks/media/use-image-editor';
-import { isPaidPrice, MINIMUM_PRICE_MESSAGE } from '@/lib/marketplace/price-policy';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState, useEffect } from 'react';
+import { captureAppError } from '@/lib/telemetry';
+import { useImageEditor,discardEditedImage } from '@/hooks/media/use-image-editor';
+import { isPaidPrice,MINIMUM_PRICE_MESSAGE } from '@/lib/marketplace/price-policy';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useState } from 'react';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  Platform,
-  Dimensions,
-  ActivityIndicator,
-  Alert,
+View,
+Text,
+TextInput,
+TouchableOpacity,
+ScrollView,
+Platform,
+Dimensions,
+ActivityIndicator,
+Alert,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useToast } from '@/components/toast';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons, Feather } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons,Feather } from '@expo/vector-icons';
 import { resolveCoords } from '../lib/location/geocoding-service';
 import { Image } from 'expo-image';
 import ImagePicker from 'react-native-image-crop-picker';
 import * as Haptics from 'expo-haptics';
-import Animated, { useAnimatedStyle, withTiming, useSharedValue } from 'react-native-reanimated';
-import { supabase } from '../lib/supabase/supabase';
+import Animated,{ useAnimatedStyle,withTiming,useSharedValue } from 'react-native-reanimated';
 import { useAuth } from '../hooks/use-supabase-auth';
-import { StorageService, MobileFile } from '../lib/media/storage-service';
-import { MarketplaceItemCard } from '../components/marketplace/MarketplaceItemCard';
+import { StorageService,MobileFile } from '../lib/media/storage-service';
 import { ImageCarousel } from '../components/ImageCarousel';
 import { GooglePlacesAutocomplete } from '@/components/location/PlacesAutocomplete';
-import { useVideoEditor, discardEditedVideo } from '@/hooks/media/use-video-editor';
-import LottieView from 'lottie-react-native';
+import { useVideoEditor,discardEditedVideo } from '@/hooks/media/use-video-editor';
 import { logError } from '../lib/shared/error-logger';
 import * as FileSystem from 'expo-file-system/legacy';
 import { formatPrice } from '../lib/shared/utils';
@@ -45,6 +43,7 @@ export default function CreateForSaleScreen() {
   const stylesheet = _stylesheet;
 
   const router = useRouter();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { user, profile } = useAuth();
 
@@ -175,14 +174,11 @@ export default function CreateForSaleScreen() {
           validFiles.push(file);
 
           if (type.startsWith('image/')) {
-            const { MediaToolkit } = await import('react-native-media-toolkit');
-            const editedMetadata = await MediaToolkit.getMediaMetadata(file.uri);
-            asset.width = editedMetadata.width;
-            asset.height = editedMetadata.height;
-            setImageDimsMap((prev) => ({
-              ...prev,
-              [file.uri]: { w: asset.width, h: asset.height },
-            }));
+            const w = file.width ?? asset.width;
+            const h = file.height ?? asset.height;
+            if (w > 0 && h > 0) {
+              setImageDimsMap((prev) => ({ ...prev, [file.uri]: { w, h } }));
+            }
           }
         }
         setAttachedFiles((prev) => {
@@ -191,9 +187,15 @@ export default function CreateForSaleScreen() {
           return next;
         });
       }
-    } catch (e: any) {
-      if (e.message !== 'User cancelled image selection' && e.message !== 'User cancelled') {
-        Alert.alert('Error', e.message || 'Failed to pick media');
+    } catch (error) {
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
+      const message = error instanceof Error ? error.message : '';
+      if (code === 'E_NO_LIBRARY_PERMISSION') {
+        // Expected user choice: guide them instead of reporting an error.
+        Alert.alert('Photo access needed', 'Allow photo library access in your device settings to attach media.');
+      } else if (code !== 'E_PICKER_CANCELLED' && message !== 'User cancelled image selection' && message !== 'User cancelled') {
+        captureAppError(error, 'media.picker');
+        Alert.alert('Media unavailable', 'Could not open the selected media. Please try again.');
       }
     } finally {
       pickingMedia.current = false;
@@ -368,6 +370,15 @@ export default function CreateForSaleScreen() {
           void discardEditedImage(file);
         }
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        // Open the new listing so the seller can check and share it.
+        if (newPost?.moderation_status === 'approved') {
+          showToast({ message: 'Listing published' });
+          if (newPost.id) router.replace(`/marketplace/${newPost.id}` as any);
+          else router.replace({ pathname: '/(tabs)/catalog', params: { tab: 'Marketplace' } });
+        } else {
+          showToast({ message: 'Sent for review. It appears once approved.' });
+          router.replace({ pathname: '/(tabs)/catalog', params: { tab: 'Marketplace' } });
+        }
       } catch (err: any) {
         setListing(false);
         setUploadProgress(0);
@@ -386,71 +397,10 @@ export default function CreateForSaleScreen() {
   };
 
   if (listed) {
-    if (moderationStatus === 'pending') {
-      return (
-        <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
-          <View
-            style={[
-              stylesheet.successIcon,
-              {
-                backgroundColor: 'rgba(255, 165, 0, 0.12)',
-                borderColor: 'rgba(255, 165, 0, 0.25)',
-              },
-            ]}
-          >
-            <Feather name="clock" size={34} color="#FFA500" />
-          </View>
-          <Text style={stylesheet.successTitle}>Sent for Moderation</Text>
-          <Text style={stylesheet.successDesc}>
-            Your listing was flagged and has been sent for admin review. It will appear on the feed
-            once approved.
-          </Text>
-          <TouchableOpacity
-            style={[stylesheet.btnPrimary, { width: '100%', marginTop: 24 }]}
-            onPress={() => {
-              router.replace({ pathname: '/(tabs)/catalog', params: { tab: 'Marketplace' } });
-            }}
-          >
-            <Text style={stylesheet.btnPrimaryText}>View Marketplace</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => {
-              router.replace('/(tabs)');
-            }}
-          >
-            <Text style={stylesheet.btnText}>Back to Feed</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
+    // The screen hands over to the new item straight away.
     return (
-      <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
-        <LottieView
-          source={require('../../assets/success.json')}
-          autoPlay
-          loop={false}
-          style={{ width: 140, height: 140, marginBottom: 8 }}
-        />
-        <Text style={stylesheet.successTitle}>Item Listed!</Text>
-        <Text style={stylesheet.successDesc}>
-          Your listing is now live in the neighbourhood marketplace.
-        </Text>
-        <TouchableOpacity
-          style={[stylesheet.btnPrimary, { width: '100%', marginTop: 24 }]}
-          onPress={() => {
-            router.replace({ pathname: '/(tabs)/catalog', params: { tab: 'Marketplace' } });
-          }}
-        >
-          <Text style={stylesheet.btnPrimaryText}>View Marketplace</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => {
-            router.replace('/(tabs)');
-          }}
-        >
-          <Text style={stylesheet.btnText}>Back to Feed</Text>
-        </TouchableOpacity>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.DARK }}>
+        <ActivityIndicator color={theme.colors.ACTION} />
       </View>
     );
   }
@@ -888,7 +838,7 @@ export default function CreateForSaleScreen() {
                   style={{
                     fontFamily: 'Outfit-ExtraBold',
                     fontSize: 28,
-                    color: theme.colors.G,
+                    color: theme.colors.ACTION,
                     marginBottom: 16,
                   }}
                 >
@@ -1141,7 +1091,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     borderColor: 'rgba(130,219,126,0.35)',
   },
   chipText: { fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.MUTED },
-  chipTextActive: { color: theme.colors.G },
+  chipTextActive: { color: theme.colors.ACTION },
   conditionList: {
     gap: 8,
   },
@@ -1197,7 +1147,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     gap: 8,
   },
   reviewTitle: { fontFamily: 'Outfit-Bold', fontSize: 20, color: theme.colors.TEXT_PRIMARY },
-  reviewPrice: { fontFamily: 'Outfit-ExtraBold', fontSize: 22, color: theme.colors.G },
+  reviewPrice: { fontFamily: 'Outfit-ExtraBold', fontSize: 22, color: theme.colors.ACTION },
   reviewMetaRow: {
     flexDirection: 'row',
     gap: 8,

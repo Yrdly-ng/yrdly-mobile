@@ -1,10 +1,9 @@
 import { directionsHref } from '../../lib/location/directions';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
-  ScrollView,
   TouchableOpacity,
   ActivityIndicator,
   Linking,
@@ -12,6 +11,7 @@ import {
   Modal,
   Pressable,
   Share,
+  Platform,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
@@ -30,8 +30,18 @@ import {
   getBusinessModeLabel,
   getBusinessLocation,
   getBusinessRating,
+  getBusinessLogo,
+  isCatalogItemAvailable,
+  shouldShowBusinessCatalog,
 } from '../../lib/businesses/presentation';
 import { useServiceOfferings } from '../../hooks/bookings/use-bookings';
+import { captureAppError } from '../../lib/telemetry';
+import { api } from '../../lib/network/api';
+import { FlashList } from '@shopify/flash-list';
+
+/** Placeholder row for the owner's "Add Item" tile at the end of the product grid. */
+const ADD_ITEM_ROW = '__add_item__';
+
 type Tab = 'catalog' | 'services' | 'reviews' | 'analytics';
 let businessDetailGeneration = 0;
 
@@ -121,8 +131,8 @@ const stylesheet = StyleSheet.create((theme) => ({
     paddingVertical: 12,
     paddingHorizontal: 16,
   },
-  actionBtnPrimary: { backgroundColor: theme.colors.G },
-  actionBtnPrimaryTxt: { fontFamily: 'Outfit-Bold', fontSize: 14, color: '#102110' },
+  actionBtnPrimary: { backgroundColor: theme.colors.ACTION_FILL },
+  actionBtnPrimaryTxt: { fontFamily: 'Outfit-Bold', fontSize: 15, color: '#FFFFFF' },
   actionBtnSecondary: { backgroundColor: theme.colors.SURFACE },
   actionBtnSecondaryTxt: { fontFamily: 'Inter', fontSize: 14, color: theme.colors.TEXT_PRIMARY },
 
@@ -159,7 +169,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     borderRadius: 12,
     marginBottom: 16,
   },
-  customerWarningTxt: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.G },
+  customerWarningTxt: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.ACTION },
 
   catalogGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
   catalogCard: {
@@ -202,7 +212,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     marginBottom: 2,
     lineHeight: 17,
   },
-  catalogPrice: { fontFamily: 'Outfit-Bold', fontSize: 14, color: theme.colors.G },
+  catalogPrice: { fontFamily: 'Outfit-Bold', fontSize: 14, color: theme.colors.ACTION },
 
   addItemCard: {
     width: '48%',
@@ -225,7 +235,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addItemTxt: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.G },
+  addItemTxt: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.ACTION },
 
   sheetOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   sheetContent: {
@@ -262,7 +272,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.TEXT_PRIMARY,
     marginBottom: 2,
   },
-  sheetPrice: { fontFamily: 'Outfit-Bold', fontSize: 14, color: theme.colors.G },
+  sheetPrice: { fontFamily: 'Outfit-Bold', fontSize: 14, color: theme.colors.ACTION },
   sheetOutOfStock: {
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -377,9 +387,16 @@ export default function BusinessProfileScreen() {
 
   const [activeTab, setActiveTab] = useState<Tab>(tab === 'reviews' ? 'reviews' : 'catalog');
   useEffect(() => {
-    if (tab === 'reviews') setActiveTab('reviews');
-  }, [tab]);
+    if (tab === 'reviews') {
+      setActiveTab('reviews');
+    } else if (business?.mode === 'service' || business?.mode === 'both') {
+      setActiveTab('services');
+    } else if (shouldShowBusinessCatalog(business?.mode, catalogItems.length, catalogError)) {
+      setActiveTab('catalog');
+    }
+  }, [business?.mode, tab, catalogItems.length, catalogError]);
   const [isCustomerView, setIsCustomerView] = useState(false);
+  const catalogMutationInFlight = useRef(false);
   const [catalogSheet, setCatalogSheet] = useState<CatalogItem | null>(null);
 
   const {
@@ -388,21 +405,39 @@ export default function BusinessProfileScreen() {
     error: servicesError,
     refresh: refreshServices,
   } = useServiceOfferings(business?.id);
-  useEffect(() => {
-    if (business?.mode === 'service' && tab !== 'reviews') setActiveTab('services');
-  }, [business?.mode, tab]);
-
   const isOwner = user?.id === business?.owner_id;
   const viewAsCustomer = !isOwner || isCustomerView;
+
+  const handleAddCatalogItemToCart = useCallback(async (item: CatalogItem) => {
+    if (!user) {
+      Alert.alert('Sign in required', 'Log in to add products to your cart.');
+      return;
+    }
+    try {
+      await api.post('/api/business-cart', { businessId: id, itemId: item.id, action: 'add', quantity: 1 });
+      Alert.alert('Added to cart', item.title, [
+        { text: 'Continue shopping', style: 'cancel' },
+        { text: 'View cart', onPress: () => router.push({ pathname: '/business-cart/[businessId]', params: { businessId: id } } as any) },
+      ]);
+    } catch (error: any) {
+      Alert.alert('Could not add item', error?.message || 'Please try again.');
+    }
+  }, [id, router, user?.id]);
 
   const fetchCatalog = useCallback(async () => {
     if (!id) return;
     const { data, error } = await supabase
       .from('catalog_items')
-      .select('*')
+      .select('id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at')
       .eq('business_id', id)
       .order('created_at', { ascending: false });
-    if (data) setCatalogItems(data);
+    if (data)
+      setCatalogItems(
+        data.map((item) => ({
+          ...item,
+          quantity: item.quantity ?? item.inventory_count ?? (item.in_stock ? 1 : 0),
+        }))
+      );
     setCatalogError(!!error);
     setCatalogLoading(false);
   }, [id]);
@@ -440,11 +475,12 @@ export default function BusinessProfileScreen() {
             owner_name: oData?.name || bData.owner_name || 'Unknown Owner',
             owner_avatar: oData?.avatar_url || bData.owner_avatar,
             cover_image: bData.cover_image || bData.image_urls?.[0],
-            logo: bData.logo_url || bData.logo || null,
+            logo: getBusinessLogo(bData),
           });
         }
       } catch (e) {
         setBusinessError(true);
+        captureAppError(e, 'business.load');
         console.error(e);
       } finally {
         setLoading(false);
@@ -541,12 +577,7 @@ export default function BusinessProfileScreen() {
             (!c.business_id || c.business_id === business.id)
         );
 
-        const bizImg =
-          business.logo ||
-          business.logo_url ||
-          business.image_urls?.[0] ||
-          business.cover_image ||
-          '';
+        const bizImg = getBusinessLogo(business) || '';
 
         if (existing) {
           router.push({
@@ -565,7 +596,7 @@ export default function BusinessProfileScreen() {
             pathname: '/chat/[id]',
             params: {
               id: 'new',
-              type: item ? 'briefcase' : 'business',
+              type: 'business',
               participant_id: business.owner_id,
               item_title: itemTitle,
               item_image: itemImg,
@@ -585,26 +616,108 @@ export default function BusinessProfileScreen() {
 
   const handleShareProfile = async () => {
     if (!business) return;
+    const url = `https://app.yrdly.ng/businesses/${business.id}`;
+    const message = `Check out ${business.name} on YRDLY!`;
     try {
-      await Share.share({
-        message: `Check out ${business.name} on YRDLY! ${business.category ? `They are a ${business.category}. ` : ''}View their profile here: https://app.yrdly.ng/businesses/${business.id}`,
-        title: `Share ${business.name}`,
-        url: `https://app.yrdly.ng/businesses/${business.id}`,
-      });
+      await Share.share(
+        Platform.OS === 'ios'
+          ? { message, url, title: `Share ${business.name}` }
+          : { message: `${message} ${url}`, title: `Share ${business.name}` }
+      );
     } catch (error: any) {
       Alert.alert('Error', error.message);
     }
   };
 
   const handleShareItem = async (item: CatalogItem) => {
+    const url = `https://app.yrdly.ng/businesses/${item.business_id || business?.id}/catalog/${item.id}`;
+    const message = `Check out "${item.title}" for ₦${item.price.toLocaleString()} at ${business?.name || 'this business'} on YRDLY!`;
     try {
-      await Share.share({
-        message: `Check out "${item.title}" for ₦${item.price.toLocaleString()} at ${business?.name || 'this business'} on YRDLY!`,
-        title: `Share ${item.title}`,
-      });
+      await Share.share(
+        Platform.OS === 'ios'
+          ? { message, url, title: `Share ${item.title}` }
+          : { message: `${message} ${url}`, title: `Share ${item.title}` }
+      );
     } catch (error: any) {
       Alert.alert('Error', error.message);
     }
+  };
+
+  const handleToggleCatalogStock = async () => {
+    if (!catalogSheet || !isOwner || catalogMutationInFlight.current) return;
+    const selected = catalogSheet;
+    const inStock = !isCatalogItemAvailable(selected);
+    const quantity = selected.quantity ?? selected.inventory_count ?? 1;
+    if (inStock && quantity <= 0) {
+      setCatalogSheet(null);
+      router.push(
+        `/businesses/create-catalog-item?id=${selected.id}&business_id=${selected.business_id}&focus=quantity` as any
+      );
+      return;
+    }
+    catalogMutationInFlight.current = true;
+    try {
+      const { data, error } = await supabase
+        .from('catalog_items')
+        .update({ in_stock: inStock })
+        .eq('id', selected.id)
+        .eq('business_id', selected.business_id)
+        .select('id')
+        .single();
+      if (error || !data) throw error || new Error('The stock update was not saved.');
+      setCatalogItems((items) =>
+        items.map((item) => (item.id === selected.id ? { ...item, in_stock: inStock } : item))
+      );
+      setCatalogSheet(null);
+    } catch (error: any) {
+      Alert.alert('Could not update stock', error.message || 'Please try again.');
+    } finally {
+      catalogMutationInFlight.current = false;
+    }
+  };
+
+  const handleDeleteCatalogItem = () => {
+    if (!catalogSheet || !isOwner || catalogMutationInFlight.current) return;
+    const selected = catalogSheet;
+    Alert.alert('Delete item', `Permanently delete "${selected.title}"?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          if (catalogMutationInFlight.current) return;
+          catalogMutationInFlight.current = true;
+          try {
+            const { data: pending, error: pendingError } = await supabase
+              .from('escrow_transactions')
+              .select('id')
+              .eq('item_id', selected.id)
+              .eq('item_type', 'catalog_item')
+              .in('status', ['pending', 'processing', 'funded'])
+              .limit(1);
+            if (pendingError) throw pendingError;
+            if (pending?.length)
+              throw new Error(
+                'This item has an active order. Resolve the order before deleting it.'
+              );
+            const { data, error } = await supabase
+              .from('catalog_items')
+              .delete()
+              .eq('id', selected.id)
+              .eq('business_id', selected.business_id)
+              .select('id')
+              .single();
+            if (error || !data) throw error || new Error('The item was not deleted.');
+            setCatalogItems((items) => items.filter((item) => item.id !== selected.id));
+            setCatalogSheet(null);
+          } catch (error: any) {
+            Alert.alert('Could not delete item', error.message || 'Please try again.');
+          } finally {
+            catalogMutationInFlight.current = false;
+          }
+        },
+      },
+    ]);
   };
 
   const getLocStr = () =>
@@ -614,7 +727,7 @@ export default function BusinessProfileScreen() {
   if (loading)
     return (
       <View style={[sStylesheet.root, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </View>
     );
   if (!business)
@@ -698,7 +811,16 @@ export default function BusinessProfileScreen() {
   }
 
   const coverImg = business.cover_image || business.image_urls?.[0] || null;
-  const logoImg = (business as any).logo_url || business.logo || null;
+  const logoImg = getBusinessLogo(business as typeof business & { logo_url?: string | null });
+
+  // The catalog is the only long list on this page, so its products are the list rows and
+  // everything else is header or footer. Owners get an "Add Item" tile after the products.
+  const catalogRows: CatalogItem[] =
+    activeTab !== 'catalog'
+      ? []
+      : viewAsCustomer
+        ? catalogItems
+        : [...catalogItems, { id: ADD_ITEM_ROW } as CatalogItem];
 
   return (
     <View style={sStylesheet.root}>
@@ -745,14 +867,14 @@ export default function BusinessProfileScreen() {
                       style={{
                         fontFamily: 'Inter',
                         fontSize: 12,
-                        color: theme.colors.G,
+                        color: theme.colors.ACTION,
                         marginTop: 2,
                       }}
                     >
                       View details & photos →
                     </Text>
                   </View>
-                  {!catalogSheet.in_stock && (
+                  {!isCatalogItemAvailable(catalogSheet) && (
                     <View style={sStylesheet.sheetOutOfStock}>
                       <Text style={sStylesheet.sheetOutOfStockTxt}>OUT OF STOCK</Text>
                     </View>
@@ -782,7 +904,27 @@ export default function BusinessProfileScreen() {
 
                 {viewAsCustomer ? (
                   <>
-                    {catalogSheet.in_stock && (
+                    {isCatalogItemAvailable(catalogSheet) && (
+                    <TouchableOpacity
+                      style={sStylesheet.sheetActionItem}
+                      onPress={() => void handleAddCatalogItemToCart(catalogSheet)}
+                    >
+                      <View style={[sStylesheet.sheetActionIconBox, { backgroundColor: 'rgba(130,219,126,0.1)' }]}>
+                        <Ionicons name="cart-outline" size={16} color={theme.colors.ACTION} />
+                      </View>
+                      <Text style={[sStylesheet.sheetActionTxt, { color: theme.colors.ACTION }]}>Add to Cart</Text>
+                    </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                      style={sStylesheet.sheetActionItem}
+                      onPress={() => router.push({ pathname: '/business-cart/[businessId]', params: { businessId: id } } as any)}
+                    >
+                      <View style={[sStylesheet.sheetActionIconBox, { backgroundColor: theme.colors.SURFACE }]}>
+                        <Ionicons name="cart" size={16} color={theme.colors.TEXT_PRIMARY} />
+                      </View>
+                      <Text style={[sStylesheet.sheetActionTxt, { color: theme.colors.TEXT_PRIMARY }]}>View Business Cart</Text>
+                    </TouchableOpacity>
+                    {isCatalogItemAvailable(catalogSheet) && (
                       <TouchableOpacity
                         style={sStylesheet.sheetActionItem}
                         onPress={() => {
@@ -796,12 +938,12 @@ export default function BusinessProfileScreen() {
                             { backgroundColor: 'rgba(130,219,126,0.15)' },
                           ]}
                         >
-                          <Ionicons name="bag-handle-outline" size={16} color={theme.colors.G} />
+                          <Ionicons name="bag-handle-outline" size={16} color={theme.colors.ACTION} />
                         </View>
                         <Text
                           style={[
                             sStylesheet.sheetActionTxt,
-                            { color: theme.colors.G, fontFamily: 'Inter-SemiBold' },
+                            { color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' },
                           ]}
                         >
                           Order / Buy Now
@@ -821,9 +963,9 @@ export default function BusinessProfileScreen() {
                           { backgroundColor: 'rgba(130,219,126,0.1)' },
                         ]}
                       >
-                        <Ionicons name="chatbubbles-outline" size={16} color={theme.colors.G} />
+                        <Ionicons name="chatbubbles-outline" size={16} color={theme.colors.ACTION} />
                       </View>
-                      <Text style={[sStylesheet.sheetActionTxt, { color: theme.colors.G }]}>
+                      <Text style={[sStylesheet.sheetActionTxt, { color: theme.colors.ACTION }]}>
                         Inquire via Chat
                       </Text>
                     </TouchableOpacity>
@@ -883,17 +1025,7 @@ export default function BusinessProfileScreen() {
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={sStylesheet.sheetActionItem}
-                      onPress={async () => {
-                        const in_stock = !catalogSheet.in_stock;
-                        setCatalogItems((its) =>
-                          its.map((i) => (i.id === catalogSheet.id ? { ...i, in_stock } : i))
-                        );
-                        setCatalogSheet(null);
-                        await supabase
-                          .from('catalog_items')
-                          .update({ in_stock })
-                          .eq('id', catalogSheet.id);
-                      }}
+                      onPress={handleToggleCatalogStock}
                     >
                       <View
                         style={[
@@ -906,16 +1038,14 @@ export default function BusinessProfileScreen() {
                       <Text
                         style={[sStylesheet.sheetActionTxt, { color: theme.colors.TEXT_PRIMARY }]}
                       >
-                        {catalogSheet.in_stock ? 'Mark Out of Stock' : 'Mark In Stock'}
+                        {isCatalogItemAvailable(catalogSheet)
+                          ? 'Mark Out of Stock'
+                          : 'Mark In Stock'}
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[sStylesheet.sheetActionItem, { borderBottomWidth: 0 }]}
-                      onPress={async () => {
-                        setCatalogItems((its) => its.filter((i) => i.id !== catalogSheet.id));
-                        setCatalogSheet(null);
-                        await supabase.from('catalog_items').delete().eq('id', catalogSheet.id);
-                      }}
+                      onPress={handleDeleteCatalogItem}
                     >
                       <View
                         style={[
@@ -937,557 +1067,600 @@ export default function BusinessProfileScreen() {
         </TouchableOpacity>
       </Modal>
 
-      <ScrollView
+      <FlashList
+        data={catalogRows}
+        numColumns={2}
+        keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 40 }}
-      >
-        {/* Cover banner */}
-        <View style={sStylesheet.coverContainer}>
-          <BusinessImage
-            uri={coverImg}
-            style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
-            contentFit="cover"
-          />
-          <LinearGradient
-            colors={['rgba(5,5,5,0.1)', 'rgba(5,5,5,0.72)']}
-            style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
-          />
+        ListHeaderComponent={
+          <>
+            {/* Cover banner */}
+            <View style={sStylesheet.coverContainer}>
+              {coverImg ? (
+                <BusinessImage
+                  uri={coverImg}
+                  style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
+                  contentFit="cover"
+                />
+              ) : (
+                // Designed fallback instead of a grey placeholder photo
+                <LinearGradient
+                  colors={['#EAF7E6', '#B6E3AC']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
+                />
+              )}
+              <LinearGradient
+                colors={coverImg ? ['rgba(5,5,5,0.1)', 'rgba(5,5,5,0.72)'] : ['rgba(5,5,5,0)', 'rgba(5,5,5,0.35)']}
+                style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
+              />
 
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            style={[sStylesheet.backBtn, { top: insets.top + 10 }]}
-            onPress={() => router.back()}
-          >
-            <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
-          </TouchableOpacity>
-
-          {isOwner && (
-            <View style={[sStylesheet.customerToggleWrap, { top: insets.top + 10 }]}>
-              <Text style={sStylesheet.customerToggleTxt}>Customer view</Text>
               <TouchableOpacity
-                style={[
-                  sStylesheet.toggleTrack,
-                  { backgroundColor: isCustomerView ? theme.colors.G : 'rgba(255,255,255,0.18)' },
-                ]}
-                accessibilityRole="switch"
-                accessibilityLabel="Preview storefront as a customer"
-                accessibilityState={{ checked: isCustomerView }}
-                activeOpacity={0.8}
-                onPress={() => {
-                  setIsCustomerView(!isCustomerView);
-                  if (activeTab === 'analytics')
-                    setActiveTab(business.mode === 'service' ? 'services' : 'catalog');
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                style={[sStylesheet.backBtn, { top: insets.top + 10 }]}
+                onPress={() => router.back()}
+              >
+                <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+              </TouchableOpacity>
+
+              {isOwner && (
+                <View style={[sStylesheet.customerToggleWrap, { top: insets.top + 10 }]}>
+                  <Text style={sStylesheet.customerToggleTxt}>Customer view</Text>
+                  <TouchableOpacity
+                    style={[
+                      sStylesheet.toggleTrack,
+                      { backgroundColor: isCustomerView ? theme.colors.G : 'rgba(255,255,255,0.18)' },
+                    ]}
+                    accessibilityRole="switch"
+                    accessibilityLabel="Preview storefront as a customer"
+                    accessibilityState={{ checked: isCustomerView }}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      setIsCustomerView(!isCustomerView);
+                      if (activeTab === 'analytics')
+                        setActiveTab(business.mode === 'service' ? 'services' : 'catalog');
+                    }}
+                  >
+                    <View
+                      style={[
+                        sStylesheet.toggleKnob,
+                        { transform: [{ translateX: isCustomerView ? 16 : 0 }] },
+                      ]}
+                    />
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+
+            <View style={sStylesheet.infoPad}>
+              {/* Avatar overlapping banner */}
+              <View style={sStylesheet.avatarOverlapWrap}>
+                <BusinessImage uri={logoImg} style={sStylesheet.avatarImage} contentFit="contain" />
+              </View>
+
+              <Text style={[businessUI.eyebrow, { marginBottom: 8 }]}>
+                {getBusinessModeLabel(business.mode)} · {business.category || 'Independent business'}
+              </Text>
+              {/* Name + verified */}
+              <View style={sStylesheet.nameRow}>
+                <Text style={sStylesheet.nameTxt}>{business.name}</Text>
+                {(business as any).phone_verified && (
+                  <View style={{ marginLeft: 4 }}>
+                    <VerifiedBadge size={18} />
+                  </View>
+                )}
+                <View style={{ marginLeft: 4 }}>
+                  <BusinessBadge size={18} />
+                </View>
+              </View>
+
+              <Text style={sStylesheet.catLocationTxt}>{getLocStr()}</Text>
+
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Get directions"
+                onPress={() =>
+                  router.push(directionsHref({ type: 'business', id: business.id }) as any)
+                }
+                style={{
+                  minHeight: 44,
+                  paddingVertical: 12,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
                 }}
               >
-                <View
-                  style={[
-                    sStylesheet.toggleKnob,
-                    { transform: [{ translateX: isCustomerView ? 16 : 0 }] },
-                  ]}
-                />
+                <Ionicons name="navigate-outline" size={18} color={theme.colors.ACTION} />
+                <Text style={{ color: theme.colors.ACTION, fontWeight: '600' }}>Get directions</Text>
               </TouchableOpacity>
-            </View>
-          )}
-        </View>
 
-        <View style={sStylesheet.infoPad}>
-          {/* Avatar overlapping banner */}
-          <View style={sStylesheet.avatarOverlapWrap}>
-            <BusinessImage uri={logoImg} style={sStylesheet.avatarImage} contentFit="contain" />
-          </View>
-
-          <Text style={[businessUI.eyebrow, { marginBottom: 8 }]}>
-            {getBusinessModeLabel(business.mode)} · {business.category || 'Independent business'}
-          </Text>
-          {/* Name + verified */}
-          <View style={sStylesheet.nameRow}>
-            <Text style={sStylesheet.nameTxt}>{business.name}</Text>
-            {(business as any).phone_verified && (
-              <View style={{ marginLeft: 4 }}>
-                <VerifiedBadge size={18} />
-              </View>
-            )}
-            <View style={{ marginLeft: 4 }}>
-              <BusinessBadge size={18} />
-            </View>
-          </View>
-
-          <Text style={sStylesheet.catLocationTxt}>{getLocStr()}</Text>
-
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Get directions"
-            onPress={() =>
-              router.push(directionsHref({ type: 'business', id: business.id }) as any)
-            }
-            style={{
-              minHeight: 44,
-              paddingVertical: 12,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-            }}
-          >
-            <Ionicons name="navigate-outline" size={18} color={theme.colors.G} />
-            <Text style={{ color: theme.colors.G, fontWeight: '600' }}>Get directions</Text>
-          </TouchableOpacity>
-
-          {!!business.description && <Text style={businessUI.body}>{business.description}</Text>}
-          {!!business.hours?.trim() && (
-            <View style={[businessUI.row, { marginTop: 16 }]}>
-              <Ionicons name="time-outline" size={18} color={theme.colors.TEXT_SECONDARY} />
-              <Text style={[businessUI.muted, { flex: 1 }]}>{business.hours}</Text>
-            </View>
-          )}
-          {!!business.phone && (
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel={`Call ${business.name}`}
-              onPress={() => {
-                void Linking.openURL(`tel:${business.phone}`).catch(() =>
-                  Alert.alert(
-                    'Couldn’t open phone',
-                    'Please try calling this business from your phone app.'
-                  )
-                );
-              }}
-              style={[businessUI.row, { minHeight: 44, marginTop: 8 }]}
-            >
-              <Ionicons name="call-outline" size={18} color={theme.colors.TEXT_PRIMARY} />
-              <Text style={businessUI.label}>{business.phone}</Text>
-              <Ionicons name="open-outline" size={16} color={theme.colors.TEXT_SECONDARY} />
-            </TouchableOpacity>
-          )}
-          <View style={sStylesheet.statsRow}>
-            <View style={sStylesheet.statItem}>
-              <Text style={sStylesheet.statVal}>{catalogItems.length}</Text>
-              <Text style={sStylesheet.statLabel}>Products</Text>
-            </View>
-            {(business.mode === 'service' || business.mode === 'both') && (
-              <View style={sStylesheet.statItem}>
-                <Text style={sStylesheet.statVal}>{offerings.length}</Text>
-                <Text style={sStylesheet.statLabel}>Services</Text>
-              </View>
-            )}
-            {getBusinessRating(business.rating, business.review_count) && (
-              <View style={sStylesheet.statItem}>
-                <Text style={sStylesheet.statVal}>{business.rating?.toFixed(1)} ★</Text>
-                <Text style={sStylesheet.statLabel}>{business.review_count} reviews</Text>
-              </View>
-            )}
-          </View>
-          {/* Quick actions */}
-          <View style={sStylesheet.quickActionsRow}>
-            {isOwner && !isCustomerView ? (
-              <>
+              {!!business.description && <Text style={businessUI.body}>{business.description}</Text>}
+              {!!business.hours?.trim() && (
+                <View style={[businessUI.row, { marginTop: 16 }]}>
+                  <Ionicons name="time-outline" size={18} color={theme.colors.TEXT_SECONDARY} />
+                  <Text style={[businessUI.muted, { flex: 1 }]}>{business.hours}</Text>
+                </View>
+              )}
+              {!!business.phone && (
                 <TouchableOpacity
-                  onPress={() =>
-                    router.push(
-                      (business.mode === 'service'
-                        ? `/businesses/${business.id}/manage-services`
-                        : `/businesses/create-catalog-item?business_id=${business.id}`) as any
-                    )
-                  }
-                  style={[sStylesheet.actionBtn, sStylesheet.actionBtnPrimary]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Call ${business.name}`}
+                  onPress={() => {
+                    void Linking.openURL(`tel:${business.phone}`).catch(() =>
+                      Alert.alert(
+                        'Couldn’t open phone',
+                        'Please try calling this business from your phone app.'
+                      )
+                    );
+                  }}
+                  style={[businessUI.row, { minHeight: 44, marginTop: 8 }]}
                 >
-                  <Ionicons name="add" size={18} color="#102110" style={{ marginRight: 4 }} />
-                  <Text style={sStylesheet.actionBtnPrimaryTxt}>
-                    {business.mode === 'service' ? 'Add service' : 'Add product'}
-                  </Text>
+                  <Ionicons name="call-outline" size={18} color={theme.colors.TEXT_PRIMARY} />
+                  <Text style={businessUI.label}>{business.phone}</Text>
+                  <Ionicons name="open-outline" size={16} color={theme.colors.TEXT_SECONDARY} />
                 </TouchableOpacity>
+              )}
+              <View style={sStylesheet.statsRow}>
+                <View style={sStylesheet.statItem}>
+                  <Text style={sStylesheet.statVal}>{catalogItems.length}</Text>
+                  <Text style={sStylesheet.statLabel}>Products</Text>
+                </View>
+                {(business.mode === 'service' || business.mode === 'both') && (
+                  <View style={sStylesheet.statItem}>
+                    <Text style={sStylesheet.statVal}>{offerings.length}</Text>
+                    <Text style={sStylesheet.statLabel}>Services</Text>
+                  </View>
+                )}
+                {getBusinessRating(business.rating, business.review_count) && (
+                  <View style={sStylesheet.statItem}>
+                    <Text style={sStylesheet.statVal}>{business.rating?.toFixed(1)} ★</Text>
+                    <Text style={sStylesheet.statLabel}>{business.review_count} reviews</Text>
+                  </View>
+                )}
+              </View>
+              {/* Quick actions */}
+              <View style={sStylesheet.quickActionsRow}>
+                {isOwner && !isCustomerView ? (
+                  <>
+                    <TouchableOpacity
+                      onPress={() =>
+                        router.push(
+                          (business.mode === 'service'
+                            ? `/businesses/${business.id}/manage-services`
+                            : `/businesses/create-catalog-item?business_id=${business.id}`) as any
+                        )
+                      }
+                      style={[sStylesheet.actionBtn, sStylesheet.actionBtnPrimary]}
+                    >
+                      <Ionicons name="add" size={18} color="#FFFFFF" style={{ marginRight: 4 }} />
+                      <Text style={sStylesheet.actionBtnPrimaryTxt}>
+                        {business.mode === 'service' ? 'Add service' : 'Add product'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => router.push(`/businesses/create?id=${business.id}` as any)}
+                      style={[sStylesheet.actionBtn, sStylesheet.actionBtnSecondary]}
+                    >
+                      <Ionicons
+                        name="pencil"
+                        size={16}
+                        color={theme.colors.MUTED}
+                        style={{ marginRight: 4 }}
+                      />
+                      <Text style={sStylesheet.actionBtnSecondaryTxt}>Edit Info</Text>
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <TouchableOpacity
+                    onPress={() => handleMessage()}
+                    style={[sStylesheet.actionBtn, sStylesheet.actionBtnPrimary, { flex: 1 }]}
+                  >
+                    <Ionicons name="chatbubbles" size={18} color="#FFFFFF" style={{ marginRight: 4 }} />
+                    <Text style={sStylesheet.actionBtnPrimaryTxt}>Message</Text>
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity
-                  onPress={() => router.push(`/businesses/create?id=${business.id}` as any)}
-                  style={[sStylesheet.actionBtn, sStylesheet.actionBtnSecondary]}
+                  style={[
+                    sStylesheet.actionBtn,
+                    sStylesheet.actionBtnSecondary,
+                    isOwner && !isCustomerView ? undefined : { flex: 1 },
+                  ]}
+                  onPress={handleShareProfile}
                 >
                   <Ionicons
-                    name="pencil"
+                    name="share-social"
                     size={16}
                     color={theme.colors.MUTED}
                     style={{ marginRight: 4 }}
                   />
-                  <Text style={sStylesheet.actionBtnSecondaryTxt}>Edit Info</Text>
+                  <Text style={sStylesheet.actionBtnSecondaryTxt}>Share</Text>
                 </TouchableOpacity>
-              </>
-            ) : (
-              <TouchableOpacity
-                onPress={() => handleMessage()}
-                style={[sStylesheet.actionBtn, sStylesheet.actionBtnPrimary, { flex: 1 }]}
-              >
-                <Ionicons name="chatbubbles" size={18} color="#102110" style={{ marginRight: 4 }} />
-                <Text style={sStylesheet.actionBtnPrimaryTxt}>Message</Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity
-              style={[
-                sStylesheet.actionBtn,
-                sStylesheet.actionBtnSecondary,
-                isOwner && !isCustomerView ? undefined : { flex: 1 },
-              ]}
-              onPress={handleShareProfile}
-            >
-              <Ionicons
-                name="share-social"
-                size={16}
-                color={theme.colors.MUTED}
-                style={{ marginRight: 4 }}
-              />
-              <Text style={sStylesheet.actionBtnSecondaryTxt}>Share</Text>
-            </TouchableOpacity>
-          </View>
-
-          {isOwner &&
-            !isCustomerView &&
-            (business.mode === 'service' || business.mode === 'both') && (
-              <View style={[businessUI.notice, { marginBottom: 22 }]}>
-                <Text style={businessUI.eyebrow}>YOUR BUSINESS TOOLS</Text>
-                <Text style={businessUI.noticeText}>
-                  Keep your services, hours and storefront ready for your next customer.
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {(business.mode === 'service' || business.mode === 'both') && (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      style={businessUI.secondaryButton}
-                      onPress={() =>
-                        router.push(`/businesses/${business.id}/manage-services` as any)
-                      }
-                    >
-                      <Ionicons name="list-outline" size={17} color={theme.colors.TEXT_PRIMARY} />
-                      <Text style={businessUI.secondaryButtonText}>Services</Text>
-                    </TouchableOpacity>
-                  )}
-                  {(business.mode === 'service' || business.mode === 'both') && (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      style={businessUI.secondaryButton}
-                      onPress={() =>
-                        router.push(`/businesses/${business.id}/manage-availability` as any)
-                      }
-                    >
-                      <Ionicons name="time-outline" size={17} color={theme.colors.TEXT_PRIMARY} />
-                      <Text style={businessUI.secondaryButtonText}>Availability</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
               </View>
-            )}
-          <View style={sStylesheet.tabsWrap}>
-            {(
-              [
-                ...(business.mode !== 'service' ? ['catalog'] : []),
-                ...(business.mode === 'service' || business.mode === 'both' ? ['services'] : []),
-                'reviews',
-                ...(isOwner && !isCustomerView ? ['analytics'] : []),
-              ] as Tab[]
-            ).map((t) => (
-              <TouchableOpacity
-                key={t}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: activeTab === t }}
-                onPress={() => setActiveTab(t)}
-                style={sStylesheet.tabBtn}
-              >
-                <Text
-                  style={[
-                    sStylesheet.tabTxt,
-                    {
-                      color:
-                        activeTab === t ? theme.colors.TEXT_PRIMARY : theme.colors.TEXT_SECONDARY,
-                      fontFamily: activeTab === t ? 'Outfit-Bold' : 'Outfit-Medium',
-                    },
-                  ]}
-                >
-                  {t === 'catalog' ? 'Products' : t === 'analytics' ? 'Insights' : t}
-                </Text>
-                {activeTab === t && <View style={sStylesheet.tabIndicator} />}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
 
-        {/* Tab Content */}
-        <View style={sStylesheet.tabContentPad}>
-          {activeTab === 'services' && (
-            <View style={businessUI.section}>
-              <Text style={businessUI.sectionTitle}>Make time for what you need</Text>
-              <Text style={businessUI.subtitle}>
-                Choose a service to see available times and request a booking.
-              </Text>
-              {servicesLoading ? (
-                <ActivityIndicator color={theme.colors.G} accessibilityLabel="Loading services" />
-              ) : servicesError ? (
-                <View style={businessUI.notice}>
-                  <Text style={businessUI.noticeText}>
-                    Services couldn’t load. Please try again.
-                  </Text>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    style={businessUI.secondaryButton}
-                    onPress={() => void refreshServices()}
-                  >
-                    <Text style={businessUI.secondaryButtonText}>Try again</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : offerings.length === 0 ? (
-                <View style={businessUI.empty}>
-                  <Ionicons name="calendar-outline" size={32} color={theme.colors.TEXT_SECONDARY} />
-                  <Text style={businessUI.emptyTitle}>Services coming soon</Text>
-                  <Text style={businessUI.emptyText}>
-                    This business hasn’t listed any services yet. Message them to ask what’s
-                    available.
-                  </Text>
-                </View>
-              ) : (
-                offerings.map((offering) => (
-                  <View key={offering.id} style={businessUI.card}>
-                    <View style={businessUI.sectionHeader}>
-                      <Text style={[businessUI.sectionTitle, { flex: 1 }]}>{offering.name}</Text>
-                      <Ionicons
-                        name="calendar-outline"
-                        size={22}
-                        color={theme.colors.TEXT_SECONDARY}
-                      />
+              {isOwner &&
+                !isCustomerView &&
+                (business.mode === 'service' || business.mode === 'both') && (
+                  <View style={[businessUI.notice, { marginBottom: 22 }]}>
+                    <Text style={businessUI.eyebrow}>YOUR BUSINESS TOOLS</Text>
+                    <TouchableOpacity accessibilityRole="button" style={businessUI.secondaryButton}
+                      onPress={() => router.push(`/businesses/${business.id}/bookings` as any)}>
+                      <Ionicons name="calendar-outline" size={17} color={theme.colors.TEXT_PRIMARY} />
+                      <Text style={businessUI.secondaryButtonText}>Booking Requests</Text>
+                    </TouchableOpacity>
+                    <Text style={businessUI.noticeText}>
+                      Keep your services, hours and storefront ready for your next customer.
+                    </Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      {(business.mode === 'service' || business.mode === 'both') && (
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          style={businessUI.secondaryButton}
+                          onPress={() =>
+                            router.push(`/businesses/${business.id}/manage-services` as any)
+                          }
+                        >
+                          <Ionicons name="list-outline" size={17} color={theme.colors.TEXT_PRIMARY} />
+                          <Text style={businessUI.secondaryButtonText}>Services</Text>
+                        </TouchableOpacity>
+                      )}
+                      {(business.mode === 'service' || business.mode === 'both') && (
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          style={businessUI.secondaryButton}
+                          onPress={() =>
+                            router.push(`/businesses/${business.id}/manage-availability` as any)
+                          }
+                        >
+                          <Ionicons name="time-outline" size={17} color={theme.colors.TEXT_PRIMARY} />
+                          <Text style={businessUI.secondaryButtonText}>Availability</Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
-                    {!!offering.description && (
-                      <Text style={businessUI.muted}>{offering.description}</Text>
-                    )}
-                    <View style={businessUI.row}>
-                      <Text style={businessUI.label}>{offering.duration_minutes} min</Text>
-                      <Text style={businessUI.muted}>
-                        {offering.price === undefined || offering.price === null
-                          ? 'Ask for pricing'
-                          : `${offering.price_is_from ? 'From ' : ''}₦${offering.price.toLocaleString()}`}
-                      </Text>
-                    </View>
-                    {viewAsCustomer && (
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        accessibilityLabel={`Book ${offering.name}`}
-                        style={businessUI.primaryButton}
-                        onPress={() =>
-                          router.push(
-                            `/bookings/create?businessId=${business.id}&serviceId=${offering.id}` as any
-                          )
-                        }
-                      >
-                        <Text style={businessUI.primaryButtonText}>Choose a time</Text>
-                        <Ionicons name="arrow-forward" size={18} color="#102110" />
-                      </TouchableOpacity>
-                    )}
                   </View>
-                ))
+                )}
+              {isOwner && !isCustomerView && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={[businessUI.secondaryButton, { marginTop: 10, alignSelf: 'flex-start' }]}
+                  onPress={() => router.push({ pathname: '/business-orders/[businessId]', params: { businessId: business.id } } as any)}
+                >
+                  <Ionicons name="receipt-outline" size={17} color={theme.colors.TEXT_PRIMARY} />
+                  <Text style={businessUI.secondaryButtonText}>Business Orders</Text>
+                </TouchableOpacity>
               )}
-            </View>
-          )}
-          {activeTab === 'catalog' && (
-            <>
-              {isOwner && viewAsCustomer && (
-                <View style={sStylesheet.customerWarningBox}>
-                  <Ionicons name="cube" size={14} color={theme.colors.G} />
-                  <Text style={sStylesheet.customerWarningTxt}>
-                    Viewing as customer — this is how your storefront appears
-                  </Text>
-                </View>
-              )}
-              <View style={[businessUI.sectionHeader, { marginBottom: 16 }]}>
-                <Text style={businessUI.sectionTitle}>The collection</Text>
-                <Text style={businessUI.sectionHint}>{catalogItems.length} products</Text>
-              </View>
-              {catalogLoading && (
-                <ActivityIndicator accessibilityLabel="Loading products" color={theme.colors.G} />
-              )}
-              {catalogError && (
-                <View style={[businessUI.notice, { marginBottom: 16 }]}>
-                  <Text style={businessUI.noticeText}>
-                    Products couldn’t refresh. Please try again.
-                  </Text>
+              <View style={sStylesheet.tabsWrap}>
+                {(
+                  [
+                    ...(shouldShowBusinessCatalog(business.mode, catalogItems.length, catalogError)
+                      ? ['catalog']
+                      : []),
+                    ...(business.mode === 'service' || business.mode === 'both' ? ['services'] : []),
+                    'reviews',
+                    ...(isOwner && !isCustomerView ? ['analytics'] : []),
+                  ] as Tab[]
+                ).map((t) => (
                   <TouchableOpacity
-                    accessibilityRole="button"
-                    style={businessUI.secondaryButton}
-                    onPress={() => void fetchCatalog()}
+                    key={t}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: activeTab === t }}
+                    onPress={() => setActiveTab(t)}
+                    style={sStylesheet.tabBtn}
                   >
-                    <Text style={businessUI.secondaryButtonText}>Try again</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-              {catalogItems.length === 0 && viewAsCustomer && !catalogLoading && !catalogError && (
-                <View style={businessUI.empty}>
-                  <Ionicons name="bag-outline" size={34} color={theme.colors.TEXT_SECONDARY} />
-                  <Text style={businessUI.emptyTitle}>A little more to discover soon</Text>
-                  <Text style={businessUI.emptyText}>
-                    No products have been listed yet. Message this business to ask what’s available.
-                  </Text>
-                </View>
-              )}
-              <View style={sStylesheet.catalogGrid}>
-                {catalogItems.map((item) => {
-                  return (
-                    <TouchableOpacity
-                      key={item.id}
-                      onPress={() => setCatalogSheet(item)}
-                      style={sStylesheet.catalogCard}
-                      activeOpacity={0.8}
+                    <Text
+                      style={[
+                        sStylesheet.tabTxt,
+                        {
+                          color:
+                            activeTab === t ? theme.colors.TEXT_PRIMARY : theme.colors.TEXT_SECONDARY,
+                          fontFamily: activeTab === t ? 'Outfit-Bold' : 'Outfit-Medium',
+                        },
+                      ]}
                     >
-                      <View style={sStylesheet.catalogImgBox}>
-                        <BusinessImage
-                          uri={item.images?.[0]}
-                          style={sStylesheet.catalogImg}
-                          contentFit="cover"
-                        />
-                        {!item.in_stock && (
-                          <View style={sStylesheet.outOfStockOverlay}>
-                            <Text style={sStylesheet.outOfStockOverlayTxt}>OUT OF STOCK</Text>
-                          </View>
-                        )}
-                        {!viewAsCustomer && (
-                          <View style={sStylesheet.stockBadge}>
-                            <Text
-                              style={[
-                                sStylesheet.stockBadgeTxt,
-                                { color: item.in_stock ? theme.colors.G : '#ef4444' },
-                              ]}
-                            >
-                              {item.in_stock ? 'In Stock' : 'Sold Out'}
-                            </Text>
-                          </View>
-                        )}
-                      </View>
-                      <View style={sStylesheet.catalogInfo}>
-                        <Text style={sStylesheet.catalogTitle} numberOfLines={2}>
-                          {item.title}
-                        </Text>
-                        <Text style={sStylesheet.catalogPrice}>₦{item.price.toLocaleString()}</Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-                {!viewAsCustomer && (
-                  <TouchableOpacity
-                    onPress={() =>
-                      router.push(
-                        `/businesses/create-catalog-item?business_id=${business.id}` as any
-                      )
-                    }
-                    style={sStylesheet.addItemCard}
-                  >
-                    <View style={sStylesheet.addItemIconBox}>
-                      <Ionicons name="add" size={18} color={theme.colors.G} />
-                    </View>
-                    <Text style={sStylesheet.addItemTxt}>Add Item</Text>
+                      {t === 'catalog' ? 'Products' : t === 'analytics' ? 'Insights' : t}
+                    </Text>
+                    {activeTab === t && <View style={sStylesheet.tabIndicator} />}
                   </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* Tab Content */}
+            {activeTab === 'catalog' && (
+              <View style={[sStylesheet.tabContentPad, { paddingBottom: 0 }]}>
+                {isOwner && viewAsCustomer && (
+                  <View style={sStylesheet.customerWarningBox}>
+                    <Ionicons name="cube" size={14} color={theme.colors.ACTION} />
+                    <Text style={sStylesheet.customerWarningTxt}>
+                      Viewing as customer — this is how your storefront appears
+                    </Text>
+                  </View>
+                )}
+                <View style={[businessUI.sectionHeader, { marginBottom: 16 }]}>
+                  <Text style={businessUI.sectionTitle}>The collection</Text>
+                  <Text style={businessUI.sectionHint}>{catalogItems.length} products</Text>
+                </View>
+                {catalogLoading && (
+                  <ActivityIndicator accessibilityLabel="Loading products" color={theme.colors.ACTION} />
+                )}
+                {catalogError && (
+                  <View style={[businessUI.notice, { marginBottom: 16 }]}>
+                    <Text style={businessUI.noticeText}>
+                      Products couldn’t refresh. Please try again.
+                    </Text>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      style={businessUI.secondaryButton}
+                      onPress={() => void fetchCatalog()}
+                    >
+                      <Text style={businessUI.secondaryButtonText}>Try again</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+                {catalogItems.length === 0 && viewAsCustomer && !catalogLoading && !catalogError && (
+                  <View style={businessUI.empty}>
+                    <Ionicons name="bag-outline" size={34} color={theme.colors.TEXT_SECONDARY} />
+                    <Text style={businessUI.emptyTitle}>A little more to discover soon</Text>
+                    <Text style={businessUI.emptyText}>
+                      No products have been listed yet. Message this business to ask what’s available.
+                    </Text>
+                  </View>
                 )}
               </View>
-            </>
-          )}
-
-          {activeTab === 'reviews' && (
-            <View>
-              {reviews.length === 0 && (
-                <View style={businessUI.empty}>
-                  <Ionicons
-                    name="chatbox-ellipses-outline"
-                    size={34}
-                    color={theme.colors.TEXT_SECONDARY}
+            )}
+          </>
+        }
+        renderItem={({ item, index }) => (
+          // Two equal cells per row: 20pt page margin outside, 14pt gutter between.
+          <View
+            style={
+              index % 2 === 0 ? { paddingLeft: 20, paddingRight: 7 } : { paddingLeft: 7, paddingRight: 20 }
+            }
+          >
+            {item.id === ADD_ITEM_ROW ? (
+              <TouchableOpacity
+                onPress={() =>
+                  router.push(
+                    `/businesses/create-catalog-item?business_id=${business.id}` as any
+                  )
+                }
+                style={[sStylesheet.addItemCard, { width: '100%' }]}
+              >
+                <View style={sStylesheet.addItemIconBox}>
+                  <Ionicons name="add" size={18} color={theme.colors.ACTION} />
+                </View>
+                <Text style={sStylesheet.addItemTxt}>Add Item</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                onPress={() => setCatalogSheet(item)}
+                style={[sStylesheet.catalogCard, { width: '100%' }]}
+                activeOpacity={0.8}
+              >
+                <View style={sStylesheet.catalogImgBox}>
+                  <BusinessImage
+                    uri={item.images?.[0]}
+                    style={sStylesheet.catalogImg}
+                    contentFit="cover"
                   />
-                  <Text style={businessUI.emptyTitle}>Every business starts somewhere</Text>
-                  <Text style={businessUI.emptyText}>No reviews have been shared yet.</Text>
+                  {!isCatalogItemAvailable(item) && (
+                    <View style={sStylesheet.outOfStockOverlay}>
+                      <Text style={sStylesheet.outOfStockOverlayTxt}>OUT OF STOCK</Text>
+                    </View>
+                  )}
+                  {!viewAsCustomer && (
+                    <View style={sStylesheet.stockBadge}>
+                      <Text
+                        style={[
+                          sStylesheet.stockBadgeTxt,
+                          {
+                            color: isCatalogItemAvailable(item) ? theme.colors.G : '#ef4444',
+                          },
+                        ]}
+                      >
+                        {isCatalogItemAvailable(item) ? 'In Stock' : 'Sold Out'}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <View style={sStylesheet.catalogInfo}>
+                  <Text style={sStylesheet.catalogTitle} numberOfLines={2}>
+                    {item.title}
+                  </Text>
+                  <Text style={sStylesheet.catalogPrice}>₦{item.price.toLocaleString()}</Text>
+                </View>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+        ListFooterComponent={
+          activeTab === 'catalog' ? (
+            <View style={{ height: 22 }} />
+          ) : (
+            <View style={sStylesheet.tabContentPad}>
+              {activeTab === 'services' && (
+                <View style={businessUI.section}>
+                  <Text style={businessUI.sectionTitle}>Make time for what you need</Text>
+                  <Text style={businessUI.subtitle}>
+                    Choose a service to see available times and request a booking.
+                  </Text>
+                  {servicesLoading ? (
+                    <ActivityIndicator color={theme.colors.ACTION} accessibilityLabel="Loading services" />
+                  ) : servicesError ? (
+                    <View style={businessUI.notice}>
+                      <Text style={businessUI.noticeText}>
+                        Services couldn’t load. Please try again.
+                      </Text>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        style={businessUI.secondaryButton}
+                        onPress={() => void refreshServices()}
+                      >
+                        <Text style={businessUI.secondaryButtonText}>Try again</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : offerings.length === 0 ? (
+                    <View style={businessUI.empty}>
+                      <Ionicons name="calendar-outline" size={32} color={theme.colors.TEXT_SECONDARY} />
+                      <Text style={businessUI.emptyTitle}>Services coming soon</Text>
+                      <Text style={businessUI.emptyText}>
+                        This business hasn’t listed any services yet. Message them to ask what’s
+                        available.
+                      </Text>
+                    </View>
+                  ) : (
+                    offerings.map((offering) => (
+                      <View key={offering.id} style={businessUI.card}>
+                        <View style={businessUI.sectionHeader}>
+                          <Text style={[businessUI.sectionTitle, { flex: 1 }]}>{offering.name}</Text>
+                          <Ionicons
+                            name="calendar-outline"
+                            size={22}
+                            color={theme.colors.TEXT_SECONDARY}
+                          />
+                        </View>
+                        {!!offering.description && (
+                          <Text style={businessUI.muted}>{offering.description}</Text>
+                        )}
+                        <View style={businessUI.row}>
+                          <Text style={businessUI.label}>{offering.duration_minutes} min</Text>
+                          <Text style={businessUI.muted}>
+                            {offering.price === undefined || offering.price === null
+                              ? 'Ask for pricing'
+                              : `${offering.price_is_from ? 'From ' : ''}₦${offering.price.toLocaleString()}`}
+                          </Text>
+                        </View>
+                        {viewAsCustomer && (
+                          <TouchableOpacity
+                            accessibilityRole="button"
+                            accessibilityLabel={`Book ${offering.name}`}
+                            style={businessUI.primaryButton}
+                            onPress={() =>
+                              router.push(
+                                `/bookings/create?businessId=${business.id}&serviceId=${offering.id}` as any
+                              )
+                            }
+                          >
+                            <Text style={businessUI.primaryButtonText}>Choose a time</Text>
+                            <Ionicons name="arrow-forward" size={18} color="#102110" />
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    ))
+                  )}
                 </View>
               )}
-              <View style={sStylesheet.ratingHeader}>
-                <Text style={sStylesheet.ratingBigNum}>
-                  {getBusinessRating(business.rating, business.review_count)
-                    ? business.rating?.toFixed(1)
-                    : '—'}
-                </Text>
+              {activeTab === 'reviews' && (
                 <View>
-                  <View style={sStylesheet.ratingStars}>
-                    {[1, 2, 3, 4, 5].map((n) => (
+                  {reviews.length === 0 && (
+                    <View style={businessUI.empty}>
                       <Ionicons
-                        key={n}
-                        name={n <= (business.rating || 0) ? 'star' : 'star-outline'}
-                        size={16}
-                        color="#FFB648"
+                        name="chatbox-ellipses-outline"
+                        size={34}
+                        color={theme.colors.TEXT_SECONDARY}
                       />
-                    ))}
-                  </View>
-                  <Text style={sStylesheet.ratingBasedOn}>
-                    Based on {business.review_count || 0} reviews
-                  </Text>
-                </View>
-              </View>
-
-              {reviews.map((r) => {
-                return (
-                  <View key={r.id} style={sStylesheet.reviewItem}>
-                    <Avatar
-                      url={r.users?.avatar_url}
-                      name={r.users?.name}
-                      style={sStylesheet.reviewAvatar}
-                    />
-                    <View style={sStylesheet.reviewBody}>
-                      <View style={sStylesheet.reviewNameRow}>
-                        <Text style={sStylesheet.reviewName}>{r.users?.name || 'Anonymous'}</Text>
-                        <Text style={sStylesheet.reviewDate}>
-                          {r.created_at && !Number.isNaN(Date.parse(r.created_at))
-                            ? new Date(r.created_at).toLocaleDateString(undefined, {
-                                day: 'numeric',
-                                month: 'short',
-                              })
-                            : ''}
-                        </Text>
-                      </View>
-                      <View style={sStylesheet.reviewStarsRow}>
+                      <Text style={businessUI.emptyTitle}>Every business starts somewhere</Text>
+                      <Text style={businessUI.emptyText}>No reviews have been shared yet.</Text>
+                    </View>
+                  )}
+                  <View style={sStylesheet.ratingHeader}>
+                    <Text style={sStylesheet.ratingBigNum}>
+                      {getBusinessRating(business.rating, business.review_count)
+                        ? business.rating?.toFixed(1)
+                        : '—'}
+                    </Text>
+                    <View>
+                      <View style={sStylesheet.ratingStars}>
                         {[1, 2, 3, 4, 5].map((n) => (
                           <Ionicons
                             key={n}
-                            name={n <= r.rating ? 'star' : 'star-outline'}
-                            size={11}
+                            name={n <= (business.rating || 0) ? 'star' : 'star-outline'}
+                            size={16}
                             color="#FFB648"
                           />
                         ))}
                       </View>
-                      <Text style={sStylesheet.reviewText}>{r.comment}</Text>
+                      <Text style={sStylesheet.ratingBasedOn}>
+                        Based on {business.review_count || 0} reviews
+                      </Text>
                     </View>
                   </View>
-                );
-              })}
-            </View>
-          )}
 
-          {activeTab === 'analytics' && isOwner && !isCustomerView && (
-            <View style={{ gap: 12 }}>
-              {[
-                { l: 'Total Catalog Items', v: catalogItems.length.toString(), icon: '📦' },
-                {
-                  l: 'Total Units in Stock',
-                  v: catalogItems.reduce((acc, item) => acc + (item.quantity || 0), 0).toString(),
-                  icon: '🛒',
-                },
-                {
-                  l: 'Profile Views',
-                  v: ((business as any).view_count || 0).toLocaleString(),
-                  icon: '👁️',
-                },
-                { l: 'Inquiries Received', v: inquiriesCount.toString(), icon: '💬' },
-                { l: 'Average Rating', v: `${business.rating?.toFixed(1) || '0'} ★`, icon: '⭐' },
-              ].map((sItem) => {
-                return (
-                  <View key={sItem.l} style={sStylesheet.analyticsCard}>
-                    <View style={sStylesheet.analyticsIconBox}>
-                      <Text style={{ fontSize: 20 }}>{sItem.icon}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={sStylesheet.analyticsLabel}>{sItem.l}</Text>
-                      <Text style={sStylesheet.analyticsValue}>{sItem.v}</Text>
-                    </View>
-                  </View>
-                );
-              })}
+                  {reviews.map((r) => {
+                    return (
+                      <View key={r.id} style={sStylesheet.reviewItem}>
+                        <Avatar
+                          url={r.users?.avatar_url}
+                          name={r.users?.name}
+                          style={sStylesheet.reviewAvatar}
+                        />
+                        <View style={sStylesheet.reviewBody}>
+                          <View style={sStylesheet.reviewNameRow}>
+                            <Text style={sStylesheet.reviewName}>{r.users?.name || 'Anonymous'}</Text>
+                            <Text style={sStylesheet.reviewDate}>
+                              {r.created_at && !Number.isNaN(Date.parse(r.created_at))
+                                ? new Date(r.created_at).toLocaleDateString(undefined, {
+                                    day: 'numeric',
+                                    month: 'short',
+                                  })
+                                : ''}
+                            </Text>
+                          </View>
+                          <View style={sStylesheet.reviewStarsRow}>
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <Ionicons
+                                key={n}
+                                name={n <= r.rating ? 'star' : 'star-outline'}
+                                size={11}
+                                color="#FFB648"
+                              />
+                            ))}
+                          </View>
+                          <Text style={sStylesheet.reviewText}>{r.comment}</Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              {activeTab === 'analytics' && isOwner && !isCustomerView && (
+                <View style={{ gap: 12 }}>
+                  {[
+                    { l: 'Total Catalog Items', v: catalogItems.length.toString(), icon: '📦' },
+                    {
+                      l: 'Total Units in Stock',
+                      v: catalogItems.reduce((acc, item) => acc + (item.quantity || 0), 0).toString(),
+                      icon: '🛒',
+                    },
+                    {
+                      l: 'Profile Views',
+                      v: ((business as any).view_count || 0).toLocaleString(),
+                      icon: '👁️',
+                    },
+                    { l: 'Inquiries Received', v: inquiriesCount.toString(), icon: '💬' },
+                    { l: 'Average Rating', v: `${business.rating?.toFixed(1) || '0'} ★`, icon: '⭐' },
+                  ].map((sItem) => {
+                    return (
+                      <View key={sItem.l} style={sStylesheet.analyticsCard}>
+                        <View style={sStylesheet.analyticsIconBox}>
+                          <Text style={{ fontSize: 20 }}>{sItem.icon}</Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={sStylesheet.analyticsLabel}>{sItem.l}</Text>
+                          <Text style={sStylesheet.analyticsValue}>{sItem.v}</Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
             </View>
-          )}
-        </View>
-      </ScrollView>
+          )
+        }
+      />
     </View>
   );
 }

@@ -11,6 +11,7 @@ function mount({ post = async () => ({ success: true, moderationStatus: 'approve
   const requests = [];
   const uploads = [];
   const routes = [];
+  const toasts = [];
   let cursor = 0;
   const hook = (initial) => {
     const index = cursor++;
@@ -45,7 +46,10 @@ function mount({ post = async () => ({ success: true, moderationStatus: 'approve
     },
     'react-native-keyboard-controller': { KeyboardAvoidingView: 'KeyboardAvoidingView' },
     'expo-router': {
-      useRouter: () => ({ back: noop, replace: noop, push: (route) => routes.push(route) }),
+      useRouter: () => ({ back: noop, replace: (route) => routes.push(route), push: (route) => routes.push(route) }),
+    },
+    '@/components/toast': {
+      useToast: () => ({ showToast: (t) => toasts.push(t) }),
     },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     '@expo/vector-icons': { Ionicons: 'Icon', Feather: 'Icon' },
@@ -145,6 +149,7 @@ function mount({ post = async () => ({ success: true, moderationStatus: 'approve
     requests,
     uploads,
     routes,
+    toasts,
     nodes,
     button,
     input,
@@ -251,7 +256,8 @@ test('valid free and paid submissions preserve normalized payload and success', 
     assert.equal(Date.parse(body.endTime) - Date.parse(body.startTime), 3600000);
     assert.equal(body.locationOnline, true);
     assert.equal(body.publish, true);
-    assert.match(form.text(), /Event Published!/);
+    assert.equal(form.toasts.at(-1).message, 'Event published');
+    assert.equal(form.routes.at(-1), '/my-events');
   }
 });
 

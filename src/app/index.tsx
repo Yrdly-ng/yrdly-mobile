@@ -1,6 +1,6 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
 import { Redirect } from 'expo-router';
-import { View, ActivityIndicator } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../hooks/use-supabase-auth';
 
@@ -12,7 +12,7 @@ export default function Index() {
   if (loading) {
     return (
       <SafeAreaView style={[stylesheet.container, { backgroundColor: theme.colors.DARK }]}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </SafeAreaView>
     );
   }

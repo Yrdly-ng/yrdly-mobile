@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useTabBarClearance } from '../navigation/FloatingTabBar';
 import {
   View,
   Text,
@@ -17,7 +18,7 @@ import {
   CommunityFilterTab,
 } from '../../hooks/people/use-community-connections';
 import { DiscoverUserCard } from './DiscoverUserCard';
-import { CommunitiesContent } from '../communities/CommunitiesContent';
+import { CommunityHub } from '../communities/CommunityHub';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
 
 export interface DiscoverPeopleSectionProps {
@@ -29,6 +30,7 @@ export function DiscoverPeopleSection({
   search = '',
   initialMode = 'nearby',
 }: DiscoverPeopleSectionProps) {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const sStylesheet = _stylesheet;
   const router = useRouter();
@@ -46,15 +48,26 @@ export function DiscoverPeopleSection({
   const {
     friends,
     requests,
+    sentRequests,
     discoverUsers,
+    hasNearbyLocation,
+    enableNearby,
+    locationBusy,
+    locationError,
+    radiusMeters,
+    setRadiusMeters,
     loading,
+    actionInProgress,
     isFetchingMore,
     hasMoreDiscover,
     loadMoreDiscover,
+    fetchDiscover,
+    discoverError,
     handleRequestAction,
+    handleCancelSentRequest,
     handleFriendOptions,
     handleInvite,
-  } = useCommunityConnections(activeFilterTab, search);
+  } = useCommunityConnections(activeFilterTab, search, mode === 'nearby');
   useNotificationRouteAcknowledgement(!loading);
 
   // Server handles search filtering on discoverUsers
@@ -68,10 +81,9 @@ export function DiscoverPeopleSection({
   }, [friends, circleSearchQuery]);
 
   const filterChips: { key: CommunityFilterTab; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'neighbors', label: 'Neighbors' },
-    { key: 'mutuals', label: 'Mutuals' },
-    { key: 'sellers', label: 'Sellers' },
+    { key: 'all', label: 'Everyone Nearby' },
+    { key: 'neighbors', label: 'My Area' },
+    { key: 'mutuals', label: 'Mutual Connections' },
   ];
 
   return (
@@ -84,7 +96,7 @@ export function DiscoverPeopleSection({
           activeOpacity={0.8}
         >
           <Text style={[sStylesheet.toggleText, mode === 'nearby' && sStylesheet.toggleTextActive]}>
-            Nearby
+            Discover
           </Text>
         </TouchableOpacity>
 
@@ -93,6 +105,9 @@ export function DiscoverPeopleSection({
             sStylesheet.toggleButton,
             mode === 'communities' && sStylesheet.toggleButtonActive,
           ]}
+          accessibilityRole="button"
+          accessibilityLabel="Open Communities directory"
+          accessibilityState={{ selected: mode === 'communities' }}
           onPress={() => {
             setVisitedCommunities(true);
             setMode('communities');
@@ -115,7 +130,7 @@ export function DiscoverPeopleSection({
             <Text
               style={[sStylesheet.toggleText, mode === 'circle' && sStylesheet.toggleTextActive]}
             >
-              My circle
+              My Connections
             </Text>
             {requests.length > 0 && <View style={sStylesheet.badgeDot} />}
           </View>
@@ -123,7 +138,7 @@ export function DiscoverPeopleSection({
       </View>
 
       <View style={{ flex: 1, display: mode === 'communities' ? 'flex' : 'none' }}>
-        {visitedCommunities && <CommunitiesContent embedded visible={mode === 'communities'} />}
+        {visitedCommunities && <CommunityHub searchQuery={search} visible={mode === 'communities'} />}
       </View>
       {/* ── MODE 1: NEARBY ── */}
       {mode === 'nearby' && (
@@ -146,22 +161,70 @@ export function DiscoverPeopleSection({
               );
             })}
           </View>
+          <View style={sStylesheet.radiusRow}>
+            <Text style={sStylesheet.radiusLabel}>Within</Text>
+            {[5000, 10000, 25000].map((radius) => (
+              <TouchableOpacity
+                key={radius}
+                onPress={() => setRadiusMeters(radius)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: radiusMeters === radius }}
+                style={[sStylesheet.radiusChip, radiusMeters === radius && sStylesheet.radiusChipActive]}
+              >
+                <Text style={[sStylesheet.radiusText, radiusMeters === radius && sStylesheet.radiusTextActive]}>
+                  {radius / 1000} km
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
 
           {/* Loading Indicator */}
           {loading && (
             <View style={sStylesheet.loadingContainer}>
-              <ActivityIndicator color={theme.colors.G} size="large" />
+              <ActivityIndicator color={theme.colors.ACTION} size="large" />
             </View>
           )}
 
           {/* Empty Search Results */}
-          {!loading && filteredNearbyUsers.length === 0 && (
+            {!loading && filteredNearbyUsers.length === 0 && (
             <View style={sStylesheet.emptyContainer}>
               <Ionicons name="search-outline" size={40} color={theme.colors.MUTED} />
               <Text style={sStylesheet.emptyTitle}>No people found</Text>
               <Text style={sStylesheet.emptySub}>
-                {search.trim() ? `No matches for "${search}"` : 'Try changing your location filter'}
+                {discoverError
+                  ? discoverError
+                  : search.trim().length > 0
+                    ? search.trim().length < 2
+                      ? 'Enter at least 2 characters to search all discoverable YRDLY people.'
+                      : `No matches for "${search}"`
+                    : locationError
+                      ? locationError
+                      : !hasNearbyLocation
+                        ? 'Share your current location while using Nearby to find opted-in people around you.'
+                        : activeFilterTab === 'neighbors'
+                        ? 'Set your home area in your profile to find opted-in people from your neighbourhood within this radius.'
+                        : 'No opted-in people within this radius yet.'}
               </Text>
+              {discoverError ? (
+                <TouchableOpacity
+                  onPress={() => void fetchDiscover(0, true)}
+                  style={sStylesheet.enableNearbyButton}
+                  accessibilityRole="button"
+                >
+                  <Text style={sStylesheet.enableNearbyButtonText}>Try again</Text>
+                </TouchableOpacity>
+              ) : (!hasNearbyLocation || !!locationError) && !search.trim() ? (
+                <TouchableOpacity
+                  onPress={() => void enableNearby()}
+                  disabled={locationBusy}
+                  style={sStylesheet.enableNearbyButton}
+                  accessibilityRole="button"
+                >
+                  <Text style={sStylesheet.enableNearbyButtonText}>
+                    {locationBusy ? 'Getting location…' : locationError ? 'Retry Nearby' : 'Enable Nearby'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           )}
 
@@ -173,21 +236,28 @@ export function DiscoverPeopleSection({
               showsVerticalScrollIndicator={false}
               onEndReached={loadMoreDiscover}
               onEndReachedThreshold={0.4}
-              contentContainerStyle={sStylesheet.listPadding}
+              contentContainerStyle={[sStylesheet.listPadding, { paddingBottom: tabClearance }]}
               ListFooterComponent={
-                isFetchingMore ? (
-                  <ActivityIndicator color={theme.colors.G} style={{ marginVertical: 16 }} />
+                discoverError ? (
+                  <View style={sStylesheet.emptyContainer}>
+                    <Text style={sStylesheet.emptySub}>{discoverError}</Text>
+                    <TouchableOpacity
+                      onPress={() => void fetchDiscover(0, true)}
+                      style={sStylesheet.enableNearbyButton}
+                      accessibilityRole="button"
+                    >
+                      <Text style={sStylesheet.enableNearbyButtonText}>Refresh people</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : isFetchingMore ? (
+                  <ActivityIndicator color={theme.colors.ACTION} style={{ marginVertical: 16 }} />
                 ) : null
               }
               renderItem={({ item: user }) => (
                 <DiscoverUserCard
                   user={user}
                   context={
-                    activeFilterTab === 'sellers'
-                      ? 'seller'
-                      : activeFilterTab === 'mutuals'
-                        ? 'mutual'
-                        : 'neighbor'
+                    activeFilterTab === 'mutuals' ? 'mutual' : 'neighbor'
                   }
                   onPress={() => router.push(`/profile/${user.id}` as any)}
                 />
@@ -201,7 +271,7 @@ export function DiscoverPeopleSection({
       {mode === 'circle' && (
         <ScrollView
           style={sStylesheet.modeContent}
-          contentContainerStyle={{ paddingBottom: 110 }}
+          contentContainerStyle={{ paddingBottom: tabClearance }}
           showsVerticalScrollIndicator={false}
         >
           {/* Requests Section */}
@@ -252,6 +322,32 @@ export function DiscoverPeopleSection({
             </View>
           )}
 
+          {sentRequests.length > 0 && (
+            <View style={sStylesheet.sectionBlock}>
+              <Text style={sStylesheet.sectionHeader}>SENT REQUESTS ({sentRequests.length})</Text>
+              {sentRequests.map((request) => (
+                <View key={request.id} style={sStylesheet.friendRow}>
+                  <Image
+                    source={request.user?.avatar_url ? { uri: request.user.avatar_url } : undefined}
+                    style={sStylesheet.friendAvatar}
+                    contentFit="cover"
+                  />
+                  <View style={sStylesheet.friendInfo}>
+                    <Text style={sStylesheet.friendName}>{request.user?.name || 'YRDLY member'}</Text>
+                    <Text style={sStylesheet.friendHandle}>Request pending</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={sStylesheet.declineBtn}
+                    disabled={!!actionInProgress[request.id]}
+                    onPress={() => void handleCancelSentRequest(request.id)}
+                  >
+                    <Text style={sStylesheet.declineBtnText}>{actionInProgress[request.id] ? '…' : 'Cancel'}</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          )}
+
           {/* Friends Section */}
           <View style={sStylesheet.sectionBlock}>
             <View style={sStylesheet.sectionHeaderRow}>
@@ -279,7 +375,7 @@ export function DiscoverPeopleSection({
                 <Text style={sStylesheet.emptyCircleText}>
                   {circleSearchQuery
                     ? 'No matching friends found'
-                    : 'No friends yet. Discover neighbors in the Nearby tab!'}
+                    : 'No connections yet. Discover people in the Discover tab!'}
                 </Text>
               </View>
             ) : (
@@ -308,7 +404,7 @@ export function DiscoverPeopleSection({
           {/* Invite Friends Card */}
           <View style={sStylesheet.inviteCard}>
             <View style={sStylesheet.inviteIconCircle}>
-              <Feather name="user-plus" size={20} color={theme.colors.G} />
+              <Feather name="user-plus" size={20} color={theme.colors.ACTION} />
             </View>
             <View style={sStylesheet.inviteContent}>
               <Text style={sStylesheet.inviteTitle}>Invite Friends & Neighbors</Text>
@@ -401,7 +497,52 @@ const _stylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.LABEL,
   },
   chipTextActive: {
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
+    fontFamily: 'Outfit-Bold',
+  },
+  radiusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    marginBottom: 12,
+    gap: 8,
+  },
+  radiusLabel: {
+    fontSize: 12,
+    fontFamily: 'Inter-Medium',
+    color: theme.colors.MUTED,
+  },
+  radiusChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: theme.colors.SURFACE,
+    borderWidth: 1,
+    borderColor: theme.colors.GLASS_BORDER,
+  },
+  radiusChipActive: {
+    borderColor: theme.colors.G,
+    backgroundColor: theme.colors.G + '20',
+  },
+  radiusText: {
+    fontSize: 12,
+    fontFamily: 'Inter-Medium',
+    color: theme.colors.LABEL,
+  },
+  radiusTextActive: {
+    color: theme.colors.ACTION,
+    fontFamily: 'Outfit-Bold',
+  },
+  enableNearbyButton: {
+    marginTop: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 24,
+    backgroundColor: theme.colors.G,
+  },
+  enableNearbyButtonText: {
+    color: '#000',
+    fontSize: 14,
     fontFamily: 'Outfit-Bold',
   },
   loadingContainer: {

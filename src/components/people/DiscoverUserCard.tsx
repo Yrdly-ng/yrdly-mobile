@@ -16,6 +16,7 @@ interface DiscoverUserCardProps {
     };
     home_state?: string | null;
     home_lga?: string | null;
+    distance_band?: string;
   };
   context: 'neighbor' | 'mutual' | 'seller';
   mutualCount?: number;
@@ -35,7 +36,9 @@ export function DiscoverUserCard({ user, context, mutualCount, onPress }: Discov
 
   if (context === 'neighbor') {
     badgeIcon = 'map-pin';
-    if (user?.home_lga && user?.home_state) {
+    if (user?.distance_band) {
+      badgeText = user.distance_band;
+    } else if (user?.home_lga && user?.home_state) {
       badgeText = `${user.home_lga}, ${user.home_state}`;
     } else if (user?.home_state) {
       badgeText = `${user.home_state} State`;
@@ -106,7 +109,7 @@ export function DiscoverUserCard({ user, context, mutualCount, onPress }: Discov
           disabled={actionLoading || !userId}
         >
           {actionLoading ? (
-            <ActivityIndicator size="small" color={theme.colors.G} />
+            <ActivityIndicator size="small" color={theme.colors.ACTION} />
           ) : isFollowing ? (
             <View style={stylesheet.friendsBadge}>
               <Feather name="check" size={14} color={theme.colors.TEXT_SECONDARY} />
@@ -115,7 +118,7 @@ export function DiscoverUserCard({ user, context, mutualCount, onPress }: Discov
               </Text>
             </View>
           ) : (
-            <Text style={[stylesheet.actionText, { color: theme.colors.G }]}>Follow</Text>
+            <Text style={[stylesheet.actionText, { color: theme.colors.ACTION }]}>Follow</Text>
           )}
         </TouchableOpacity>
       </View>

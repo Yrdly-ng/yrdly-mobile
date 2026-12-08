@@ -36,6 +36,8 @@ export function CommunityManagement({
 }) {
   const { theme } = useUnistyles();
   const { user } = useAuth();
+  const communityLabel = community.type === 'interest' ? 'club' : 'community';
+  const communityTitle = community.type === 'interest' ? 'Club' : 'Community';
   const router = useRouter();
   const leader = ['owner', 'admin', 'moderator', 'staff'].includes(role);
   const settingsAllowed = ['owner', 'admin', 'staff'].includes(role);
@@ -73,6 +75,7 @@ export function CommunityManagement({
     try {
       let data: any[] = [];
       if (tab === 'members') data = await CommunityService.members(community.id, query);
+      if (tab === 'banned') data = await CommunityService.members(community.id, query, 0, 'banned');
       if (tab === 'requests') data = await CommunityService.listJoinRequests(community.id);
       if (tab === 'review') {
         data = await CommunityService.reviews(community.id);
@@ -93,7 +96,7 @@ export function CommunityManagement({
       if (revision === request.current) {
         setRows(data);
         setLoadedSection(sectionKey);
-        setHasMore(tab === 'members' && data.length === 50);
+        setHasMore(['members', 'banned'].includes(tab) && data.length === 50);
       }
     } catch (e: any) {
       if (revision === request.current) setError(e.message || 'Could not load this section.');
@@ -203,10 +206,12 @@ export function CommunityManagement({
     if (
       role === 'staff' &&
       community.type === 'interest' &&
-      !community.owner_id &&
       member.status === 'active'
     )
-      options.push({ label: 'Assign owner', run: () => void run('staff_recover', data) });
+      options.push({
+        label: community.owner_id ? 'Recover ownership' : 'Assign owner',
+        run: () => void run('staff_recover', data),
+      });
     if (options.length) setActions({ role, title: member.user?.name || 'Member', options });
   };
   const pickBrand = async (kind: 'avatar' | 'banner') => {
@@ -266,13 +271,18 @@ export function CommunityManagement({
     members: {
       label: 'Members',
       description: leader
-        ? 'The people in your community. Tap a member to see available actions.'
-        : 'Get to know the people in your community.',
+        ? `The people in your ${communityLabel}. Tap a member to see available actions.`
+        : `Get to know the people in your ${communityLabel}.`,
       empty: query.trim() ? 'No members match your search.' : 'No members to show yet.',
+    },
+    banned: {
+      label: 'Banned members',
+      description: `Review people who are currently blocked from this ${communityLabel} and lift bans when appropriate.`,
+      empty: 'No banned members.',
     },
     requests: {
       label: 'Join requests',
-      description: 'Review who wants to become part of your community.',
+      description: `Review who wants to become part of your ${communityLabel}.`,
       empty: 'You’re all caught up. No join requests to review.',
     },
     invites: {
@@ -282,17 +292,17 @@ export function CommunityManagement({
     },
     review: {
       label: 'Post review',
-      description: 'Check posts and edits before they appear in the community.',
+      description: `Check posts and edits before they appear in the ${communityLabel}.`,
       empty: 'You’re all caught up. Nothing is awaiting review.',
     },
     reports: {
       label: 'Reports',
-      description: 'Review reported content and help keep this space welcoming.',
+      description: `Review reported content and help keep this ${communityLabel} welcoming.`,
       empty: 'No reports to review.',
     },
     settings: {
-      label: 'Settings',
-      description: 'Update your community’s identity, membership and rules.',
+      label: `${communityTitle} settings`,
+      description: `Update your ${communityLabel}’s identity, membership and rules.`,
       empty: '',
     },
   };
@@ -302,7 +312,7 @@ export function CommunityManagement({
         <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1 }}>
           <View style={s.managementHeader}>
             <View style={s.headerCopy}>
-              <Text style={s.managementTitle}>{leader ? 'Manage community' : 'Members'}</Text>
+              <Text style={s.managementTitle}>{leader ? `Manage ${communityLabel}` : 'Members'}</Text>
               <Text style={s.caption} numberOfLines={1}>
                 {community.name}
               </Text>
@@ -318,6 +328,7 @@ export function CommunityManagement({
             {(leader
               ? [
                   'members',
+                  'banned',
                   'requests',
                   'invites',
                   'review',
@@ -353,13 +364,13 @@ export function CommunityManagement({
                 {button('Try again', () => void load())}
               </View>
             )}
-            {['members', 'invites'].includes(tab) && (
+            {['members', 'banned', 'invites'].includes(tab) && (
               <TextInput
                 accessibilityLabel={
-                  tab === 'members' ? 'Find community members' : 'Find mutual friends'
+                  tab === 'invites' ? 'Find mutual friends' : tab === 'banned' ? 'Find banned members' : 'Find community members'
                 }
                 style={inputStyle}
-                placeholder={tab === 'members' ? 'Search members by name' : 'Search mutual friends'}
+                placeholder={tab === 'invites' ? 'Search mutual friends' : tab === 'banned' ? 'Search banned members' : 'Search members by name'}
                 placeholderTextColor={theme.colors.LABEL}
                 autoCorrect={false}
                 returnKeyType="search"
@@ -367,15 +378,15 @@ export function CommunityManagement({
                 onChangeText={setQuery}
               />
             )}
-            {busy && <ActivityIndicator color={theme.colors.G} />}
+            {busy && <ActivityIndicator color={theme.colors.ACTION} />}
             {loading ? (
-              <ActivityIndicator color={theme.colors.G} />
+              <ActivityIndicator color={theme.colors.ACTION} />
             ) : tab === 'settings' ? (
               <View>
-                {title('Community details')}
+                {title(`${communityTitle} details`)}
                 <TextInput
-                  accessibilityLabel="Community name"
-                  placeholder="Community name"
+                  accessibilityLabel={`${communityTitle} name`}
+                  placeholder={community.type === 'interest' ? 'Club name' : 'Community name'}
                   placeholderTextColor={theme.colors.LABEL}
                   style={inputStyle}
                   value={name}
@@ -384,7 +395,7 @@ export function CommunityManagement({
                 />
                 <TextInput
                   accessibilityLabel="Description"
-                  placeholder="Tell people what this community is about"
+                  placeholder={`Tell people what this ${communityLabel} is about`}
                   placeholderTextColor={theme.colors.LABEL}
                   style={inputStyle}
                   value={description}
@@ -401,7 +412,7 @@ export function CommunityManagement({
                 )}
                 {title('Rules (one per line)')}
                 <TextInput
-                  accessibilityLabel="Community rules"
+                  accessibilityLabel={`${communityTitle} rules`}
                   multiline
                   style={inputStyle}
                   value={rules}
@@ -434,7 +445,7 @@ export function CommunityManagement({
                 )}
                 {visibleRows.map((row) => (
                   <View key={row.id} style={s.managementRow}>
-                    {tab === 'members' && (
+                    {['members', 'banned'].includes(tab) && (
                       <TouchableOpacity
                         accessibilityRole="button"
                         accessibilityLabel={`${row.user?.name || 'Member'}, ${row.user_id === community.owner_id ? 'owner' : row.role}, ${row.status}`}
@@ -535,7 +546,7 @@ export function CommunityManagement({
                               void run('review_content', {
                                 reviewId: row.id,
                                 decision: 'rejected',
-                                reason: 'Does not meet community rules.',
+                                reason: `Does not meet ${communityLabel} rules.`,
                               }),
                             true
                           )}
@@ -571,7 +582,7 @@ export function CommunityManagement({
                           () =>
                             Alert.alert(
                               'Remove reported content?',
-                              'This permanently removes the content from the community.',
+                              `This permanently removes the content from this ${communityLabel}.`,
                               [
                                 { text: 'Cancel', style: 'cancel' },
                                 {
@@ -597,13 +608,13 @@ export function CommunityManagement({
                     )}
                   </View>
                 ))}
-                {tab === 'members' &&
+                {['members', 'banned'].includes(tab) &&
                   loadedSection === sectionKey &&
                   hasMore &&
                   button('Load more members', () => {
                     if (loading) return;
                     setLoading(true);
-                    void CommunityService.members(community.id, query, page + 1)
+                    void CommunityService.members(community.id, query, page + 1, tab === 'banned' ? 'banned' : 'active')
                       .then((more) => {
                         setRows((current) => [...current, ...more]);
                         setPage(page + 1);

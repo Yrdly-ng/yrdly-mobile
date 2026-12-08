@@ -8,6 +8,8 @@ function mount({ post = async () => ({ data: { id: 'alert-1' } }) } = {}) {
   const state = [];
   const requests = [];
   const errors = [];
+  const routes = [];
+  const toasts = [];
   let cursor = 0;
   const theme = { colors: new Proxy({}, { get: () => '#111111' }) };
   const jsx = (type, props) => ({ type, props: props || {} });
@@ -38,7 +40,8 @@ function mount({ post = async () => ({ data: { id: 'alert-1' } }) } = {}) {
       Alert: { alert: (...args) => errors.push(args) },
     },
     'react-native-keyboard-controller': { KeyboardAvoidingView: 'KeyboardAvoidingView' },
-    'expo-router': { useRouter: () => ({ back() {}, replace() {} }) },
+    'expo-router': { useRouter: () => ({ back() {}, replace(route) { routes.push(route); } }) },
+    '@/components/toast': { useToast: () => ({ showToast: (t) => toasts.push(t) }) },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     '@expo/vector-icons': { Ionicons: 'Icon', Feather: 'Icon' },
     'expo-haptics': {
@@ -83,6 +86,8 @@ function mount({ post = async () => ({ data: { id: 'alert-1' } }) } = {}) {
   const form = {
     requests,
     errors,
+    routes,
+    toasts,
     nodes,
     places: () => nodes().find((node) => node.type === 'Places').props,
     button: (label) =>
@@ -118,7 +123,8 @@ test('typed affected area enables preview and submission when Google lookup fail
   assert.equal(form.requests[0][0], '/api/safety-alerts');
   assert.equal(form.requests[0][1].area_name, 'Lekki Phase 1, Lagos');
   assert.equal(form.requests[0][1].title, 'Road closure');
-  assert.ok(form.nodes().some((node) => node.props.children === 'Alert Submitted'));
+  assert.deepEqual(form.routes, ['/alerts']);
+  assert.match(form.toasts[0].message, /sent for review/i);
   assert.deepEqual(form.errors, []);
 });
 

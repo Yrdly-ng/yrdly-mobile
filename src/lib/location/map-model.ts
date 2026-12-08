@@ -1,4 +1,4 @@
-import { getListingCover, getListingPriceLabel } from '../marketplace/card-display';
+import { getListingCover,getListingPriceLabel } from '../marketplace/card-display';
 
 export type MarkerKind = 'marketplace' | 'event' | 'business' | 'friend';
 export type MapFilter = 'all' | MarkerKind;

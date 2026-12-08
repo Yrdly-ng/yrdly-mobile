@@ -11,6 +11,7 @@ import {
 import { useUnistyles } from 'react-native-unistyles';
 import { Ionicons } from '@expo/vector-icons';
 import { EventCard } from './EventCard';
+import { CategoryIcon } from '../discovery/CategoryIcon';
 import { eventScreenStyles as ui } from './event-screen-styles';
 import { supabase } from '../../lib/supabase/supabase';
 import { Post } from '../../types/index';
@@ -98,7 +99,7 @@ export function EventList({ searchQuery = '', sortOption = 'newest' }: EventList
           )
           .eq('status', 'PUBLISHED')
           .eq('is_archived', false)
-          .or(`end_time.gte.${isoNow},start_time.gte.${isoYesterday}`)
+          .or(`end_time.gte.${isoNow},start_time.gte.${isoNow}`)
           .order('created_at', { ascending: false })
           .limit(30);
         if (activeFilter?.ward) eventsQuery = eventsQuery.eq('ward', activeFilter.ward);
@@ -158,14 +159,17 @@ export function EventList({ searchQuery = '', sortOption = 'newest' }: EventList
         // Merge & deduplicate by id, sort newest first
         const nowMs = Date.now();
         const seen = new Set<string>();
+        const currentEventIds = new Set(newEvents.map((event) => event.id));
         const merged = [...legacyEvents, ...newEvents]
           .filter((ev) => {
             if (seen.has(ev.id)) return false;
             seen.add(ev.id);
             if ((ev as any).is_archived || (ev as any).status === 'CANCELLED') return false;
-            // Expiration filter
+            // Modern events already use start/end overlap in the query above.
+            // Keep the legacy posts' date-only expiry fallback separate.
             const startTime = ev.event_date ? new Date(ev.event_date).getTime() : null;
-            if (startTime && startTime < nowMs - 24 * 60 * 60 * 1000) return false;
+            if (!currentEventIds.has(ev.id) && startTime && startTime < nowMs - 24 * 60 * 60 * 1000)
+              return false;
             return true;
           })
           .sort(
@@ -233,6 +237,22 @@ export function EventList({ searchQuery = '', sortOption = 'newest' }: EventList
               <TouchableOpacity
                 accessibilityRole="button"
                 style={ui.secondaryButton}
+                onPress={() => router.push('/my-events' as any)}
+              >
+                <Ionicons name="calendar-outline" size={17} color={theme.colors.TEXT_PRIMARY} />
+                <Text style={ui.secondaryButtonText}>Hosting</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={ui.secondaryButton}
+                onPress={() => router.push('/events/team' as any)}
+              >
+                <Ionicons name="people-outline" size={17} color={theme.colors.TEXT_PRIMARY} />
+                <Text style={ui.secondaryButtonText}>Assigned events</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={ui.secondaryButton}
                 onPress={() => router.push('/create-event')}
               >
                 <Ionicons name="add" size={17} color={theme.colors.TEXT_PRIMARY} />
@@ -254,15 +274,18 @@ export function EventList({ searchQuery = '', sortOption = 'newest' }: EventList
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   onPress={() => {
+                    if (selected) return;
                     setCategory(value);
                     setEvents([]);
                     setLoading(true);
                   }}
                   style={[
                     ui.chip,
+                    { flexDirection: 'row', alignItems: 'center', gap: 7 },
                     selected && { backgroundColor: theme.colors.G, borderColor: theme.colors.G },
                   ]}
                 >
+                  <CategoryIcon category={label} size={16} color={selected ? '#102110' : theme.colors.TEXT_PRIMARY} />
                   <Text style={[ui.chipText, selected && { color: '#102110' }]}>
                     {label === 'Party' ? 'Parties' : label}
                   </Text>
@@ -295,7 +318,7 @@ export function EventList({ searchQuery = '', sortOption = 'newest' }: EventList
         loading ? (
           <ActivityIndicator
             accessibilityLabel="Loading events"
-            color={theme.colors.G}
+            color={theme.colors.ACTION}
             style={{ padding: 40 }}
           />
         ) : error ? null : (

@@ -1,3 +1,4 @@
+packages: []
 minimumReleaseAgeExclude:
   - '@expo/cli@57.0.27'
   - '@expo/router-server@57.0.11'
@@ -22,3 +23,7 @@ allowBuilds:
   "@callstack/liquid-glass": true
   esbuild: true
   "@sentry/cli": true
+  # Firebase's packaged JavaScript and protobuf outputs do not need install hooks
+  # for app bundling. Keep unreviewed dependency scripts disabled.
+  "@firebase/util": false
+  protobufjs: false

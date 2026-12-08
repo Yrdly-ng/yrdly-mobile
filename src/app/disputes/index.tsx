@@ -60,7 +60,7 @@ export default function CustomerDisputesScreen() {
         </Text>
       </View>
       {loading ? (
-        <ActivityIndicator style={{ marginTop: 48 }} color={theme.colors.G} />
+        <ActivityIndicator style={{ marginTop: 48 }} color={theme.colors.ACTION} />
       ) : error ? (
         <View style={{ padding: 24, alignItems: 'center' }}>
           <Text style={{ color: theme.colors.LABEL, textAlign: 'center' }}>{error}</Text>
@@ -71,7 +71,7 @@ export default function CustomerDisputesScreen() {
             }}
             style={{ padding: 16 }}
           >
-            <Text style={{ color: theme.colors.G }}>Try again</Text>
+            <Text style={{ color: theme.colors.ACTION }}>Try again</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -105,7 +105,7 @@ export default function CustomerDisputesScreen() {
                 >
                   {item.transaction?.item?.title || 'Transaction dispute'}
                 </Text>
-                <Text style={{ color: theme.colors.G, fontSize: 11, fontWeight: '700' }}>
+                <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontWeight: '700' }}>
                   {item.status.replace('_', ' ').toUpperCase()}
                 </Text>
               </View>

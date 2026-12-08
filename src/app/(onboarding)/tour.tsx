@@ -121,7 +121,8 @@ const stylesheet = UnistylesStyleSheet.create((theme) => ({
   headline: {
     fontSize: 32,
     fontWeight: '800',
-    color: theme.colors.TEXT_PRIMARY,
+    // Always over a dark photo with a dark gradient, in light and dark mode.
+    color: '#FFFFFF',
     lineHeight: 38,
   },
   description: {

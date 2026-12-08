@@ -1,36 +1,39 @@
-import { useImageEditor, discardEditedImage } from '@/hooks/media/use-image-editor';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useEffect, useRef, useState } from 'react';
+import { captureAppError,trackOnboardingMeaningfulAction } from '@/lib/telemetry';
+import { useImageEditor,discardEditedImage } from '@/hooks/media/use-image-editor';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useEffect,useRef,useState } from 'react';
 import { localCache } from '@/lib/offline/local-cache';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  Platform,
-  ActivityIndicator,
-  Alert,
+View,
+Text,
+TextInput,
+TouchableOpacity,
+ScrollView,
+Platform,
+ActivityIndicator,
+Alert,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { useRouter } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons, Feather } from '@expo/vector-icons';
+import { useToast } from '@/components/toast';
+import { useRouter,useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons,Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import ImagePicker from 'react-native-image-crop-picker';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '../hooks/use-supabase-auth';
+import { api } from '../lib/network/api';
 import { usePosts } from '../hooks/posts/use-posts';
 import { MobileFile } from '../lib/media/storage-service';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Avatar } from '../components/Avatar';
-import { useVideoEditor, discardEditedVideo } from '../hooks/media/use-video-editor';
+import { useVideoEditor,discardEditedVideo } from '../hooks/media/use-video-editor';
 import * as Crypto from 'expo-crypto';
 import {
-  getPublishingErrorMessage,
-  logPublishingFailure,
-  PublishingOutcomeUncertainError,
-  type PublishingStage,
+getPublishingErrorMessage,
+logPublishingFailure,
+PublishingOutcomeUncertainError,
+type PublishingStage,
 } from '@/lib/posts/publishing-errors';
 
 export default function CreatePostScreen() {
@@ -38,6 +41,38 @@ export default function CreatePostScreen() {
   const stylesheet = _stylesheet;
 
   const router = useRouter();
+  const { showToast } = useToast();
+  const params = useLocalSearchParams<{ dailyPrompt?: string; dailyChallenge?: string }>();
+  // A prompt answer must never overwrite an unrelated ordinary post draft.
+  const draftCacheKey = params.dailyPrompt ? `post_daily_prompt_${params.dailyPrompt}` : params.dailyChallenge ? `post_daily_challenge_${params.dailyChallenge}` : 'post';
+  const [activePrompt,setActivePrompt] = useState<{id:string;question:string}|null>(null);
+  const [promptLoaded,setPromptLoaded] = useState(false);
+  const [activeChallenge,setActiveChallenge] = useState<{id:string;title:string;prompt:string}|null>(null);
+  const [challengeLoaded,setChallengeLoaded] = useState(false);
+  const [challengeAlreadySubmitted,setChallengeAlreadySubmitted] = useState(false);
+  useEffect(()=>{
+    const id = params.dailyPrompt;
+    if (!id) {setActivePrompt(null);setPromptLoaded(true);return;}
+    let active=true;setActivePrompt(null);setPromptLoaded(false);
+    void api.get<{prompt:{id:string;question:string}|null}>('/api/daily-prompts')
+      .then(data=>{
+        if(!active)return;
+        setActivePrompt(data.prompt?.id === id ? data.prompt : null);
+      })
+      .catch(()=>{if(active)setActivePrompt(null)})
+      .finally(()=>{if(active)setPromptLoaded(true)});
+    return ()=>{active=false};
+  },[params.dailyPrompt]);
+  useEffect(()=>{
+    const id=params.dailyChallenge;
+    if(!id){setActiveChallenge(null);setChallengeAlreadySubmitted(false);setChallengeLoaded(true);return;}
+    let active=true;setActiveChallenge(null);setChallengeAlreadySubmitted(false);setChallengeLoaded(false);
+    void api.get<{challenge:{id:string;title:string;prompt:string;status:string}|null;own_submission?:{id:string}|null}>('/api/daily-challenges?id='+encodeURIComponent(id))
+      .then(data=>{if(active){if(data.own_submission){setChallengeAlreadySubmitted(true);setActiveChallenge(null);return;}setChallengeAlreadySubmitted(false);const challenge=data.challenge;if(challenge?.id===id&&challenge.status==='active'){setActiveChallenge({id,title:challenge.title,prompt:challenge.prompt});setVisibility('public');setCategory('General')}else setActiveChallenge(null)}})
+      .catch(()=>{if(active)setActiveChallenge(null)})
+      .finally(()=>{if(active)setChallengeLoaded(true)});
+    return()=>{active=false};
+  },[params.dailyChallenge]);
   const insets = useSafeAreaInsets();
   const { user, profile } = useAuth();
   const { createPost } = usePosts(undefined, false);
@@ -71,6 +106,7 @@ export default function CreatePostScreen() {
     draftOwner.current = user?.id ?? null;
     clientPostId.current = null;
     setText('');
+    setCategory('General');
     setAttachedFiles([]);
     setVisibility('public');
     setImageDimsMap({});
@@ -83,7 +119,7 @@ export default function CreatePostScreen() {
         visibility: 'public' | 'private';
         files: MobileFile[];
         clientPostId?: string;
-      }>(user.id, 'drafts', 'post', 7 * 86400000)
+      }>(user.id, 'drafts', draftCacheKey, 7 * 86400000)
       .then(async (entry) => {
         if (!active || draftOwner.current !== user.id) return;
         if (entry) {
@@ -103,11 +139,11 @@ export default function CreatePostScreen() {
     return () => {
       active = false;
     };
-  }, [user?.id]);
+  }, [user?.id,draftCacheKey]);
   useEffect(() => {
     if (!user?.id || draftOwner.current !== user.id || !draftReady.current || posted) return;
     const timeout = setTimeout(() => {
-      void localCache.write(user.id, 'drafts', 'post', {
+      void localCache.write(user.id, 'drafts', draftCacheKey, {
         text,
         category,
         visibility,
@@ -116,7 +152,7 @@ export default function CreatePostScreen() {
       });
     }, 500);
     return () => clearTimeout(timeout);
-  }, [user?.id, text, category, visibility, attachedFiles, posted]);
+  }, [user?.id, draftCacheKey, text, category, visibility, attachedFiles, posted]);
 
   const categories = ['General'];
 
@@ -195,21 +231,24 @@ export default function CreatePostScreen() {
 
           // Capture dimensions for images
           if (type.startsWith('image/')) {
-            const { MediaToolkit } = await import('react-native-media-toolkit');
-            const editedMetadata = await MediaToolkit.getMediaMetadata(file.uri);
-            asset.width = editedMetadata.width;
-            asset.height = editedMetadata.height;
-            setImageDimsMap((prev) => ({
-              ...prev,
-              [file.uri]: { w: asset.width, h: asset.height },
-            }));
+            const w = file.width ?? asset.width;
+            const h = file.height ?? asset.height;
+            if (w > 0 && h > 0) {
+              setImageDimsMap((prev) => ({ ...prev, [file.uri]: { w, h } }));
+            }
           }
         }
         setAttachedFiles((prev) => [...prev, ...validFiles]);
       }
-    } catch (e: any) {
-      if (e.message !== 'User cancelled image selection' && e.message !== 'User cancelled') {
-        Alert.alert('Error', e.message || 'Failed to pick media');
+    } catch (error) {
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
+      const message = error instanceof Error ? error.message : '';
+      if (code === 'E_NO_LIBRARY_PERMISSION') {
+        // Expected user choice: guide them instead of reporting an error.
+        Alert.alert('Photo access needed', 'Allow photo library access in your device settings to attach media.');
+      } else if (code !== 'E_PICKER_CANCELLED' && message !== 'User cancelled image selection' && message !== 'User cancelled') {
+        captureAppError(error, 'media.picker');
+        Alert.alert('Media unavailable', 'Could not open the selected media. Please try again.');
       }
     } finally {
       pickingMedia.current = false;
@@ -245,6 +284,23 @@ export default function CreatePostScreen() {
 
   const doPost = async () => {
     if (postLock.current || pickingMedia.current || isEditingVideo || isEditingImage) return;
+    if (params.dailyPrompt && (!promptLoaded || !activePrompt)) {
+      Alert.alert('Question unavailable', 'This question has expired. Return Home to see the current question.');
+      return;
+    }
+    if (params.dailyChallenge && challengeAlreadySubmitted) {
+      Alert.alert('Already joined', 'You have already submitted an entry for this challenge. Your first entry is locked and cannot be submitted again.');
+      router.replace({pathname:'/daily-challenge-detail',params:{id:params.dailyChallenge}} as any);
+      return;
+    }
+    if (params.dailyChallenge && (!challengeLoaded || !activeChallenge)) {
+      Alert.alert('Challenge unavailable', 'This challenge is not accepting entries. Return to the challenge page.');
+      return;
+    }
+    if ((activePrompt || activeChallenge) && visibility !== 'public') {
+      Alert.alert('Public response required', 'Challenge and daily question entries must be public posts.');
+      return;
+    }
     if (!text.trim() && attachedFiles.length === 0) return;
     if (!user || !profile) {
       Alert.alert('Authentication required', 'Please sign in to post.');
@@ -266,7 +322,7 @@ export default function CreatePostScreen() {
     try {
       // Save the post ID and full composition before the first network request.
       // The same ID reconciles a response lost after the server committed.
-      await localCache.write(user.id, 'drafts', 'post', {
+      await localCache.write(user.id, 'drafts', draftCacheKey, {
         text,
         category,
         visibility,
@@ -284,6 +340,8 @@ export default function CreatePostScreen() {
           text: text.trim(),
           category: category as any,
           visibility: visibility,
+          ...(activePrompt ? { daily_prompt_id:activePrompt.id } : {}),
+          ...(activeChallenge ? { daily_challenge_id:activeChallenge.id } : {}),
           image_width: firstImageDims?.w ?? undefined,
           image_height: firstImageDims?.h ?? undefined,
         },
@@ -301,14 +359,19 @@ export default function CreatePostScreen() {
         }
       );
 
+      if(activeChallenge) void api.post('/api/daily-challenges/events',{challengeId:activeChallenge.id,eventType:'challenge_submission_created',postId:requestPostId,source:'post_composer'}).catch(()=>{});
+      trackOnboardingMeaningfulAction('community_post');
       setPosting(false);
       setUploadProgress(0);
       setPosted(true);
-      void localCache.remove(user.id, 'drafts', 'post');
+      void localCache.remove(user.id, 'drafts', draftCacheKey);
       for (const video of videos) void discardEditedVideo(video);
       for (const image of images) void discardEditedImage(image);
       setModerationStatus((result?.moderationStatus as any) || 'approved');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // Back to the feed, where the new post sits on top.
+      showToast({ message: result?.moderationStatus === 'pending' ? 'Sent for review. It appears once approved.' : 'Posted' });
+      router.replace('/(tabs)');
     } catch (error: any) {
       setPosting(false);
       setUploadProgress(0);
@@ -325,42 +388,10 @@ export default function CreatePostScreen() {
   const hasContent = text.trim().length > 0 || attachedFiles.length > 0;
 
   if (posted) {
-    if (moderationStatus === 'pending') {
-      return (
-        <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
-          <View
-            style={[
-              stylesheet.successIcon,
-              {
-                backgroundColor: 'rgba(255, 165, 0, 0.12)',
-                borderColor: 'rgba(255, 165, 0, 0.25)',
-              },
-            ]}
-          >
-            <Feather name="clock" size={34} color="#FFA500" />
-          </View>
-          <Text style={stylesheet.successTitle}>Sent for Moderation</Text>
-          <Text style={stylesheet.successDesc}>
-            Your post was flagged and has been sent for admin review. It will appear on the feed
-            once approved.
-          </Text>
-          <TouchableOpacity style={stylesheet.backButton} onPress={() => router.replace('/(tabs)')}>
-            <Text style={stylesheet.backButtonText}>Back to Feed</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
+    // The screen hands over to the new item straight away.
     return (
-      <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
-        <View style={stylesheet.successIcon}>
-          <Feather name="check" size={34} color={theme.colors.G} />
-        </View>
-        <Text style={stylesheet.successTitle}>Posted!</Text>
-        <Text style={stylesheet.successDesc}>Your post is now live in your neighbourhood.</Text>
-        <TouchableOpacity style={stylesheet.backButton} onPress={() => router.replace('/(tabs)')}>
-          <Text style={stylesheet.backButtonText}>Back to Feed</Text>
-        </TouchableOpacity>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.DARK }}>
+        <ActivityIndicator color={theme.colors.ACTION} />
       </View>
     );
   }
@@ -442,7 +473,7 @@ export default function CreatePostScreen() {
           >
             <Text style={stylesheet.authorName}>{profile?.name || 'Neighbour'}</Text>
             <View style={stylesheet.areaPill}>
-              <Ionicons name="pricetag-outline" size={12} color={theme.colors.G} />
+              <Ionicons name="pricetag-outline" size={12} color={theme.colors.ACTION} />
               <Text style={stylesheet.areaText}>{category}</Text>
             </View>
 
@@ -474,13 +505,51 @@ export default function CreatePostScreen() {
           </View>
         </View>
 
+        {params.dailyPrompt && !activePrompt && (
+          <Text style={{color:'#eab308',paddingVertical:10,fontSize:12}}>
+            {promptLoaded ? 'This question is no longer active. Return Home for today’s question.' : 'Checking today’s question…'}
+          </Text>
+        )}
+        {params.dailyChallenge && !activeChallenge && (
+          <Text style={{color:'#eab308',paddingVertical:10,fontSize:12}}>
+            {challengeLoaded ? 'This challenge is not accepting entries.' : 'Checking challenge…'}
+          </Text>
+        )}
+        {challengeAlreadySubmitted && (
+          <View style={{borderRadius:16,borderWidth:1,borderColor:'rgba(130,219,126,0.35)',backgroundColor:'rgba(130,219,126,0.06)',padding:14,marginBottom:12}}>
+            <Text style={{fontFamily:'Inter-SemiBold',fontSize:13,color:theme.colors.G}}>You’ve already joined this challenge</Text>
+            <Text style={{fontSize:12,color:theme.colors.MUTED,marginTop:5}}>Your first entry is locked. You cannot submit another answer.</Text>
+          </View>
+        )}
+        {activeChallenge && (
+          <View style={{borderRadius:16,borderWidth:1,borderColor:'rgba(130,219,126,0.35)',backgroundColor:'rgba(130,219,126,0.06)',padding:14,marginBottom:12}}>
+            <Text style={{fontFamily:'Inter-SemiBold',fontSize:11,color:theme.colors.G}}>YRDLY CHALLENGE ENTRY</Text>
+            <Text style={{fontFamily:'Outfit-Bold',fontSize:15,color:theme.colors.TEXT_PRIMARY,marginTop:5}}>{activeChallenge.title}</Text>
+            <Text style={{fontSize:12,color:theme.colors.MUTED,marginTop:5}}>{activeChallenge.prompt}</Text>
+            <Text style={{fontSize:12,color:theme.colors.MUTED,marginTop:5}}>Your entry will be public.</Text>
+          </View>
+        )}
+        {activePrompt && (
+          <View style={{borderRadius:16,borderWidth:1,borderColor:'rgba(130,219,126,0.35)',
+            backgroundColor:'rgba(130,219,126,0.06)',padding:14,marginBottom:12}}>
+            <Text style={{fontFamily:'Inter-SemiBold',fontSize:11,color:theme.colors.G}}>
+              ANSWERING TODAY'S QUESTION
+            </Text>
+            <Text style={{fontFamily:'Outfit-Bold',fontSize:15,color:theme.colors.TEXT_PRIMARY,marginTop:5}}>
+              {activePrompt.question}
+            </Text>
+            <Text style={{fontSize:12,color:theme.colors.MUTED,marginTop:5}}>
+              Your answer is posted publicly to your neighbourhood.
+            </Text>
+          </View>
+        )}
         <TextInput
           style={stylesheet.input}
           placeholder="What's happening in your neighbourhood?"
           placeholderTextColor={theme.colors.MUTED}
           value={text}
           onChangeText={setText}
-          editable={!posting && !publishUncertain}
+          editable={!posting && !publishUncertain && !challengeAlreadySubmitted}
           multiline
           textAlignVertical="top"
           selectionColor={theme.colors.G}
@@ -492,7 +561,7 @@ export default function CreatePostScreen() {
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
               {!(uploadStage === 'uploading' && uploadProgress > 0) && (
-                <ActivityIndicator size="small" color={theme.colors.G} />
+                <ActivityIndicator size="small" color={theme.colors.ACTION} />
               )}
               <Text style={{ color: theme.colors.TEXT_PRIMARY, flexShrink: 1 }}>
                 {uploadStage === 'preparing' && 'Preparing your post…'}
@@ -524,7 +593,7 @@ export default function CreatePostScreen() {
                   )
                 }
               >
-                <Text style={{ color: theme.colors.G }}>Cancel</Text>
+                <Text style={{ color: theme.colors.ACTION }}>Cancel</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -549,7 +618,7 @@ export default function CreatePostScreen() {
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
               <TouchableOpacity accessibilityRole="button" onPress={() => void doPost()}>
-                <Text style={{ color: theme.colors.G, fontFamily: 'Inter-Medium' }}>
+                <Text style={{ color: theme.colors.ACTION, fontFamily: 'Inter-Medium' }}>
                   Retry safely
                 </Text>
               </TouchableOpacity>
@@ -628,7 +697,7 @@ export default function CreatePostScreen() {
           style={stylesheet.addPhotoBtn}
           onPress={pickImages}
         >
-          <Ionicons name="image-outline" size={22} color={theme.colors.G} />
+          <Ionicons name="image-outline" size={22} color={theme.colors.ACTION} />
           <Text
             style={{
               color: theme.colors.TEXT_PRIMARY,

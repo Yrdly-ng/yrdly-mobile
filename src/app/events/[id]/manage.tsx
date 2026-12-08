@@ -1,8 +1,10 @@
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
+  Modal,
   RefreshControl,
   Text,
   TextInput,
@@ -16,6 +18,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../../lib/supabase/supabase';
 import { useAuth } from '../../../hooks/use-supabase-auth';
 import type { Event, Ticket } from '../../../types/events';
+import { api } from '../../../lib/network/api';
+
+type ManagedTicket = Ticket & { payment_provider?: string | null; refund_status?: string | null };
 
 const formatDateTime = (value: string | null) =>
   value
@@ -30,13 +35,20 @@ export default function ManageEventScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const [event, setEvent] = useState<Event | null>(null);
-  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [tickets, setTickets] = useState<ManagedTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [now, setNow] = useState(Date.now);
   const [accessDenied, setAccessDenied] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [query, setQuery] = useState('');
   const [guestFilter, setGuestFilter] = useState<'all' | 'waiting' | 'checked-in'>('all');
+  const [refundingId, setRefundingId] = useState<string | null>(null);
+  const refundInFlight = useRef(false);
+  const [refundTicketSelection, setRefundTicketSelection] = useState<ManagedTicket | null>(null);
+  const [refundReason, setRefundReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const cancellationInFlight = useRef(false);
 
   const fetchData = useCallback(async () => {
     if (!id || !user) {
@@ -67,7 +79,8 @@ export default function ManageEventScreen() {
         .eq('event_id', id)
         .order('created_at', { ascending: false });
       if (ticketError) throw ticketError;
-      setTickets((ticketData || []) as Ticket[]);
+      setTickets((ticketData || []) as ManagedTicket[]);
+      setNow(Date.now());
     } catch (error) {
       setLoadError(true);
       console.error('Failed to load organizer event details:', error);
@@ -85,6 +98,104 @@ export default function ManageEventScreen() {
     fetchData();
   }, [fetchData]);
 
+  const cancelEvent = async () => {
+    if (!id || cancellationInFlight.current) return;
+    cancellationInFlight.current = true;
+    setCancelling(true);
+    try {
+      await api.post(`/api/events/${id}/cancel`, {});
+      setEvent((current) => (current ? { ...current, status: 'CANCELLED' } : current));
+      await fetchData();
+      Alert.alert('Event cancelled', 'Ticket sales have stopped. Attendees will be notified.');
+    } catch (error) {
+      Alert.alert(
+        'Could not cancel event',
+        error instanceof Error ? error.message : 'Refresh and try again.'
+      );
+    } finally {
+      cancellationInFlight.current = false;
+      setCancelling(false);
+    }
+  };
+
+  const confirmCancellation = () => {
+    Alert.alert(
+      'Cancel this event?',
+      'All paid tickets must have confirmed refunds first. Refund them from the guest list and refresh their status before cancelling. Checked-in tickets require support review. Cancellation stops sales, invalidates free tickets and notifies attendees.',
+      [
+        { text: 'Keep event', style: 'cancel' },
+        { text: 'Cancel event', style: 'destructive', onPress: () => void cancelEvent() },
+      ]
+    );
+  };
+
+  const refundTicket = async (ticket: ManagedTicket, reason?: string) => {
+    if (
+      refundInFlight.current ||
+      ticket.status !== 'PAID' ||
+      ticket.payment_provider !== 'payluk' ||
+      ticket.refund_status
+    )
+      return;
+    refundInFlight.current = true;
+    setRefundingId(ticket.id);
+    try {
+      const result = await api.post<{ refund?: { status: string }; message?: string }>(
+        '/api/events/tickets/refund',
+        {
+          ticket_id: ticket.id,
+          ...(reason ? { reason } : {}),
+        }
+      );
+      const status = result.refund?.status;
+      setTickets((current) =>
+        current.map((row) =>
+          row.id === ticket.id
+            ? {
+                ...row,
+                refund_status: status || 'pending',
+                ...(status === 'processed' ? { status: 'REFUNDED' as const } : {}),
+              }
+            : row
+        )
+      );
+      Alert.alert(
+        status === 'processed' ? 'Refund confirmed' : 'Refund requested',
+        result.message ||
+          (['failed', 'review', 'needs-attention'].includes(status || '')
+            ? 'This refund needs support review. The ticket remains blocked from entry.'
+            : status === 'processed'
+              ? 'The refund has been confirmed.'
+              : 'The ticket is blocked from entry while the refund is reviewed. Refresh to check its status.')
+      );
+    } catch (error) {
+      Alert.alert(
+        'Refund not confirmed',
+        error instanceof Error ? error.message : 'Refresh the ticket status before trying again.'
+      );
+    } finally {
+      await fetchData();
+      refundInFlight.current = false;
+      setRefundingId(null);
+    }
+  };
+
+  const confirmRefund = (ticket: ManagedTicket) => {
+    if (ticket.payment_provider === 'payluk') {
+      setRefundReason('');
+      setRefundTicketSelection(ticket);
+      return;
+    }
+    Alert.alert(
+      'Refund ticket?',
+      `Request ₦${Number(ticket.amount_paid || 0).toLocaleString('en-NG')} back for ${ticket.attendee_name || 'this attendee'}? Entry will be blocked while the refund is processed.`,
+      [
+        { text: 'Keep ticket', style: 'cancel' },
+        { text: 'Request refund', style: 'destructive', onPress: () => void refundTicket(ticket) },
+      ]
+    );
+  };
+
   const metrics = useMemo(() => {
     const paidTickets = tickets.filter(
       (ticket) => ticket.status === 'PAID' || ticket.status === 'USED'
@@ -99,7 +210,7 @@ export default function ManageEventScreen() {
   if (loading) {
     return (
       <SafeAreaView style={[stylesheet.center, { backgroundColor: theme.colors.DARK }]}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </SafeAreaView>
     );
   }
@@ -149,6 +260,12 @@ export default function ManageEventScreen() {
     );
   }
 
+  const canCheckIn =
+    event.status === 'PUBLISHED' &&
+    !loadError &&
+    Number.isFinite(Date.parse(event.end_time || '')) &&
+    Date.parse(event.end_time || '') > now;
+
   const eventDate = new Date(event.start_time).toLocaleDateString('en-NG', {
     weekday: 'long',
     day: 'numeric',
@@ -159,7 +276,9 @@ export default function ManageEventScreen() {
   const visibleTickets = tickets.filter((ticket) => {
     const matchesState =
       guestFilter === 'all' ||
-      (guestFilter === 'checked-in' ? ticket.status === 'USED' : ticket.status === 'PAID');
+      (guestFilter === 'checked-in'
+        ? ticket.status === 'USED'
+        : ticket.status === 'PAID' && !ticket.refund_status);
     return (
       matchesState &&
       (!normalizedQuery ||
@@ -168,7 +287,7 @@ export default function ManageEventScreen() {
           .includes(normalizedQuery))
     );
   });
-  const renderTicket = ({ item }: { item: Ticket }) => {
+  const renderTicket = ({ item }: { item: ManagedTicket }) => {
     const checkedIn = item.status === 'USED';
     return (
       <View
@@ -179,7 +298,7 @@ export default function ManageEventScreen() {
       >
         <View style={stylesheet.ticketTopRow}>
           <View style={[stylesheet.attendeeIcon, { backgroundColor: theme.colors.G + '18' }]}>
-            <Feather name="user" size={18} color={theme.colors.G} />
+            <Feather name="user" size={18} color={theme.colors.ACTION} />
           </View>
           <View style={stylesheet.ticketInfo}>
             <Text style={[stylesheet.ticketName, { color: theme.colors.TEXT_PRIMARY }]}>
@@ -207,11 +326,17 @@ export default function ManageEventScreen() {
                 fontWeight: '700',
               }}
             >
-              {checkedIn
-                ? 'Checked in'
-                : item.status === 'PAID'
-                  ? 'Ready'
-                  : item.status.toLowerCase()}
+              {item.refund_status
+                ? item.refund_status === 'processed'
+                  ? 'Refunded'
+                  : ['failed', 'review', 'needs-attention'].includes(item.refund_status)
+                    ? 'Refund review'
+                    : 'Refund pending'
+                : checkedIn
+                  ? 'Checked in'
+                  : item.status === 'PAID'
+                    ? 'Ready'
+                    : item.status.toLowerCase()}
             </Text>
           </View>
         </View>
@@ -238,6 +363,30 @@ export default function ManageEventScreen() {
         <Text style={[stylesheet.tierText, { color: theme.colors.LABEL }]}>
           {item.tier?.name || 'Ticket'} · ₦{Number(item.amount_paid || 0).toLocaleString()}
         </Text>
+        {item.payment_provider === 'payluk' &&
+          item.status === 'PAID' &&
+          !item.refund_status && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`Refund ticket for ${item.attendee_name || 'attendee'}`}
+              disabled={refundingId !== null}
+              onPress={() => confirmRefund(item)}
+              style={{
+                marginTop: 12,
+                padding: 12,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: theme.colors.GLASS_BORDER,
+                opacity: refundingId !== null ? 0.5 : 1,
+              }}
+            >
+              <Text
+                style={{ color: theme.colors.TEXT_PRIMARY, textAlign: 'center', fontWeight: '700' }}
+              >
+                {refundingId === item.id ? 'Requesting…' : 'Refund ticket'}
+              </Text>
+            </TouchableOpacity>
+          )}
       </View>
     );
   };
@@ -254,12 +403,16 @@ export default function ManageEventScreen() {
         <Text style={[stylesheet.headerTitle, { color: theme.colors.TEXT_PRIMARY }]}>
           Manage event
         </Text>
-        <TouchableOpacity
-          onPress={() => router.push(`/events/${id}/scan` as any)}
-          style={[stylesheet.scanIcon, { backgroundColor: theme.colors.G + '20' }]}
-        >
-          <Ionicons name="qr-code-outline" size={20} color={theme.colors.G} />
-        </TouchableOpacity>
+        {canCheckIn && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Check in guests"
+            onPress={() => router.push(`/events/${id}/scan` as any)}
+            style={[stylesheet.scanIcon, { backgroundColor: theme.colors.G + '20' }]}
+          >
+            <Ionicons name="qr-code-outline" size={20} color={theme.colors.ACTION} />
+          </TouchableOpacity>
+        )}
       </View>
 
       <FlatList
@@ -304,18 +457,49 @@ export default function ManageEventScreen() {
                 </Text>
               </View>
             </View>
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => router.push(`/events/${id}/team` as any)}
+              style={[stylesheet.scanButton, { backgroundColor: theme.colors.G + '20' }]}
+            >
+              <Text style={[stylesheet.scanButtonText, { color: theme.colors.TEXT_PRIMARY }]}>
+                Manage event team →
+              </Text>
+            </TouchableOpacity>
             <View style={stylesheet.metricsRow}>
               <Metric label="Sold" value={String(metrics.sold)} />
               <Metric label="Ticket sales" value={`₦${metrics.revenue.toLocaleString()}`} />
               <Metric label="Checked in" value={String(metrics.checkedIn)} />
             </View>
-            <TouchableOpacity
-              style={[stylesheet.scanButton, { backgroundColor: theme.colors.G }]}
-              onPress={() => router.push(`/events/${id}/scan` as any)}
-            >
-              <Ionicons name="qr-code" size={22} color={theme.colors.DARK} />
-              <Text style={stylesheet.scanButtonText}>Check in guests</Text>
-            </TouchableOpacity>
+            {canCheckIn && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={[stylesheet.scanButton, { backgroundColor: theme.colors.G }]}
+                onPress={() => router.push(`/events/${id}/scan` as any)}
+              >
+                <Ionicons name="qr-code" size={22} color={theme.colors.DARK} />
+                <Text style={stylesheet.scanButtonText}>Check in guests</Text>
+              </TouchableOpacity>
+            )}
+            {event.status !== 'CANCELLED' && event.status !== 'COMPLETED' && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={cancelling}
+                onPress={confirmCancellation}
+                style={[
+                  stylesheet.scanButton,
+                  { borderWidth: 1, borderColor: '#EF4444', opacity: cancelling ? 0.5 : 1 },
+                ]}
+              >
+                <Feather name="x-circle" size={20} color="#EF4444" />
+                <Text style={[stylesheet.scanButtonText, { color: '#EF4444' }]}>
+                  {cancelling ? 'Cancelling…' : 'Cancel event'}
+                </Text>
+              </TouchableOpacity>
+            )}
+            {event.status === 'CANCELLED' && (
+              <Text style={stylesheet.errorText}>Event cancelled · ticket sales are closed.</Text>
+            )}
             <Text style={[stylesheet.sectionTitle, { color: theme.colors.TEXT_PRIMARY }]}>
               Guest list · {tickets.length}
             </Text>
@@ -346,7 +530,7 @@ export default function ManageEventScreen() {
                   <Text
                     style={[
                       stylesheet.filterText,
-                      guestFilter === filter && { color: theme.colors.G },
+                      guestFilter === filter && { color: theme.colors.ACTION },
                     ]}
                   >
                     {filter === 'all'
@@ -371,6 +555,63 @@ export default function ManageEventScreen() {
           </View>
         }
       />
+      <Modal
+        visible={!!refundTicketSelection}
+        animationType="slide"
+        onRequestClose={() => setRefundTicketSelection(null)}
+      >
+        <SafeAreaView
+          style={{ flex: 1, padding: 24, gap: 20, backgroundColor: theme.colors.SURFACE }}
+        >
+          <Text style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 24 }}>
+            Request ticket refund
+          </Text>
+          <Text style={{ color: theme.colors.TEXT_PRIMARY }}>
+            Support will review this request with Payluk. Entry and the affected proceeds will be
+            held until the refund is resolved. Refunds cannot be started once payout processing
+            begins, and Payluk cannot refund released funds.
+          </Text>
+          <TextInput
+            accessibilityLabel="Refund reason"
+            placeholder="Explain the reason for this refund"
+            placeholderTextColor={theme.colors.LABEL}
+            multiline
+            maxLength={2000}
+            value={refundReason}
+            onChangeText={setRefundReason}
+            style={{
+              color: theme.colors.TEXT_PRIMARY,
+              borderWidth: 1,
+              borderColor: theme.colors.GLASS_BORDER,
+              padding: 16,
+              minHeight: 120,
+            }}
+          />
+          <Text style={{ color: theme.colors.TEXT_PRIMARY, paddingVertical: 12 }}>
+            Retained payment fees will be deducted, even for a cancelled event. The attendee may
+            receive less than the ticket price. Yrdly does not cover these fees.
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            disabled={refundReason.trim().length < 5 || !!refundingId}
+            onPress={() => {
+              const ticket = refundTicketSelection;
+              setRefundTicketSelection(null);
+              if (ticket) void refundTicket(ticket, refundReason.trim());
+            }}
+            style={{ padding: 16, backgroundColor: theme.colors.G }}
+          >
+            <Text>Request refund review</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => setRefundTicketSelection(null)}
+            style={{ padding: 16 }}
+          >
+            <Text style={{ color: theme.colors.TEXT_PRIMARY }}>Keep ticket</Text>
+          </TouchableOpacity>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -401,7 +642,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
   container: { flex: 1 },
   eyebrow: {
     fontFamily: 'Inter-Bold',
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
     letterSpacing: 1.8,
     fontSize: 11,
     marginBottom: 16,

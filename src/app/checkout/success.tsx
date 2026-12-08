@@ -30,7 +30,7 @@ export default function CheckoutSuccessScreen() {
     <SafeAreaView style={stylesheet.container}>
       <View style={stylesheet.content}>
         <View style={stylesheet.iconContainer}>
-          <Feather name="check" size={34} color={theme.colors.G} />
+          <Feather name="check" size={34} color={theme.colors.ACTION} />
         </View>
         <Text style={stylesheet.title}>Order Confirmed!</Text>
         <Text style={stylesheet.subtitle}>

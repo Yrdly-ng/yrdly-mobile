@@ -204,7 +204,7 @@ export default function EditMarketplaceItemScreen() {
   if (loading) {
     return (
       <SafeAreaView style={[stylesheet.centerContainer, { backgroundColor: theme.colors.DARK }]}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </SafeAreaView>
     );
   }
@@ -283,7 +283,7 @@ export default function EditMarketplaceItemScreen() {
         >
           {/* ── Photos Section ── */}
           <View style={stylesheet.sectionHeader}>
-            <MaterialIcons name="photo-library" size={18} color={theme.colors.G} />
+            <MaterialIcons name="photo-library" size={18} color={theme.colors.ACTION} />
             <Text style={stylesheet.sectionTitle}>Photos</Text>
             <Text style={stylesheet.sectionHint}>{combinedImages.length}/10</Text>
           </View>
@@ -343,7 +343,7 @@ export default function EditMarketplaceItemScreen() {
 
           {/* ── Details Section ── */}
           <View style={[stylesheet.sectionHeader, { marginTop: 24 }]}>
-            <Feather name="tag" size={16} color={theme.colors.G} />
+            <Feather name="tag" size={16} color={theme.colors.ACTION} />
             <Text style={stylesheet.sectionTitle}>Details</Text>
           </View>
 
@@ -370,7 +370,7 @@ export default function EditMarketplaceItemScreen() {
                   style={{
                     fontFamily: 'Outfit-Bold',
                     fontSize: 22,
-                    color: theme.colors.G,
+                    color: theme.colors.ACTION,
                     marginRight: 8,
                   }}
                 >
@@ -383,7 +383,7 @@ export default function EditMarketplaceItemScreen() {
                       flex: 1,
                       fontFamily: 'Outfit-Bold',
                       fontSize: 18,
-                      color: theme.colors.G,
+                      color: theme.colors.ACTION,
                       borderColor: 'rgba(130,219,126,0.2)',
                     },
                   ]}
@@ -399,7 +399,7 @@ export default function EditMarketplaceItemScreen() {
 
           {/* ── Category ── */}
           <View style={[stylesheet.sectionHeader, { marginTop: 20 }]}>
-            <Ionicons name="grid-outline" size={16} color={theme.colors.G} />
+            <Ionicons name="grid-outline" size={16} color={theme.colors.ACTION} />
             <Text style={stylesheet.sectionTitle}>Category</Text>
           </View>
           <ScrollView
@@ -440,7 +440,7 @@ export default function EditMarketplaceItemScreen() {
 
           {/* ── Condition ── */}
           <View style={[stylesheet.sectionHeader, { marginTop: 20 }]}>
-            <Feather name="activity" size={16} color={theme.colors.G} />
+            <Feather name="activity" size={16} color={theme.colors.ACTION} />
             <Text style={stylesheet.sectionTitle}>Condition</Text>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -473,7 +473,7 @@ export default function EditMarketplaceItemScreen() {
 
           {/* ── Description ── */}
           <View style={[stylesheet.sectionHeader, { marginTop: 20 }]}>
-            <Feather name="align-left" size={16} color={theme.colors.G} />
+            <Feather name="align-left" size={16} color={theme.colors.ACTION} />
             <Text style={stylesheet.sectionTitle}>Description</Text>
           </View>
           <View style={stylesheet.card}>
@@ -494,7 +494,7 @@ export default function EditMarketplaceItemScreen() {
 
           {/* ── Location ── */}
           <View style={[stylesheet.sectionHeader, { marginTop: 20 }]}>
-            <Ionicons name="location-outline" size={16} color={theme.colors.G} />
+            <Ionicons name="location-outline" size={16} color={theme.colors.ACTION} />
             <Text style={stylesheet.sectionTitle}>Location</Text>
           </View>
           <View style={[stylesheet.card, { padding: 0, overflow: 'hidden', zIndex: 10 }]}>
@@ -559,7 +559,7 @@ export default function EditMarketplaceItemScreen() {
                 paddingHorizontal: 2,
               }}
             >
-              <Ionicons name="checkmark-circle" size={14} color={theme.colors.G} />
+              <Ionicons name="checkmark-circle" size={14} color={theme.colors.ACTION} />
               <Text
                 style={{ fontFamily: 'Inter', fontSize: 12, color: theme.colors.MUTED }}
                 numberOfLines={1}

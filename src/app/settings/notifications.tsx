@@ -1,30 +1,34 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useEffect, useState } from 'react';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useEffect,useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  Switch,
-  ActivityIndicator,
-  Alert,
-  AppState,
+View,
+Text,
+TouchableOpacity,
+ScrollView,
+Switch,
+ActivityIndicator,
+Alert,
+AppState,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Ionicons, Feather } from '@expo/vector-icons';
+import { Ionicons,Feather } from '@expo/vector-icons';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import * as Notifications from 'expo-notifications';
 import * as Linking from 'expo-linking';
+import Constants from 'expo-constants';
+import { supabase } from '../../lib/supabase/supabase';
+import { ensureNativePushRegistration } from '../../hooks/notifications/use-push-notifications';
 
 export default function NotificationSettingsScreen() {
   const { theme } = useUnistyles();
   const s = sStylesheet;
 
   const router = useRouter();
-  const { profile, updateProfile } = useAuth();
+  const { user, profile, updateProfile } = useAuth();
   const [updating, setUpdating] = useState(false);
   const [devicePermission, setDevicePermission] = useState<string>('unknown');
+  const [sendingNativeTest, setSendingNativeTest] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -61,6 +65,7 @@ export default function NotificationSettingsScreen() {
     paymentReceived: true,
     disputeUpdates: true,
     safetyAlerts: true,
+    dailyPrompts: true,
     ...profile?.notification_settings,
   };
 
@@ -76,6 +81,77 @@ export default function NotificationSettingsScreen() {
     }
   };
 
+  // Server validates this session, checks the device belongs to this account,
+  // rate-limits the test, and queues a push for THIS installation only.
+  const handleNativePushTest = async () => {
+    if (sendingNativeTest) return;
+    setSendingNativeTest(true);
+    try {
+      const permission = await Notifications.getPermissionsAsync();
+      if (permission.status !== 'granted') {
+        const updated = permission.canAskAgain
+          ? await Notifications.requestPermissionsAsync() : permission;
+        setDevicePermission(updated.status);
+        if (updated.status !== 'granted') {
+          Alert.alert(
+            'Notifications are not enabled',
+            'Enable YRDLY notifications in your device settings, then reopen the app and try again.'
+          );
+          return;
+        }
+      }
+      if (!user) {
+        Alert.alert('Sign in required', 'Sign in to your YRDLY account to test notifications.');
+        return;
+      }
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token || session.user.id !== user.id) {
+        Alert.alert('Session expired', 'Sign in again before testing notifications.');
+        return;
+      }
+      // Re-register on demand, rather than assuming the root hook already
+      // succeeded. This also reveals whether the failure is Firebase, Expo,
+      // permissions, or saving the row to Supabase.
+      const registration = await ensureNativePushRegistration(user.id);
+      if (!registration.ok) {
+        Alert.alert(
+          'Native notification setup failed',
+          registration.message + ' (step: ' + registration.stage + ')'
+        );
+        return;
+      }
+      const deviceId = registration.deviceId;
+      const apiBase = String(
+        Constants.expoConfig?.extra?.apiBaseUrl || 'https://app.yrdly.ng'
+      ).replace(new RegExp('/+$'), '');
+      const response = await fetch(`${apiBase}/api/notifications/native-test`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ deviceId }),
+      });
+      const result: { success?: boolean; queued?: number; error?: string } =
+        await response.json();
+      if (!response.ok || !result.success || result.queued !== 1) {
+        Alert.alert(
+          'Native notification test unavailable',
+          result.error || 'Could not queue a notification for this installation. Please try again.'
+        );
+        return;
+      }
+      Alert.alert(
+        'Test notification queued',
+        'The notification has been queued for your device. Check its system notification banner. Queueing does not guarantee delivery.'
+      );
+    } catch {
+      Alert.alert('Could not run push test', 'Check your connection and try again.');
+    } finally {
+      setSendingNativeTest(false);
+    }
+  };
+
   return (
     <SafeAreaView style={s.root} edges={['top', 'bottom']}>
       <View style={s.header}>
@@ -84,7 +160,7 @@ export default function NotificationSettingsScreen() {
         </TouchableOpacity>
         <Text style={s.headerTitle}>Notifications</Text>
         {updating ? (
-          <ActivityIndicator size="small" color={theme.colors.G} style={{ marginRight: 8 }} />
+          <ActivityIndicator size="small" color={theme.colors.ACTION} style={{ marginRight: 8 }} />
         ) : (
           <View style={{ width: 34 }} />
         )}
@@ -94,6 +170,25 @@ export default function NotificationSettingsScreen() {
         <Text style={s.desc}>Choose which activity can send alerts to your devices.</Text>
 
         <View style={s.card}>
+          <View style={s.row}>
+            <View style={s.rowLeft}>
+              <View style={s.iconBox}>
+                <Feather name="message-circle" size={18} color={theme.colors.TEXT_PRIMARY}/>
+              </View>
+              <View style={s.rowText}>
+                <Text style={s.rowLabel}>Daily Neighbourhood Questions</Text>
+                <Text style={s.rowSub}>Daily reminder at 6 PM Nigeria time. Turn off any time.</Text>
+              </View>
+            </View>
+            <Switch
+              value={currentSettings.dailyPrompts === true}
+              onValueChange={value=>handleToggle('dailyPrompts',value)}
+              trackColor={{false:'rgba(255,255,255,0.1)',true:theme.colors.G}}
+              thumbColor="#fff"
+              disabled={updating}
+            />
+          </View>
+          <View style={s.divider}/>
           {/* Direct Messages */}
           <View style={s.row}>
             <View style={s.rowLeft}>
@@ -286,6 +381,25 @@ export default function NotificationSettingsScreen() {
           ))}
         </View>
 
+        <View style={[s.card, { padding: 16, marginTop: 18 }]}>
+          <Text style={s.rowLabel}>Test native push notifications</Text>
+          <Text style={[s.rowSub, { marginTop: 5, marginBottom: 12 }]}>
+            Send a test to this installed YRDLY app only. A queued message still needs to appear on your device.
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Send native test notification"
+            disabled={sendingNativeTest}
+            onPress={handleNativePushTest}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+          >
+            {sendingNativeTest && <ActivityIndicator size="small" color={theme.colors.ACTION} />}
+            <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit-Bold' }}>
+              {sendingNativeTest ? 'Requesting test...' : 'Send Test Notification'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         {devicePermission !== 'granted' && devicePermission !== 'unknown' && (
           <View style={[s.card, { padding: 16 }]}>
             <Text style={s.rowLabel}>Device notifications are off</Text>
@@ -302,7 +416,7 @@ export default function NotificationSettingsScreen() {
                 )
               }
             >
-              <Text style={{ color: theme.colors.G, fontFamily: 'Outfit-Bold' }}>
+              <Text style={{ color: theme.colors.ACTION, fontFamily: 'Outfit-Bold' }}>
                 Open device settings
               </Text>
             </TouchableOpacity>

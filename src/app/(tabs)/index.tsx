@@ -1,54 +1,53 @@
+import { useTabBarClearance } from '../../components/navigation/FloatingTabBar';
+import DailyPromptCard from '../../components/daily-prompts/DailyPromptCard';
+import DailyChallengesCard from '../../components/daily-challenges/DailyChallengesCard';
 import { localCache } from '@/lib/offline/local-cache';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import { useState,useEffect,useCallback,useMemo,useRef,memo } from 'react';
 import {
-  View,
-  Text,
-  RefreshControl,
-  TouchableOpacity,
-  Platform,
-  Modal,
-  ActivityIndicator,
-  DeviceEventEmitter,
-  ScrollView,
-  useWindowDimensions,
+View,
+Text,
+RefreshControl,
+TouchableOpacity,
+Platform,ActivityIndicator,
+DeviceEventEmitter,
+ScrollView,
+useWindowDimensions
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import * as Haptics from 'expo-haptics';
 import { PostCard } from '../../components/posts/PostCard';
 import { PostSkeleton } from '../../components/Skeleton';
-import { supabase } from '../../lib/supabase/supabase';
 import { Post } from '../../types';
-import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useRouter,useFocusEffect,useLocalSearchParams } from 'expo-router';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useLocation } from '../../context/LocationContext';
 import { LocationChip } from '../../components/location/LocationChip';
-import Animated, {
-  useAnimatedScrollHandler,
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  withDelay,
-  withSpring,
+import Animated,{
+useAnimatedScrollHandler,
+useSharedValue,
+useAnimatedStyle,
+withTiming
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather, Ionicons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
-import { LiquidGlassView, isLiquidGlassSupported } from '@callstack/liquid-glass';
+import { Ionicons } from '@expo/vector-icons';
+import EmptyState from '../../components/EmptyState';
 import { Image } from 'expo-image';
-import { MapIcon, NotificationsIcon } from '../../components/SvgIcons';
+import { MapIcon,NotificationsIcon } from '../../components/SvgIcons';
 import { usePosts } from '../../hooks/posts/use-posts';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
 import {
-  CommentsBottomSheet,
-  CommentsBottomSheetRef,
+CommentsBottomSheet,
+CommentsBottomSheetRef,
 } from '../../components/comments/CommentsBottomSheet';
 import ImageViewing from 'react-native-image-viewing';
 import { useNotificationBadge } from '../../context/NotificationBadgeContext';
-import { useScrollToTop, useIsFocused } from 'expo-router/react-navigation';
+import { useScrollToTop,useIsFocused } from 'expo-router/react-navigation';
 import { AlertBanner } from '../../components/alerts/AlertBanner';
-import { AlertService, Alert } from '../../lib/alerts/alert-service';
+import { AlertService,Alert } from '../../lib/alerts/alert-service';
+import { supportsPostEngagement } from '../../lib/posts/post-engagement';
+import { trackOnboardingEvent } from '@/lib/telemetry';
 import * as SecureStore from 'expo-secure-store';
 const AnimatedFlashList = Animated.createAnimatedComponent(FlashList as any) as any;
 
@@ -138,7 +137,7 @@ const QuickPostBox = memo(() => {
             cachePolicy="memory-disk"
           />
         ) : (
-          <Text style={{ color: theme.colors.G, fontSize: 15, fontFamily: 'Outfit-Bold' }}>
+          <Text style={{ color: theme.colors.ACTION, fontSize: 15, fontFamily: 'Outfit-Bold' }}>
             {profile?.name?.charAt(0)?.toUpperCase() ||
               user?.email?.charAt(0)?.toUpperCase() ||
               '?'}
@@ -173,6 +172,7 @@ const QuickPostBox = memo(() => {
 });
 
 export default function HomeTab() {
+  const tabClearance = useTabBarClearance();
   const { theme } = useUnistyles();
   const stylesheet = sStylesheet;
 
@@ -214,6 +214,11 @@ export default function HomeTab() {
   const scrollOffsetShared = useSharedValue(0);
 
   useEffect(() => {
+    if (user?.id && profile?.profile_completed && isFocused)
+      trackOnboardingEvent('onboarding_home_reached');
+  }, [user?.id, profile?.profile_completed, isFocused]);
+
+  useEffect(() => {
     const postDeletedSub = DeviceEventEmitter.addListener('post_deleted', (postId) => {
       // Optimitically mark it as hidden if we don't have a direct remove function
       optimisticUpdatePost(postId, { category: 'DELETED' } as any);
@@ -252,20 +257,11 @@ export default function HomeTab() {
   );
 
   const handleCommentPress = useCallback((item: Post) => {
+    if (!supportsPostEngagement(item.category)) return;
     setActiveCommentPostId(item.id);
     bottomSheetRef.current?.present();
   }, []);
 
-  const handleCommentAdded = useCallback(() => {
-    if (activeCommentPostId) {
-      const targetPost = allPosts.find((p) => p.id === activeCommentPostId);
-      if (targetPost) {
-        optimisticUpdatePost(activeCommentPostId, {
-          comment_count: (targetPost.comment_count || 0) + 1,
-        });
-      }
-    }
-  }, [activeCommentPostId, allPosts, optimisticUpdatePost]);
 
   const handleOpenImageViewer = useCallback((images: { uri: string }[], index: number) => {
     setViewerImages(images);
@@ -273,9 +269,11 @@ export default function HomeTab() {
     setViewerVisible(true);
   }, []);
 
+  // Neighbours first: the daily prompt, business showcase and challenges sit
+  // inside the feed after real posts instead of stacking above them.
   const renderItem = useCallback(
-    ({ item }: { item: Post }) => {
-      return (
+    ({ item, index }: { item: Post; index: number }) => {
+      const post = (
         <FeedPostItem
           item={item}
           isVisible={isFocused && activePostId === item.id}
@@ -284,6 +282,14 @@ export default function HomeTab() {
           onOpenImageViewer={handleOpenImageViewer}
           onDelete={deletePost}
         />
+      );
+      if (index !== 1 && index !== 7) return post;
+      return (
+        <View>
+          {post}
+          {index === 1 && <DailyPromptCard />}
+          {index === 7 && <DailyChallengesCard />}
+        </View>
       );
     },
     [
@@ -408,7 +414,7 @@ export default function HomeTab() {
             style={{
               fontFamily: 'Outfit-ExtraBold',
               fontSize: 22,
-              color: theme.colors.G,
+              color: theme.colors.ACTION,
               letterSpacing: -0.5,
             }}
           >
@@ -481,7 +487,7 @@ export default function HomeTab() {
             style={{
               fontFamily: 'Outfit-ExtraBold',
               fontSize: 22,
-              color: theme.colors.G,
+              color: theme.colors.ACTION,
               letterSpacing: -0.5,
             }}
           >
@@ -607,6 +613,7 @@ export default function HomeTab() {
         }
         ListHeaderComponent={
           <View>
+            {(isOffline || isCached || isStale || !!refreshError) && (
             <View style={{ paddingHorizontal: 20, paddingVertical: 8, minHeight: 44 }}>
               <Text
                 style={{ color: theme.colors.MUTED, fontSize: 12 }}
@@ -632,10 +639,11 @@ export default function HomeTab() {
                   onPress={onRefresh}
                   style={{ paddingVertical: 12 }}
                 >
-                  <Text style={{ color: theme.colors.G }}>{refreshError} Retry</Text>
+                  <Text style={{ color: theme.colors.ACTION }}>{refreshError} Retry</Text>
                 </TouchableOpacity>
               )}
             </View>
+            )}
             {activeAlerts.length > 0 && (
               <ScrollView
                 horizontal
@@ -668,35 +676,46 @@ export default function HomeTab() {
             <QuickPostBox />
           </View>
         }
+        ListFooterComponent={
+          <View>
+            {/* Short feeds still get the cards, after the posts. */}
+            {posts.length < 2 && <DailyPromptCard />}
+            {posts.length < 8 && <DailyChallengesCard />}
+            {isFetchingMore && (
+              <View style={{ padding: 20, alignItems: 'center' }}>
+                <ActivityIndicator color={theme.colors.ACTION} />
+              </View>
+            )}
+          </View>
+        }
         contentContainerStyle={[
           stylesheet.listContent,
-          { paddingTop: HEADER_HEIGHT, paddingBottom: 80 },
+          { paddingTop: HEADER_HEIGHT, paddingBottom: tabClearance },
         ]}
         ListEmptyComponent={
-          <View style={stylesheet.emptyContainer}>
-            <Text style={[stylesheet.emptyText, { color: theme.colors.MUTED }]}>
-              {isOffline
-                ? 'No saved posts for this area. Connect to load this feed.'
-                : refreshError
-                  ? 'Posts could not be loaded. Retry above or pull to refresh.'
-                  : 'No posts yet. Be the first to post!'}
-            </Text>
-          </View>
+          isOffline || refreshError ? (
+            <View style={stylesheet.emptyContainer}>
+              <Text style={[stylesheet.emptyText, { color: theme.colors.MUTED }]}>
+                {isOffline
+                  ? 'No saved posts for this area. Connect to load this feed.'
+                  : 'Posts could not be loaded. Retry above or pull to refresh.'}
+              </Text>
+            </View>
+          ) : (
+            <EmptyState
+              icon={<Ionicons name="hand-left-outline" size={24} color={theme.colors.ACTION} />}
+              title="Your neighbourhood is quiet"
+              body="Say hello, ask for a recommendation or share what's happening nearby."
+              action={{ label: 'Write the first post', onPress: () => router.push('/create-post' as any) }}
+            />
+          )
         }
         onEndReached={fetchMore}
         onEndReachedThreshold={0.5}
-        ListFooterComponent={
-          isFetchingMore ? (
-            <View style={{ padding: 20, alignItems: 'center' }}>
-              <ActivityIndicator color={theme.colors.GOLD} />
-            </View>
-          ) : null
-        }
       />
       <CommentsBottomSheet
         ref={bottomSheetRef}
         postId={activeCommentPostId}
-        onCommentAdded={handleCommentAdded}
       />
       <ImageViewing
         images={viewerImages}

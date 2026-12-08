@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback,useEffect,useRef,useState } from 'react';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
-import { AppState, Alert, Platform } from 'react-native';
+import { AppState,Alert,Platform } from 'react-native';
 import { useAuth } from '@/hooks/use-supabase-auth';
-import { supabase } from '@/lib/supabase/supabase';
+import { supabase,supabaseUrl } from '@/lib/supabase/supabase';
 import { lookupPayoutReceipt } from '@/lib/notifications/payout-access';
 import { getOrCreateDeviceId } from '@/lib/offline/device-id';
-import { router, usePathname } from 'expo-router';
-import { isCrispPushNotification, registerPushToken } from 'crisp-sdk-react-native';
+import { router,usePathname } from 'expo-router';
+import { isCrispPushNotification,registerPushToken } from 'crisp-sdk-react-native';
 import { openCrispChat } from '@/components/CrispChat';
 import {
-  addNotificationId,
-  normalizeNotificationPayload,
-  resolveNotificationNavigation,
-  shouldSuppressForegroundNotification,
+addNotificationId,
+normalizeNotificationPayload,
+resolveNotificationNavigation,
+shouldSuppressForegroundNotification,
 } from '@/lib/notifications/notification-routing';
 
 // appOwnership is 'expo' in Expo Go, null/undefined in production builds
@@ -30,47 +30,161 @@ function isCrispNotificationData(data: unknown): boolean {
   }
 }
 
+type PushRegistrationDiagnostics = { stage?: string; detail?: string };
+
 async function registerForPushNotificationsAsync(
-  requestPermission: boolean
-): Promise<string | null> {
-  if (isExpoGo || Platform.OS === 'web' || !Device.isDevice) return null;
+  requestPermission: boolean,
+  suppliedDeviceToken?: Notifications.DevicePushToken,
+  diagnostics?: PushRegistrationDiagnostics
+): Promise<{ token: string; deviceToken: Notifications.DevicePushToken } | null> {
+  if (isExpoGo || Platform.OS === 'web' || !Device.isDevice) {
+    if (diagnostics) {
+      diagnostics.stage = 'unsupported';
+      diagnostics.detail = 'Native push requires an installed Android or iOS build on a physical device.';
+    }
+    return null;
+  }
 
   try {
     if (Platform.OS === 'android') {
+      if (diagnostics) diagnostics.stage = 'android_channel';
       await Notifications.setNotificationChannelAsync('default', {
         name: 'default',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: '#FF231F7C',
       });
+      // Android fixes a channel's sound once it exists, so the Yrdly chime needs its own channel.
+      await Notifications.setNotificationChannelAsync('yrdly-alerts', {
+        name: 'Yrdly alerts',
+        importance: Notifications.AndroidImportance.MAX,
+        sound: 'yrdly.wav',
+        vibrationPattern: [0, 200, 120, 200],
+        lightColor: '#82DB7E',
+      });
     }
 
+    if (diagnostics) diagnostics.stage = 'permission';
     const { status: existingStatus, canAskAgain } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
     if (existingStatus === 'undetermined' && canAskAgain && requestPermission) {
       const { status } = await Notifications.requestPermissionsAsync();
       finalStatus = status;
     }
-    if (finalStatus !== 'granted') return null;
+    if (finalStatus !== 'granted') {
+      if (diagnostics) diagnostics.detail = 'YRDLY does not have notification permission on this device.';
+      return null;
+    }
 
+    if (diagnostics) diagnostics.stage = 'native_token';
+    const deviceToken = suppliedDeviceToken ?? (await Notifications.getDevicePushTokenAsync());
     try {
-      const deviceToken = await Notifications.getDevicePushTokenAsync();
       registerPushToken(deviceToken.data);
     } catch (error) {
       console.warn('Failed to register device push token with Crisp:', error);
     }
 
+    if (diagnostics) diagnostics.stage = 'expo_project';
     const projectId =
       Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
     if (!projectId) {
+      if (diagnostics) diagnostics.detail = 'The installed build is missing its Expo project identifier.';
       console.error('Missing EAS projectId in app.config.js extra.eas.projectId');
       return null;
     }
-    const tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
-    return tokenData.data;
+    if (diagnostics) diagnostics.stage = 'expo_exchange';
+    const tokenData = await Notifications.getExpoPushTokenAsync({
+      projectId,
+      devicePushToken: deviceToken,
+    });
+    if (typeof tokenData.data !== 'string' ||
+        !(tokenData.data.startsWith('ExponentPushToken[') || tokenData.data.startsWith('ExpoPushToken[')) ||
+        !tokenData.data.endsWith(']')) {
+      if (diagnostics) diagnostics.detail = 'Expo returned an invalid native push token.';
+      return null;
+    }
+    return { token: tokenData.data, deviceToken };
   } catch (error) {
     console.error('Push notification setup failed:', error);
+    if (diagnostics) {
+      // Do not display a token, URL or server credential from SDK errors.
+      const message = error instanceof Error ? error.message : 'Unknown SDK error';
+      // SDK details may include token/URL strings: redact them before display.
+      diagnostics.detail = message.split('ExpoPushToken[')[0]
+        .split('ExponentPushToken[')[0].split('http://')[0].split('https://')[0]
+        .slice(0, 180) || 'Native push registration failed. Check app credentials and connection.';
+    }
     return null;
+  }
+}
+
+/** Register the current, authenticated installation before requesting a push test. */
+export async function ensureNativePushRegistration(userId: string):
+  Promise<{ ok: true; deviceId: string } | { ok: false; stage: string; message: string }> {
+  const diagnostic: PushRegistrationDiagnostics = {};
+  const result = await registerForPushNotificationsAsync(true, undefined, diagnostic);
+  if (!result) {
+    return {
+      ok: false,
+      stage: diagnostic.stage ?? 'unknown',
+      message: diagnostic.detail || (
+        diagnostic.stage === 'native_token'
+          ? 'Android Firebase/APNs could not create a device token. Verify the installed build credentials.'
+          : diagnostic.stage === 'expo_exchange'
+          ? 'Expo could not exchange the device token. Check your connection and Expo project credentials.'
+          : 'Native push registration did not complete.'
+      ),
+    };
+  }
+
+  // A signed-in user may switch accounts during an asynchronous token exchange.
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !session?.access_token || session.user.id !== userId) {
+    return { ok: false, stage: 'session', message: 'Your session changed. Sign in again and retry.' };
+  }
+
+  const host = String(supabaseUrl ?? '');
+  if (host !== 'https://api.yrdly.ng' &&
+      host !== 'https://yoiyqxtpmxnrrbqqidcs.supabase.co') {
+    return {
+      ok: false,
+      stage: 'environment',
+      message: 'This build is connected to a non-production Supabase backend. Install the production QA build.',
+    };
+  }
+
+  try {
+    const deviceId = await getOrCreateDeviceId();
+    const now = new Date().toISOString();
+    const { data: registered, error } = await supabase.from('user_push_tokens')
+      .upsert({
+        user_id: userId,
+        device_id: deviceId,
+        push_token: result.token,
+        device_name: Device.deviceName ?? null,
+        os_name: Device.osName ?? Platform.OS,
+        os_version: Device.osVersion ?? null,
+        app_version: Constants.expoConfig?.version ?? '1.0.0',
+        last_used_at: now,
+        updated_at: now,
+      }, { onConflict: 'user_id,device_id' })
+      .select('id')
+      .single();
+    if (error || !registered?.id) {
+      console.error('Native push registration persistence failed:', {
+        code: error?.code, message: error?.message,
+      });
+      return {
+        ok: false,
+        stage: 'database',
+        message: 'The native token was created, but YRDLY could not save it to your account' +
+          (error?.code ? ' (database code ' + error.code + ').' : '.'),
+      };
+    }
+    return { ok: true, deviceId };
+  } catch (error) {
+    console.error('Native push registration persistence threw:', error);
+    return { ok: false, stage: 'database', message: 'Could not save or verify this device registration.' };
   }
 }
 
@@ -277,38 +391,65 @@ export function usePushNotifications() {
 
     if (!userId || isExpoGo || Platform.OS === 'web') return;
     let active = true;
+    let registrationInFlight = false;
+    let pendingDeviceToken: Notifications.DevicePushToken | undefined;
+    let savedDeviceToken: Notifications.DevicePushToken['data'] | undefined;
 
-    const registerAndSave = async (requestPermission: boolean) => {
-      const token = await registerForPushNotificationsAsync(requestPermission);
-      if (!active || !token) return;
-
-      const deviceId = await getOrCreateDeviceId();
-      if (!active || userIdRef.current !== userId) return;
-      const now = new Date().toISOString();
-      const { error } = await supabase.from('user_push_tokens').upsert(
-        {
-          user_id: userId,
-          device_id: deviceId,
-          push_token: token,
-          device_name: Device.deviceName ?? null,
-          os_name: Device.osName ?? Platform.OS,
-          os_version: Device.osVersion ?? null,
-          app_version: Constants?.expoConfig?.version ?? '1.0.0',
-          last_used_at: now,
-          updated_at: now,
-        },
-        { onConflict: 'user_id,device_id' }
-      );
-      if (error) {
-        console.error('Failed to register user_push_token:', error);
+    const registerAndSave = async (
+      requestPermission: boolean,
+      deviceToken?: Notifications.DevicePushToken
+    ) => {
+      if (!active || (deviceToken && deviceToken.data === savedDeviceToken)) return;
+      if (registrationInFlight) {
+        if (deviceToken) pendingDeviceToken = deviceToken;
         return;
       }
-      setExpoPushToken(token);
+      registrationInFlight = true;
+      try {
+        const result = await registerForPushNotificationsAsync(requestPermission, deviceToken);
+        if (!active || !result) return;
+
+        const deviceId = await getOrCreateDeviceId();
+        if (!active || userIdRef.current !== userId) return;
+        const now = new Date().toISOString();
+        const { error } = await supabase.from('user_push_tokens').upsert(
+          {
+            user_id: userId,
+            device_id: deviceId,
+            push_token: result.token,
+            device_name: Device.deviceName ?? null,
+            os_name: Device.osName ?? Platform.OS,
+            os_version: Device.osVersion ?? null,
+            app_version: Constants?.expoConfig?.version ?? '1.0.0',
+            last_used_at: now,
+            updated_at: now,
+          },
+          { onConflict: 'user_id,device_id' }
+        );
+        if (error) {
+          console.error('Failed to register user_push_token:', error);
+          return;
+        }
+        if (!active || userIdRef.current !== userId) return;
+        savedDeviceToken = result.deviceToken.data;
+        setExpoPushToken(result.token);
+      } finally {
+        registrationInFlight = false;
+        const nextToken = pendingDeviceToken;
+        pendingDeviceToken = undefined;
+        if (active && nextToken && nextToken.data !== savedDeviceToken) {
+          registerAndSave(false, nextToken).catch((error) =>
+            console.error('Push token refresh failed:', error)
+          );
+        }
+      }
     };
 
     registerAndSave(true).catch((error) => console.error('Push token registration failed:', error));
-    const tokenSubscription = Notifications.addPushTokenListener(() => {
-      registerAndSave(false).catch((error) => console.error('Push token refresh failed:', error));
+    const tokenSubscription = Notifications.addPushTokenListener((deviceToken) => {
+      registerAndSave(false, deviceToken).catch((error) =>
+        console.error('Push token refresh failed:', error)
+      );
     });
     const appStateSubscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {

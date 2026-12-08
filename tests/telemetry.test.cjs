@@ -12,8 +12,12 @@ const configured = {
 };
 
 // Run the actual modules, replacing only SDK boundaries and build-time env.
-function loadTelemetry({ env = configured, dev = false, failures = {} } = {}) {
+function loadTelemetry({ env = configured, dev = false, failures = {}, crashedLastRun = false } = {}) {
   const calls = [];
+  const replayCalls = [];
+  const eventProperties = [];
+  const capturedEvents = [];
+  const breadcrumbs = [];
   let sentryOptions;
   let posthogOptions;
   const call = (name, ...args) => {
@@ -26,16 +30,22 @@ function loadTelemetry({ env = configured, dev = false, failures = {} } = {}) {
       call('posthog.init', key);
       posthogOptions = options;
     }
-    identify(id) {
-      return call('identify', id);
+    startSessionRecording() { replayCalls.push('start'); }
+    stopSessionRecording() { replayCalls.push('stop'); }
+    captureException(error, properties) { return call('posthog.exception', error.message, properties); }
+    identify(id, properties) {
+      return call('identify', id, properties);
     }
     reset() {
       return call('reset');
     }
-    screen(name) {
+    screen(name, properties) {
+      eventProperties.push(properties);
       return call('screen', name);
     }
-    capture(event) {
+    capture(event, properties) {
+      capturedEvents.push({ event, properties });
+      eventProperties.push(properties);
       return call('capture', event);
     }
     flush() {
@@ -43,6 +53,13 @@ function loadTelemetry({ env = configured, dev = false, failures = {} } = {}) {
     }
   }
   const sdk = {
+    addBreadcrumb(crumb) {
+      const safe = sentryOptions.beforeBreadcrumb(crumb);
+      if (safe) breadcrumbs.push(safe);
+      if (breadcrumbs.length > 20) breadcrumbs.shift();
+    },
+    getCurrentScope() { return { clearBreadcrumbs: () => { breadcrumbs.length = 0; } }; },
+    crashedLastRun: async () => crashedLastRun,
     init(options) {
       call('sentry.init');
       sentryOptions = options;
@@ -68,6 +85,7 @@ function loadTelemetry({ env = configured, dev = false, failures = {} } = {}) {
     if (cache.has(file)) return cache.get(file).exports;
     const module = { exports: {} };
     cache.set(file, module);
+    if (file.endsWith('.json')) return require(file);
     const compiled = ts.transpileModule(readFileSync(file, 'utf8'), {
       compilerOptions: {
         module: ts.ModuleKind.CommonJS,
@@ -79,8 +97,10 @@ function loadTelemetry({ env = configured, dev = false, failures = {} } = {}) {
       (id) => {
         if (id === '@sentry/react-native') return sdk;
         if (id === 'posthog-react-native') return PostHog;
-        assert.ok(id.startsWith('./'), `Unexpected import: ${id}`);
-        return load(path.resolve(path.dirname(file), `${id}.ts`));
+        if (id === 'react-native') return { Platform: { OS: 'android' } };
+        if (id === 'expo-device') return { modelName: 'Pixel 8', manufacturer: 'Google', deviceType: 1, DeviceType: { PHONE: 1, TABLET: 2, TV: 3, DESKTOP: 4 } };
+        assert.ok(id.startsWith('.'), `Unexpected import: ${id}`);
+        return load(path.resolve(path.dirname(file), id.endsWith('.json') ? id : `${id}.ts`));
       },
       module,
       module.exports,
@@ -92,6 +112,10 @@ function loadTelemetry({ env = configured, dev = false, failures = {} } = {}) {
   return {
     api: load(path.resolve('src/lib/telemetry/index.ts')),
     calls,
+    replayCalls,
+    capturedEvents,
+    breadcrumbs,
+    eventProperties,
     get sentryOptions() {
       return sentryOptions;
     },
@@ -116,6 +140,54 @@ test('missing configuration, development default, and kill switch do not initial
     await api.flushTelemetry();
     assert.deepEqual(calls, []);
   }
+});
+
+test('signup telemetry identifies without email, deduplicates in-process, and keeps only a validated method', () => {
+  const runtime = loadTelemetry();
+  runtime.api.trackAccountCreated(USER_A, 'google');
+  runtime.api.trackAccountCreated(USER_A, 'google');
+  assert.equal(runtime.capturedEvents.filter(({ event }) => event === 'account_created').length, 1);
+  const captured = runtime.capturedEvents.find(({ event }) => event === 'account_created');
+  assert.equal(captured.properties.signup_method, 'google');
+  assert.equal(captured.properties.email, undefined);
+  const sanitized = runtime.posthogOptions.before_send({
+    event: 'account_created', uuid: 'event-id', timestamp: '2026-11-27T00:00:00.000Z',
+    properties: { signup_method: 'google', app_platform: 'android', email: 'private@example.test', home_state: 'Lagos', $is_identified: true },
+  });
+  assert.equal(sanitized.properties.signup_method, 'google');
+  assert.equal(sanitized.properties.app_platform, 'android');
+  assert.equal(sanitized.properties.home_state, 'Lagos');
+  assert.equal(sanitized.properties.email, undefined);
+});
+
+test('mobile onboarding events are deduplicated per user and meaningful-action type, with action type privacy-filtered', () => {
+  const runtime = loadTelemetry();
+  runtime.api.initializeTelemetry();
+  runtime.api.setTelemetryUser(USER_A, null);
+  runtime.api.trackOnboardingEvent('onboarding_profile_completed');
+  runtime.api.trackOnboardingEvent('onboarding_profile_completed');
+  runtime.api.trackOnboardingEvent('onboarding_home_reached');
+  runtime.api.trackOnboardingMeaningfulAction('community_post');
+  runtime.api.trackOnboardingMeaningfulAction('community_post');
+  runtime.api.trackOnboardingMeaningfulAction('business_message');
+  const captured = runtime.capturedEvents.filter(({ event }) => event.startsWith('onboarding_'));
+  assert.deepEqual(captured.map(({ event }) => event), [
+    'onboarding_profile_completed',
+    'onboarding_home_reached',
+    'onboarding_meaningful_action',
+    'onboarding_meaningful_action',
+  ]);
+  assert.deepEqual(captured.slice(2).map(({ properties }) => properties.action_type), ['community_post', 'business_message']);
+  const sanitized = runtime.posthogOptions.before_send({
+    event: 'onboarding_meaningful_action', uuid: 'event-id', timestamp: '2026-11-27T00:00:00.000Z',
+    properties: { action_type: 'community_post', text: 'private post text', email: 'private@example.test', app_platform: 'android' },
+  });
+  assert.equal(sanitized.properties.action_type, 'community_post');
+  assert.equal(sanitized.properties.text, undefined);
+  assert.equal(sanitized.properties.email, undefined);
+  assert.equal(runtime.posthogOptions.before_send({
+    event: 'onboarding_meaningful_action', properties: { action_type: 'unsupported', text: 'private' },
+  }).properties.action_type, undefined);
 });
 
 test('initialization is once-only and services work independently with either PostHog key name', () => {
@@ -153,7 +225,7 @@ test('debug requires an explicit opt-in and retains the same privacy protections
 });
 
 test('Sentry records masked sessions and error replays without duplicate recorders or content breadcrumbs', () => {
-  const runtime = loadTelemetry();
+  const runtime = loadTelemetry({ env: { EXPO_PUBLIC_SENTRY_DSN: configured.EXPO_PUBLIC_SENTRY_DSN } });
   runtime.api.initializeTelemetry();
   const options = runtime.sentryOptions;
   const integrations = options.integrations(
@@ -191,7 +263,7 @@ test('Sentry records masked sessions and error replays without duplicate recorde
   assert.equal(options.beforeBreadcrumb({ message: 'private' }), null);
   assert.equal(options.attachScreenshot, false);
   assert.equal(options.attachViewHierarchy, false);
-  assert.equal(runtime.posthogOptions.enableSessionReplay, false);
+
 });
 
 test('Sentry preserves only validated replay linkage alongside the existing privacy filter', () => {
@@ -226,8 +298,47 @@ test('Sentry preserves only validated replay linkage alongside the existing priv
   }
 });
 
-test('installed Sentry replay hooks link and flush a sanitized native unhandled rejection', async () => {
+test('Sentry reports known causes and uses safe mobile context when the cause is unknown', () => {
   const runtime = loadTelemetry();
+  runtime.api.initializeTelemetry();
+  const beforeSend = runtime.sentryOptions.beforeSend;
+  for (const [tags, value, expected] of [
+    [{ screen: '/transactions', operation: 'app.error_boundary' }, 'private', 'TypeError in app.error_boundary: cause unclassified'],
+    [{ screen: '/transactions', operation: 'private' }, 'private', 'TypeError in /transactions: cause unclassified'],
+    [{ screen: '/private', operation: 'private' }, 'private', 'TypeError: cause unclassified'],
+    [{}, 'addViewAt: failed to insert view [1234] with private context', 'Native view insertion failed'],
+    [{}, 'API key not found: private secret', 'Native Google Maps API key missing'],
+  ]) {
+    const safe = beforeSend({ tags, exception: { values: [{ type: 'TypeError', value }] } });
+    assert.equal(safe.exception.values[0].value, expected);
+    assert.equal(beforeSend(safe).exception.values[0].value, expected);
+    assert.doesNotMatch(JSON.stringify(safe), /private|1234/);
+  }
+});
+
+test('Sentry retains known native codes and stages without copying the rejection payload', () => {
+  const runtime = loadTelemetry();
+  runtime.api.initializeTelemetry();
+  const send = runtime.sentryOptions.beforeSend;
+  const event = {
+    tags: { operation: 'catalog.location.position' },
+    exception: { values: [{ type: 'CodedError', value: 'private payload' }] },
+  };
+  const result = send(event, { originalException: {
+    code: 'ERR_CURRENT_LOCATION_IS_UNAVAILABLE',
+    message: 'private coordinates',
+  } });
+  assert.equal(result.tags.error_code, 'ERR_CURRENT_LOCATION_IS_UNAVAILABLE');
+  assert.equal(result.exception.values[0].value,
+    'CodedError in catalog.location.position: ERR_CURRENT_LOCATION_IS_UNAVAILABLE');
+  assert.doesNotMatch(JSON.stringify(result), /private/);
+  const unknown = send(event, { originalException: { code: 'ERR_PRIVATE_CUSTOMER_ID' } });
+  assert.equal(unknown.tags.error_code, undefined);
+  assert.equal(unknown.exception.values[0].value, 'CodedError in catalog.location.position: operation failed');
+});
+
+test('installed Sentry replay hooks link and flush a sanitized native unhandled rejection', async () => {
+  const runtime = loadTelemetry({ env: { EXPO_PUBLIC_SENTRY_DSN: configured.EXPO_PUBLIC_SENTRY_DSN } });
   runtime.api.initializeTelemetry();
   const replayId = '1db45415c0f04ce88e42c61b4ca3bb5b';
   let flushes = 0;
@@ -309,7 +420,7 @@ test('identity changes reset before identification, dedupe refreshes, and clear 
   api.setTelemetryUser(null);
   assert.deepEqual(
     calls.filter(([name]) => ['identify', 'reset'].includes(name)),
-    [['identify', USER_A], ['reset'], ['identify', USER_B], ['reset']]
+    [['identify', USER_A, {}], ['reset'], ['identify', USER_B, {}], ['reset']]
   );
   assert.deepEqual(
     calls.filter(([name]) => name === 'user'),
@@ -365,7 +476,7 @@ test('SDK exceptions/rejections cannot break app actions; failed reset never lin
   await api.flushTelemetry();
   assert.deepEqual(
     calls.filter(([name]) => name === 'identify'),
-    [['identify', USER_A]]
+    [['identify', USER_A, {}]]
   );
   assert.equal(
     calls.some(([name]) => name === 'capture'),
@@ -413,7 +524,9 @@ test('Sentry removes content and credentials while retaining stack and matching 
       ],
     },
   });
-  assert.equal(JSON.stringify(event).includes('private'), false);
+  const { user: safeUser, ...diagnostics } = event;
+  assert.deepEqual(safeUser, { id: USER_A, email: 'private@example.com' });
+  assert.equal(JSON.stringify(diagnostics).includes('private'), false);
   assert.equal(event.exception.values[0].type, 'TypeError');
   assert.equal(event.exception.values[0].stacktrace.frames[0].lineno, 12);
   assert.equal(
@@ -421,13 +534,35 @@ test('Sentry removes content and credentials while retaining stack and matching 
     event.debug_meta.images[0].code_file
   );
   assert.equal(event.debug_meta.images[0].debug_id, 'debug-id');
-  assert.deepEqual(event.user, { id: USER_A });
+  assert.deepEqual(event.user, { id: USER_A, email: 'private@example.com' });
   assert.deepEqual(event.tags, {
     operation: 'chat.send',
     screen: '/chat/[id]',
     error_code: 'PGRST204',
   });
   assert.equal(runtime.sentryOptions.beforeBreadcrumb({ message: 'private' }), null);
+});
+
+test('authenticated identity uses UUID plus validated email and refreshes email without resetting UUID', () => {
+  const { api, calls } = loadTelemetry();
+  api.initializeTelemetry();
+  api.setTelemetryUser(USER_A, 'person@example.com');
+  api.setTelemetryUser(USER_A, 'updated@example.com');
+  api.setTelemetryUser(USER_B, 'bad-email');
+  api.setTelemetryUser(null);
+  assert.deepEqual(calls.filter(([name]) => name === 'identify'), [
+    ['identify', USER_A, { email: 'person@example.com' }],
+    ['identify', USER_A, { email: 'updated@example.com' }],
+    ['identify', USER_B, {}],
+  ]);
+  assert.deepEqual(calls.filter(([name]) => name === 'user'), [
+    ['user', null],
+    ['user', { id: USER_A, email: 'person@example.com' }],
+    ['user', { id: USER_A, email: 'updated@example.com' }],
+    ['user', { id: USER_B }],
+    ['user', null],
+  ]);
+  assert.equal(calls.filter(([name]) => name === 'reset').length, 2);
 });
 
 test('PostHog filters autogenerated properties, arbitrary events, and person data before sending', () => {
@@ -461,6 +596,73 @@ test('PostHog filters autogenerated properties, arbitrary events, and person dat
   assert.equal(runtime.posthogOptions.capturePushNotificationOpened, false);
 });
 
+test('PostHog preserves safe operation context, known codes, and sanitized stack frames', () => {
+  const runtime = loadTelemetry();
+  runtime.api.initializeTelemetry();
+  const filter = runtime.posthogOptions.before_send;
+  const clean = filter({
+    event: '$exception',
+    properties: {
+      $exception_list: [{
+        type: 'TypeError',
+        value: 'private provider payload',
+        stacktrace: {
+          frames: [{
+            filename: 'https://private.example/src/business.tsx?token=secret',
+            function: 'loadBusiness',
+            lineno: 42,
+            colno: 7,
+            in_app: true,
+            vars: { token: 'secret' },
+            source: 'private user content',
+          }],
+        },
+      }],
+      operation: 'business.load',
+      error_code: 'PGRST204',
+      request_body: 'private',
+    },
+  });
+  assert.equal(clean.properties.operation, 'business.load');
+  assert.equal(clean.properties.error_code, 'PGRST204');
+  assert.equal(clean.properties.$exception_list[0].type, 'TypeError');
+  assert.equal(clean.properties.$exception_list[0].value, 'Application operation failed in business.load');
+  assert.deepEqual(clean.properties.$exception_list[0].stacktrace.frames[0], {
+    filename: 'business.tsx',
+    function: 'loadBusiness',
+    lineno: 42,
+    colno: 7,
+    in_app: true,
+  });
+  assert.equal(JSON.stringify(clean).includes('private'), false);
+  assert.equal(JSON.stringify(clean).includes('secret'), false);
+  assert.equal(filter({
+    event: '$exception',
+    properties: {
+      $exception_list: [{ type: 'Error', value: 'private' }],
+      operation: 'private.context',
+      error_code: 'PRIVATE123',
+    },
+  }).properties.operation, undefined);
+});
+
+test('PostHog keeps a valid email only as an identified person property', () => {
+  const runtime = loadTelemetry();
+  runtime.api.initializeTelemetry();
+  const filter = runtime.posthogOptions.before_send;
+  assert.deepEqual(
+    filter({ event: '$identify', properties: { distinct_id: USER_A, $set: { email: 'person@example.com', name: 'private' } } })
+      .properties.$set,
+    { email: 'person@example.com' }
+  );
+  for (const event of ['business_saved', '$screen']) {
+    const clean = filter({ event, properties: { $screen_name: '/messages', email: 'person@example.com' } });
+    assert.equal(JSON.stringify(clean).includes('person@example.com'), false);
+  }
+  const invalid = filter({ event: '$identify', properties: { email: 'not an email' } });
+  assert.equal(invalid.properties.$set, undefined);
+});
+
 test('non-Error backend failures become stack-bearing errors with bounded operation and code', () => {
   const { api, calls } = loadTelemetry();
   api.initializeTelemetry();
@@ -483,4 +685,101 @@ test('preview analytics and errors are labeled separately from production', () =
   assert.equal(runtime.sentryOptions.environment, 'preview');
   const event = runtime.posthogOptions.before_send({ event: 'business_saved', properties: {} });
   assert.equal(event.properties.app_environment, 'preview');
+});
+
+test('PostHog recorder starts only on masked discovery screens and stops before private routes',()=>{
+ const runtime=loadTelemetry();runtime.api.initializeTelemetry();
+ assert.equal(runtime.sentryOptions.replaysSessionSampleRate,0);assert.equal(runtime.sentryOptions.replaysOnErrorSampleRate,0);
+ assert.equal(runtime.sentryOptions.integrations([{name:'MobileReplay'}]).length,0);
+ const replay=runtime.posthogOptions.sessionReplayConfig;assert.equal(replay.maskAllTextInputs,true);assert.equal(replay.maskAllImages,true);assert.equal(replay.captureLog,false);assert.equal(replay.captureNetworkTelemetry,false);
+ runtime.api.trackScreen('(tabs)/catalog');assert.ok(runtime.replayCalls.includes('start'));
+ runtime.api.trackScreen('chat/[id]');assert.equal(runtime.replayCalls.at(-1),'stop');
+ runtime.api.trackScreen('(tabs)/catalog');assert.equal(runtime.replayCalls.at(-1),'start');
+ runtime.api.trackScreen('unknown-private');assert.equal(runtime.replayCalls.at(-1),'stop');
+ runtime.api.captureAppError(new Error('private@example.test bank details'),'chat.send');
+ assert.deepEqual(runtime.calls.filter(([name])=>name==='posthog.exception'),[['posthog.exception','Application operation failed',{operation:'chat.send'}]]);
+});
+
+
+test('device metadata is bounded and selected home state clears across identities', () => {
+  const r = loadTelemetry();
+  r.api.initializeTelemetry();
+  const props = r.posthogOptions.customAppProperties({ $app_build: '57', $os_name: 'Android' });
+  r.api.setTelemetryUser(USER_A, null, 'Lagos');
+  r.api.trackEvent('business_saved');
+  assert.equal(r.eventProperties.at(-1).home_state, 'Lagos');
+  const scrub = (extra = {}) => r.posthogOptions.before_send({ event: '$screen', properties: {
+    ...props, ...r.eventProperties.at(-1), $screen_name: '/(tabs)', $is_identified: true, ...extra,
+  } });
+  assert.equal(scrub().properties.app_platform, 'android');
+  assert.equal(scrub().properties.device_model, 'Pixel 8');
+  assert.equal(scrub().properties.device_type, 'phone');
+  assert.equal(scrub().properties.home_state, 'Lagos');
+  assert.equal(scrub({ home_state: 'Nassarawa' }).properties.home_state, 'Nasarawa');
+  assert.equal(scrub({ home_state: 'private address', device_model: 'private@example.com' }).properties.home_state, undefined);
+  assert.equal(scrub({ device_model: 'private@example.com' }).properties.device_model, undefined);
+  assert.equal(scrub({ $is_identified: false }).properties.home_state, undefined);
+  r.api.setTelemetryUser(USER_B);
+  r.api.trackEvent('business_saved');
+  assert.equal(r.eventProperties.at(-1).home_state, null);
+  r.api.setTelemetryUser(USER_B, null, 'Ogun');
+  r.api.trackScreen('(tabs)');
+  assert.equal(r.eventProperties.at(-1).home_state, 'Ogun');
+  r.api.setTelemetryUser(null, null, 'Ogun');
+  r.api.trackEvent('business_saved');
+  assert.equal(r.eventProperties.at(-1).home_state, null);
+});
+
+test('bounded navigation/actions/lifecycle breadcrumbs survive sanitization and clear on account changes', () => {
+  const r = loadTelemetry(); r.api.initializeTelemetry(); r.api.setTelemetryUser(USER_A);
+  r.api.trackScreen('marketplace/[id]'); r.api.trackEvent('ticket_checkout_started');
+  r.api.trackAppState('background'); r.api.reportRecoveryRequested();
+  assert.deepEqual(r.breadcrumbs.map(b => b.category), ['app.navigation', 'app.action', 'app.lifecycle', 'app.recovery']);
+  const safe = r.sentryOptions.beforeSend({ breadcrumbs: [...r.breadcrumbs, {category:'fetch',message:'private',data:{token:'private'}}],
+    tags: {screen:'/marketplace/[id]',app_state:'background',private:'private'},
+    exception:{values:[{type:'TypeError',value:"Cannot read properties of undefined (reading 'private')",mechanism:{handled:false,type:'generic'}}]} });
+  assert.equal(safe.breadcrumbs.length,4);
+  assert.equal(safe.tags.screen,'/marketplace/[id]');
+  assert.ok(!JSON.stringify(safe).includes('private'));
+  const metric = r.capturedEvents.find(e => e.event === 'app_error');
+  assert.equal(metric.properties.error_category,'Undefined property access');
+  assert.equal(metric.properties.handled,false);
+  r.api.setTelemetryUser(USER_B); assert.equal(r.breadcrumbs.length,0);
+  r.api.trackScreen('map'); r.api.trackScreen('chat/private');
+  assert.deepEqual(r.calls.filter(c=>c[0]==='tag').at(-1), ['tag','screen','unknown']);
+});
+
+test('launch, confirmed previous native crash, and memory pressure are counted without duplicate startup or warning bursts', async () => {
+  const r=loadTelemetry({crashedLastRun:true}); r.api.initializeTelemetry();
+  r.api.startAppDiagnostics(); r.api.startAppDiagnostics();
+  r.api.reportMemoryWarning(); r.api.reportMemoryWarning();
+  await new Promise(resolve=>setImmediate(resolve));
+  for (const event of ['app_started','app_previous_native_crash','app_memory_warning']) {
+    assert.equal(r.capturedEvents.filter(e=>e.event===event).length,1);
+  }
+  const noCrash=loadTelemetry({crashedLastRun:null}); noCrash.api.initializeTelemetry();noCrash.api.startAppDiagnostics();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(!noCrash.capturedEvents.some(e=>e.event==='app_previous_native_crash'));
+});
+
+test('native hardware/build facts remain diagnostic while names, IDs, addresses and extra data are dropped', () => {
+  const r=loadTelemetry();r.api.initializeTelemetry();
+  const safe=r.sentryOptions.beforeSend({contexts:{device:{model:'TECNO KG7h',arch:'arm64',memory_size:4000,free_memory:100,low_memory:true,name:'private',id:'private'},app:{app_version:'1.0.0',app_build:'42',in_foreground:true,app_name:'private'},location:{address:'private'}},tags:{screen:'/map',app_state:'active'}});
+  assert.equal(safe.contexts.device.model,'TECNO KG7h');
+  assert.equal(safe.contexts.device.low_memory,true);
+  assert.equal(safe.contexts.app.app_build,'42');
+  assert.ok(!JSON.stringify(safe).includes('private'));
+  const payload=r.posthogOptions.before_send({event:'app_error',properties:{screen:'/map',handled:false,error_type:'TypeError',error_category:'Undefined property access',private:'private'}});
+  assert.equal(payload.properties.screen,'/map');assert.equal(payload.properties.handled,false);
+  assert.ok(!JSON.stringify(payload).includes('private'));
+});
+
+test('OAuth diagnostics allow only fixed provider stages and exclude arbitrary payloads', () => {
+  const { api, breadcrumbs } = loadTelemetry();
+  api.initializeTelemetry();
+  api.recordAuthDiagnostic('google', 'callback_validation');
+  assert.deepEqual(
+    breadcrumbs.map(({ category, message }) => ({ category, message })),
+    [{ category: 'app.auth', message: 'google.callback_validation' }]
+  );
 });

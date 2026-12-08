@@ -11,11 +11,12 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useUnistyles } from 'react-native-unistyles';
 import ImagePicker from 'react-native-image-crop-picker';
 import {
   CommunityService,
+  Community,
   CommunityPost,
   CommunityComment,
 } from '@/lib/communities/community-service';
@@ -27,6 +28,7 @@ import { communityScreenStyles as s } from './community-screen-styles';
 
 export function CommunityComposer({
   communityId,
+  communityType,
   post,
   comment,
   replyTo,
@@ -35,6 +37,7 @@ export function CommunityComposer({
   onSaved,
 }: {
   communityId: string;
+  communityType?: Community['type'];
   post?: CommunityPost;
   comment?: CommunityComment;
   replyTo?: string;
@@ -176,7 +179,11 @@ export function CommunityComposer({
         if (!busy) onClose();
       }}
     >
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.DARK }}>
+      <SafeAreaProvider>
+        <SafeAreaView
+          edges={['top', 'bottom']}
+          style={{ flex: 1, backgroundColor: theme.colors.DARK }}
+        >
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -219,7 +226,7 @@ export function CommunityComposer({
               />
               <View style={s.authorCopy}>
                 <Text style={s.authorName}>{profile?.name || 'You'}</Text>
-                <Text style={s.caption}>Posting to your community</Text>
+                <Text style={s.caption}>Posting to your {communityType === 'interest' ? 'club' : 'community'}</Text>
               </View>
             </View>
             <TextInput
@@ -255,7 +262,7 @@ export function CommunityComposer({
                   onPress={() => pick('photo')}
                   style={[s.button, s.postAction, { paddingHorizontal: 14 }]}
                 >
-                  <ImageSquare size={19} color={theme.colors.G} />
+                  <ImageSquare size={19} color={theme.colors.ACTION} />
                   <Text style={s.buttonLabel}>Photos</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -264,12 +271,12 @@ export function CommunityComposer({
                   onPress={() => pick('video')}
                   style={[s.button, s.postAction, { paddingHorizontal: 14 }]}
                 >
-                  <VideoCamera size={19} color={theme.colors.G} />
+                  <VideoCamera size={19} color={theme.colors.ACTION} />
                   <Text style={s.buttonLabel}>Videos</Text>
                 </TouchableOpacity>
               </View>
             )}
-            {picking && <ActivityIndicator color={theme.colors.G} />}
+            {picking && <ActivityIndicator color={theme.colors.ACTION} />}
             {keepImages.map((url, index) => (
               <TouchableOpacity
                 key={url}
@@ -325,7 +332,7 @@ export function CommunityComposer({
               onPress={() => setShowMentions(!showMentions)}
               style={[s.postAction, { gap: 8 }]}
             >
-              <At size={19} color={theme.colors.G} />
+              <At size={19} color={theme.colors.ACTION} />
               <Text style={s.buttonLabel}>
                 Mention members{mentions.length ? ` · ${mentions.length} selected` : ''}
               </Text>
@@ -372,7 +379,7 @@ export function CommunityComposer({
             <View style={[s.overview, { marginBottom: 0 }]}>
               <Text style={s.caption}>
                 Posts and replies are reviewed before publishing. You can track pending submissions
-                in the community. Videos may need a moderator’s review.
+                in the {communityType === 'interest' ? 'club' : 'community'}. Videos may need a moderator’s review.
               </Text>
             </View>
           </ScrollView>
@@ -415,7 +422,8 @@ export function CommunityComposer({
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
-      </SafeAreaView>
+        </SafeAreaView>
+      </SafeAreaProvider>
     </Modal>
   );
 }

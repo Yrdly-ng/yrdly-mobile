@@ -1,9 +1,12 @@
-import { checkActiveSession, endRevokedSession } from './session-policy';
+import { checkActiveSession,endRevokedSession } from './session-policy';
 import { supabase } from '../supabase/supabase';
 import { User } from '@supabase/supabase-js';
-import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri } from 'expo-auth-session';
+import { Platform } from 'react-native';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
+import { captureAppError,recordAuthDiagnostic,trackAccountCreated } from '../telemetry';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -33,6 +36,7 @@ export interface AuthUser {
   blocked_users?: string[];
   interests?: string[];
   share_location?: boolean;
+  nearby_enabled?: boolean;
   notification_settings?: {
     friendRequests: boolean;
     messages: boolean;
@@ -118,6 +122,7 @@ export class AuthService {
         };
       }
 
+      if (data.user) trackAccountCreated(data.user.id, 'email');
       return { user: data.user, session: data.session, error: null };
     } catch (error) {
       console.error('Sign up error:', error);
@@ -170,67 +175,117 @@ export class AuthService {
     }
   }
 
-  // Sign in with Google
-  static async signInWithGoogle() {
+  private static async signInWithProvider(provider: 'google' | 'apple') {
+    let stage:
+      | 'oauth_request'
+      | 'browser_session'
+      | 'callback_validation'
+      | 'session_exchange'
+      | 'session_validation' = 'oauth_request';
+    const diagnosticProvider = provider;
+    recordAuthDiagnostic(provider, 'started');
     try {
       const redirectTo = this.getRedirectUrl();
       const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo,
-          skipBrowserRedirect: true, // Prevents default web redirect, required for native
-        },
+        provider,
+        options: { redirectTo, skipBrowserRedirect: true },
       });
-
       if (error) throw error;
+      if (!data?.url) throw new Error('Unable to start sign-in. Please try again.');
+      recordAuthDiagnostic(provider, 'oauth_request');
 
-      if (data?.url) {
-        // Opens the secure native browser to complete OAuth
-        // Force Chrome on Android to bypass buggy app interceptors (like OPay/EaseMoni)
-        const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo, {
-          browserPackage: 'com.android.chrome',
-        });
-
-        if (result.type === 'success' && result.url) {
-          // If Supabase uses PKCE flow (default in v2), extract code:
-          const urlParams = new URLSearchParams(result.url.split('?')[1] || '');
-          const code = urlParams.get('code');
-          if (code) {
-            await supabase.auth.exchangeCodeForSession(code);
-          } else {
-            // If Implicit flow (hash), extract token:
-            const hashParams = new URLSearchParams(result.url.split('#')[1] || '');
-            const access_token = hashParams.get('access_token');
-            const refresh_token = hashParams.get('refresh_token');
-            if (access_token && refresh_token) {
-              await supabase.auth.setSession({ access_token, refresh_token });
-            }
-          }
-        }
+      stage = 'browser_session';
+      // Let Android resolve the user's available Custom Tabs browser. Hard-coding
+      // com.android.chrome makes OAuth fail immediately on devices without Chrome
+      // (or where Chrome is disabled), before the user ever sees Google's page.
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      recordAuthDiagnostic(provider, 'browser_session');
+      if (result.type === 'cancel' || result.type === 'dismiss') {
+        recordAuthDiagnostic(provider, 'cancelled');
+        return { data: null, error: null };
+      }
+      if (result.type !== 'success' || !result.url) {
+        throw new Error('Sign-in did not finish. Please try again.');
       }
 
-      return { data, error: null };
+      stage = 'callback_validation';
+      if (result.url.split(/[?#]/)[0] !== redirectTo.split(/[?#]/)[0]) {
+        throw new Error('Unexpected sign-in callback. Please try again.');
+      }
+      const callback = new URL(result.url);
+      const query = callback.searchParams;
+      const hash = new URLSearchParams(callback.hash.slice(1));
+      if (query.has('error') || hash.has('error')) {
+        throw new Error('Sign-in was not approved. Please try again.');
+      }
+      const code = query.get('code');
+      const access_token = hash.get('access_token');
+      const refresh_token = hash.get('refresh_token');
+      if (!code && !(access_token && refresh_token)) {
+        throw new Error('Sign-in callback was incomplete. Please try again.');
+      }
+      recordAuthDiagnostic(provider, 'callback_validation');
+
+      stage = 'session_exchange';
+      const sessionResult = code
+        ? await supabase.auth.exchangeCodeForSession(code)
+        : await supabase.auth.setSession({ access_token: access_token!, refresh_token: refresh_token! });
+      if (sessionResult.error) throw sessionResult.error;
+      recordAuthDiagnostic(provider, 'session_exchange');
+
+      stage = 'session_validation';
+      if (!sessionResult.data.session) throw new Error('Unable to create a sign-in session.');
+      this.trackRecentProviderSignup(sessionResult.data.session.user, provider);
+      recordAuthDiagnostic(provider, 'session_validation');
+      recordAuthDiagnostic(provider, 'completed');
+      return { data: sessionResult.data, error: null };
     } catch (error) {
-      console.error('Google sign in error:', error);
+      const failedStage = stage;
+      recordAuthDiagnostic(diagnosticProvider, `${failedStage}_failed` as
+        | 'oauth_request_failed'
+        | 'browser_session_failed'
+        | 'callback_validation_failed'
+        | 'session_exchange_failed'
+        | 'session_validation_failed');
+      captureAppError(error, `auth.${diagnosticProvider}.oauth`);
+      // Never log callback URLs, authorization codes, tokens, email addresses, or raw provider payloads.
       return { data: null, error };
     }
   }
 
-  // Sign in with Apple
-  static async signInWithApple() {
-    try {
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'apple',
-        options: {
-          redirectTo: this.getRedirectUrl(),
-        },
-      });
+  private static trackRecentProviderSignup(user: User, provider: 'google' | 'apple'): void {
+    if (user.app_metadata?.provider !== provider) return;
+    const createdAgo = Date.now() - Date.parse(user.created_at);
+    if (!Number.isFinite(createdAgo) || createdAgo < -60_000 || createdAgo > 600_000) return;
+    trackAccountCreated(user.id, provider);
+  }
 
-      if (error) throw error;
-      return { data, error: null };
-    } catch (error) {
-      console.error('Apple sign in error:', error);
-      return { data: null, error };
+  static signInWithGoogle() {
+    return this.signInWithProvider('google');
+  }
+
+  static async signInWithApple() {
+    if (Platform.OS !== 'ios') return this.signInWithProvider('apple');
+    try {
+      if (!await AppleAuthentication.isAvailableAsync()) throw new Error('Apple sign-in is unavailable on this device.');
+      const nonce = Crypto.randomUUID();
+      const hashed = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, nonce);
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
+        nonce: hashed,
+      });
+      if (!credential.identityToken) throw new Error('Apple did not return an identity token.');
+      const result = await supabase.auth.signInWithIdToken({provider:'apple', token:credential.identityToken, nonce});
+      if (result.error) throw result.error;
+      if (!result.data.session) throw new Error('Unable to create an Apple sign-in session.');
+      if (result.data.user) this.trackRecentProviderSignup(result.data.user, 'apple');
+      const name = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(' ');
+      // Apple supplies the name only on first approval. Profile metadata is not authorization.
+      if (name) await supabase.auth.updateUser({data:{full_name:name,name}}).catch(() => undefined);
+      return {data:result.data,error:null};
+    } catch (error: any) {
+      if (error?.code === 'ERR_REQUEST_CANCELED') return {data:null,error:null};
+      return {data:null,error};
     }
   }
 

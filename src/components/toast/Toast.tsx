@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
+import { FLOATING_TAB_BAR_HEIGHT } from '../navigation/FloatingTabBar';
 import { Text, Pressable } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -182,7 +183,10 @@ export function Toast({
   });
 
   const edgePositionStyle =
-    toast.position === 'top' ? { top: insets.top + 16 } : { bottom: insets.bottom + 16 };
+    toast.position === 'top'
+      ? { top: insets.top + 16 }
+      : // Above the floating tab bar, so a toast never covers navigation or Post.
+        { bottom: Math.max(insets.bottom, 12) + FLOATING_TAB_BAR_HEIGHT + 12 };
 
   return (
     <GestureDetector gesture={pan}>

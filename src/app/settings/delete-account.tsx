@@ -20,7 +20,7 @@ export default function DeleteAccountScreen() {
 
     Alert.alert(
       'Are you absolutely sure?',
-      'This action cannot be undone. All your data, messages, posts, and transactions will be permanently deleted.',
+      'Your account will be suspended immediately. Personal data will be erased or anonymised after checks for outstanding financial, safety and legal obligations. Some records may be retained in pseudonymised form. Completed deletion cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -29,17 +29,15 @@ export default function DeleteAccountScreen() {
           onPress: async () => {
             setLoading(true);
             try {
-              // Mark the user profile as delete_requested
-              const { error } = await supabase
-                .from('users')
-                .update({ delete_requested: true, delete_requested_at: new Date().toISOString() })
-                .eq('id', user.id);
+              const { error } = await supabase.functions.invoke('process-account-deletion', {
+                body: { action: 'request' },
+              });
 
               if (error) throw error;
 
               Alert.alert(
                 'Request Submitted',
-                'Your account deletion request has been submitted. You will be signed out now. The process will complete within 30 days.',
+                'Your account deletion request has been submitted. You will be signed out now. Our team will review outstanding obligations before completing erasure. Some required records may be retained in pseudonymised form.',
                 [
                   {
                     text: 'OK',
@@ -76,12 +74,15 @@ export default function DeleteAccountScreen() {
           </View>
           <Text style={s.warningTitle}>Warning</Text>
           <Text style={s.warningText}>
-            Submitting an account deletion request will schedule your account and all associated
-            data (posts, messages, transaction history) to be permanently deleted from our servers.
+            Request deletion of your account and associated personal data, including your posts,
+            messages and uploaded media. Some financial, security and legally required records may
+            be retained as described in our Privacy Policy.
           </Text>
           <Text style={s.warningText}>
-            This action is irreversible. For security reasons, the deletion process may take up to
-            30 days to complete, but you will lose access to your account immediately.
+            Your account access is suspended immediately after submitting this request. Our team
+            will review outstanding payments, bookings, business ownership and required records
+            before completing erasure. Some financial, safety and legally required records may be
+            retained in a pseudonymised form. Completed deletion is irreversible.
           </Text>
         </View>
 

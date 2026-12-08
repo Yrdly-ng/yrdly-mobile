@@ -6,5 +6,10 @@ module.exports = function (api) {
       ['react-native-unistyles/plugin', { root: './src' }],
       'react-native-reanimated/plugin'
     ],
+    env: {
+      production: {
+        plugins: ['./babel/strip-console'],
+      },
+    },
   };
 };

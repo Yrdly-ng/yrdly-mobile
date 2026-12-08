@@ -217,7 +217,7 @@ export default function CommunityPostDetailScreen() {
         </View>
       </View>
       {loading ? (
-        <ActivityIndicator color={theme.colors.G} style={{ marginTop: 50 }} />
+        <ActivityIndicator color={theme.colors.ACTION} style={{ marginTop: 50 }} />
       ) : !post ? (
         <View style={{ padding: 24, gap: 12 }}>
           <Text style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 18 }}>

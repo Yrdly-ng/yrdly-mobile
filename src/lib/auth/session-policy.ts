@@ -1,4 +1,4 @@
-import { AppState, Alert } from 'react-native';
+import { AppState,Alert } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { supabase } from '../supabase/supabase';
 import { localCache } from '../offline/local-cache';

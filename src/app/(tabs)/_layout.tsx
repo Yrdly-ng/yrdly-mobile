@@ -1,28 +1,24 @@
-import { StyleSheet, useUnistyles, UnistylesRuntime } from 'react-native-unistyles';
-import { Tabs, useRouter } from 'expo-router';
-import { View, Platform, Text, TouchableOpacity, Alert, AppState } from 'react-native';
-import { Plus } from 'phosphor-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet,useUnistyles,UnistylesRuntime } from 'react-native-unistyles';
+import { Tabs,useRouter } from 'expo-router';
+import { View,Platform,Text,TouchableOpacity,Alert,AppState } from 'react-native';
 import { useAppTheme } from '../../context/ThemeContext';
-import { HomeIcon, ExploreIcon, MessagesIcon, ProfileIcon } from '../../components/SvgIcons';
-import { useEffect, useRef, useState } from 'react';
+import { HomeIcon,ExploreIcon,MessagesIcon,ProfileIcon } from '../../components/SvgIcons';
+import { useEffect,useRef,useState } from 'react';
 import { BlurView } from 'expo-blur';
-import { PencilSimple, Storefront, CalendarBlank, WarningCircle, X } from 'phosphor-react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-  FadeIn,
-  FadeOut,
-  SlideInDown,
-  SlideOutDown,
+import { FloatingTabBar } from '../../components/navigation/FloatingTabBar';
+import { PencilSimple,Storefront,CalendarBlank,WarningCircle,X } from 'phosphor-react-native';
+import Animated,{
+useSharedValue,
+useAnimatedStyle,
+withSpring,FadeIn,
+FadeOut,
+SlideInDown,
+SlideOutDown
 } from 'react-native-reanimated';
 import { supabase } from '../../lib/supabase/supabase';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { useToast } from '../../components/toast';
 import { getActiveConversationId } from '../../lib/offline/active-chat-tracker';
-const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 
 /** Wraps any tab icon with a spring scale animation on focus */
 function TabIconWrapper({ focused, children }: { focused: boolean; children: React.ReactNode }) {
@@ -33,7 +29,7 @@ function TabIconWrapper({ focused, children }: { focused: boolean; children: Rea
 
   useEffect(() => {
     scale.value = focused
-      ? withSpring(1.22, { damping: 12, stiffness: 260 })
+      ? withSpring(1.06, { damping: 14, stiffness: 260 })
       : withSpring(1, { damping: 14, stiffness: 200 });
   }, [focused]);
 
@@ -41,40 +37,6 @@ function TabIconWrapper({ focused, children }: { focused: boolean; children: Rea
 
   return <Animated.View style={style}>{children}</Animated.View>;
 }
-
-/** Floating create button with spring press feedback */
-function FloatingCreateButton({ onPress }: { onPress: () => void }) {
-  const { theme } = useUnistyles();
-  const styles = sStylesheet;
-
-  const scale = useSharedValue(1);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  const handlePressIn = () => {
-    scale.value = withSpring(0.92, { damping: 15, stiffness: 300 });
-  };
-
-  const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 15, stiffness: 300 });
-  };
-
-  return (
-    <AnimatedTouchableOpacity
-      style={[styles.createButton, animatedStyle]}
-      onPress={onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      activeOpacity={0.9}
-    >
-      <Plus size={26} color={theme.colors.TEXT_PRIMARY} weight="bold" />
-    </AnimatedTouchableOpacity>
-  );
-}
-
-const TAB_BAR_HEIGHT = 64;
 
 function CreateMenuOverlay({
   visible,
@@ -182,7 +144,7 @@ function CreateMenuOverlay({
                 onPress={() => handleSelect(opt.route)}
               >
                 <View style={styles.optionIconWrap}>
-                  <opt.icon size={24} color={theme.colors.G} weight="regular" />
+                  <opt.icon size={24} color={theme.colors.ACTION} weight="regular" />
                 </View>
                 <View style={styles.optionTextWrap}>
                   <Text style={styles.optionTitle}>{opt.title}</Text>
@@ -205,7 +167,6 @@ export default function TabLayout() {
   const styles = sStylesheet;
 
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { isDarkMode } = useAppTheme();
   const { user, profile } = useAuth();
   const { showToast } = useToast();
@@ -367,45 +328,17 @@ export default function TabLayout() {
     };
   }, [user]);
 
-  const tabBarHeight = TAB_BAR_HEIGHT + insets.bottom;
-
   return (
     <View style={{ flex: 1 }}>
       <Tabs
         screenOptions={{
           headerShown: false,
-          tabBarShowLabel: true,
-          tabBarStyle: {
-            position: 'absolute',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            height: tabBarHeight,
-            backgroundColor: theme.colors.GLASS_BG,
-            borderTopWidth: 1,
-            borderTopColor: theme.colors.GLASS_BORDER,
-            paddingBottom: insets.bottom,
-            elevation: 0,
-          },
-          tabBarActiveTintColor: theme.colors.G,
-          tabBarInactiveTintColor: theme.colors.LABEL,
-          tabBarLabel: ({ focused, color }) => {
-            return (
-              <Text
-                style={{
-                  color,
-                  fontFamily: focused ? 'Inter-SemiBold' : 'Inter-Regular',
-                  fontSize: 10,
-                }}
-              >
-                {/* The label text is determined by the route title or passed down */}
-              </Text>
-            );
-          },
-          tabBarItemStyle: {
-            paddingTop: 8,
-          },
+          // A tab you are not looking at stops re-rendering until you come back to it,
+          // so a new message or like does not redraw the feed, catalog and profile at once.
+          freezeOnBlur: true,
         }}
+        // A floating pill (Home, Explore, Messages, Profile) and a separate Post button.
+        tabBar={(props) => <FloatingTabBar {...props} onPost={() => setShowCreateMenu(true)} />}
       >
         <Tabs.Screen
           name="index"
@@ -414,7 +347,7 @@ export default function TabLayout() {
             tabBarIcon: ({ color, focused }) => {
               return (
                 <TabIconWrapper focused={focused}>
-                  <HomeIcon color={focused ? theme.colors.G : color} size={26} filled={focused} />
+                  <HomeIcon color={focused ? theme.colors.ACTION : color} size={24} filled={focused} />
                 </TabIconWrapper>
               );
             },
@@ -428,8 +361,8 @@ export default function TabLayout() {
               return (
                 <TabIconWrapper focused={focused}>
                   <ExploreIcon
-                    color={focused ? theme.colors.G : color}
-                    size={26}
+                    color={focused ? theme.colors.ACTION : color}
+                    size={24}
                     filled={focused}
                   />
                 </TabIconWrapper>
@@ -437,34 +370,23 @@ export default function TabLayout() {
             },
           }}
         />
-        <Tabs.Screen
-          name="create"
-          options={{
-            title: 'Create',
-            tabBarItemStyle: {
-              // Push the item down so the circle floats above the bar
-              paddingTop: Platform.OS === 'ios' ? 0 : 4,
-            },
-            tabBarIcon: () => <FloatingCreateButton onPress={() => setShowCreateMenu(true)} />,
-          }}
-          listeners={{
-            tabPress: (e: any) => {
-              e.preventDefault();
-              setShowCreateMenu(true);
-            },
-          }}
-        />
+        {/* Keep the legacy route available for links and notifications, but not as a tab. */}
+        <Tabs.Screen name="community" options={{ href: null }} />
+        {/* Post is the round button beside the pill; it opens the create menu, not a screen. */}
+        <Tabs.Screen name="create" options={{ href: null }} />
         <Tabs.Screen
           name="messages"
           options={{
             title: 'Messages',
+            // Read by screen readers; the visible badge is drawn on the icon.
+            tabBarBadge: unreadMessages > 0 ? (unreadMessages > 99 ? '99+' : unreadMessages) : undefined,
             tabBarIcon: ({ color, focused }) => {
               return (
                 <TabIconWrapper focused={focused}>
                   <View>
                     <MessagesIcon
-                      color={focused ? theme.colors.G : color}
-                      size={26}
+                      color={focused ? theme.colors.ACTION : color}
+                      size={24}
                       filled={focused}
                     />
                     {unreadMessages > 0 && (
@@ -488,8 +410,8 @@ export default function TabLayout() {
               return (
                 <TabIconWrapper focused={focused}>
                   <ProfileIcon
-                    color={focused ? theme.colors.G : color}
-                    size={26}
+                    color={focused ? theme.colors.ACTION : color}
+                    size={24}
                     filled={focused}
                   />
                 </TabIconWrapper>
@@ -512,25 +434,11 @@ export default function TabLayout() {
 }
 
 const sStylesheet = StyleSheet.create((theme) => ({
-  createButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: theme.colors.G,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: Platform.OS === 'ios' ? 12 : 8,
-    shadowColor: theme.colors.G,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    elevation: 8,
-  },
   badge: {
     position: 'absolute',
     top: -4,
     right: -8,
-    backgroundColor: theme.colors.G,
+    backgroundColor: theme.colors.ACTION_FILL,
     minWidth: 16,
     height: 16,
     borderRadius: 8,
@@ -538,10 +446,10 @@ const sStylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
     paddingHorizontal: 3,
     borderWidth: 1.5,
-    borderColor: theme.colors.DARK,
+    borderColor: theme.colors.SURFACE_ALT,
   },
   badgeText: {
-    color: '#000',
+    color: '#FFFFFF',
     fontSize: 9,
     fontFamily: 'Outfit-ExtraBold',
   },
@@ -574,7 +482,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(130,219,126,0.1)',
+    backgroundColor: theme.colors.LIME_TINT,
     justifyContent: 'center',
     alignItems: 'center',
   },

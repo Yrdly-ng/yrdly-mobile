@@ -23,7 +23,22 @@ import { MARKETPLACE_CONSTANTS } from '../../../lib/shared/constants';
 import { api } from '../../../lib/network/api';
 
 type EscrowStatus =
-  'pending' | 'paid' | 'shipped' | 'delivered' | 'completed' | 'disputed' | 'cancelled';
+  'pending' | 'creating_escrow' | 'processing' | 'reconciling' | 'reconciliation_required' |
+  'paid' | 'funds_held' | 'shipped' | 'delivered' | 'completed' | 'disputed' | 'cancelled' | 'failed' | 'refunded';
+
+type TxItem = {
+  id: string;
+  title: string;
+  images: string[] | null;
+  price: number;
+  order_items?: Array<{
+    id: string;
+    product_title: string;
+    quantity: number;
+    unit_price: number;
+    line_total: number;
+  }>;
+};
 
 interface TxDetail {
   id: string;
@@ -42,7 +57,7 @@ interface TxDetail {
   seller_id: string;
   refund_amount?: number | null;
   disputes?: { id: string; status: string; created_at?: string }[];
-  item: { id: string; title: string; images: string[] | null; price: number } | null;
+  item: TxItem | null;
   buyer: { id: string; name: string; avatar_url: string | null } | null;
   seller: { id: string; name: string; avatar_url: string | null } | null;
 }
@@ -63,6 +78,13 @@ const getStatusMeta = (
   }
 
   const meta: Record<EscrowStatus, { label: string; color: string; bg: string; icon: string }> = {
+    creating_escrow: { label: 'Preparing Payment', color: colors.WARNING, bg: colors.SURFACE, icon: 'clock' },
+    processing: { label: 'Processing Payment', color: colors.WARNING, bg: colors.SURFACE, icon: 'clock' },
+    reconciling: { label: 'Confirming Payment', color: colors.WARNING, bg: colors.SURFACE, icon: 'clock' },
+    reconciliation_required: { label: 'Payment Under Review', color: colors.WARNING, bg: colors.SURFACE, icon: 'alert-circle' },
+    funds_held: { label: 'In Escrow', color: colors.G, bg: colors.SURFACE, icon: 'lock' },
+    failed: { label: 'Failed', color: isDarkMode ? '#E57373' : '#B71C1C', bg: colors.SURFACE, icon: 'x-circle' },
+    refunded: { label: 'Refunded', color: isDarkMode ? '#81D4FA' : '#0288D1', bg: colors.SURFACE, icon: 'rotate-ccw' },
     pending: {
       label: 'Awaiting Payment',
       color: colors.WARNING,
@@ -106,7 +128,9 @@ const getStatusMeta = (
       icon: 'x-circle',
     },
   };
-  return meta[status];
+  return Object.prototype.hasOwnProperty.call(meta, status)
+    ? meta[status]
+    : { label: 'Status Unavailable', color: isDarkMode ? '#E0E0E0' : '#757575', bg: colors.SURFACE, icon: 'help-circle' };
 };
 
 const TIMELINE_STEPS: { status: EscrowStatus; label: string; tsKey: keyof TxDetail }[] = [
@@ -214,56 +238,45 @@ export default function TransactionDetailScreen() {
   const fetchTx = useCallback(async () => {
     if (!id) return;
     try {
+      // Read the escrow row independently. The legacy embedded joins below used
+      // FK names that point to public_profile_data (not public_profiles), and
+      // item_id is polymorphic rather than a declared FK. PostgREST therefore
+      // rejected the entire row and the UI incorrectly reported "not found".
       const { data, error } = await supabase
         .from('escrow_transactions')
         .select(
-          `
-          id, item_id, item_type, amount, commission, seller_amount, status,
-          payment_provider, payluk_tx_ref,
-          created_at, paid_at, shipped_at, delivered_at, completed_at,
-          buyer_id, seller_id,
-          disputes:disputes!disputes_transaction_id_fkey(id, refund_amount, seller_amount, status, resolved_at, created_at),
-          post_item:posts(id, title, text, image_urls, image_url, price),
-          catalog_item:catalog_items(id, title, images, price),
-          buyer:public_profiles!escrow_transactions_buyer_id_fkey(id, name, avatar_url),
-          seller:public_profiles!escrow_transactions_seller_id_fkey(id, name, avatar_url)
-        `
+          'id, item_id, item_type, amount, commission, seller_amount, status, payment_provider, payluk_tx_ref, created_at, paid_at, shipped_at, delivered_at, completed_at, buyer_id, seller_id'
         )
         .eq('id', id)
-        .single();
+        .maybeSingle();
       if (error) throw error;
+      if (!data) throw new Error('Transaction not found');
 
-      const postItem = Array.isArray(data.post_item) ? data.post_item[0] : data.post_item;
-      const catalogItem = Array.isArray(data.catalog_item)
-        ? data.catalog_item[0]
-        : data.catalog_item;
-
-      let itemObj: { id: string; title: string; images: string[] | null; price: number } | null =
-        null;
-
-      if (postItem) {
-        const imgs = [
-          ...parseImageUrls(postItem.image_urls),
-          ...parseImageUrls(postItem.image_url),
-        ];
-        itemObj = {
-          id: postItem.id,
-          title: postItem.title || postItem.text || 'Item',
-          images: imgs.length > 0 ? imgs : null,
-          price: postItem.price,
-        };
-      } else if (catalogItem) {
-        const imgs = parseImageUrls(catalogItem.images);
-        itemObj = {
-          id: catalogItem.id,
-          title: catalogItem.title || 'Item',
-          images: imgs.length > 0 ? imgs : null,
-          price: catalogItem.price,
-        };
+      // Resolve related records separately so a missing optional item/profile
+      // never makes a real escrow transaction disappear from its detail page.
+      const [disputesResult, profilesResult] = await Promise.all([
+        supabase
+          .from('disputes')
+          .select('id, refund_amount, seller_amount, status, resolved_at, created_at')
+          .eq('transaction_id', data.id),
+        supabase
+          .from('public_profiles')
+          .select('id, name, avatar_url')
+          .in('id', [data.buyer_id, data.seller_id]),
+      ]);
+      const disputesList = disputesResult.error ? [] : (disputesResult.data ?? []);
+      const profileMap = new Map<string, any>();
+      for (const profile of (profilesResult.error ? [] : (profilesResult.data ?? []))) {
+        profileMap.set(profile.id, profile);
       }
 
-      // Fallback: If joined relationship returned null, fetch directly using item_id
-      if (!itemObj && data.item_id) {
+      // item_id is polymorphic, so resolve it directly against the correct
+      // source table below instead of relying on a PostgREST relationship.
+      let itemObj: TxItem | null =
+        null;
+
+      // Fetch the item independently using item_id
+      if (!itemObj && data.item_id && data.item_type !== 'business_order') {
         const isCatalog = data.item_type === 'catalog';
 
         if (isCatalog) {
@@ -340,11 +353,32 @@ export default function TransactionDetailScreen() {
         }
       }
 
-      const disputesList = Array.isArray(data.disputes)
-        ? data.disputes
-        : data.disputes
-          ? [data.disputes]
-          : [];
+      if (data.item_type === 'business_order') {
+        const { data: orderLines, error: orderLinesError } = await (supabase as any)
+          .from('business_order_items')
+          .select('id,product_title,product_image,quantity,unit_price,line_total')
+          .eq('order_id', data.item_id)
+          .order('created_at', { ascending: true });
+        if (orderLinesError) throw orderLinesError;
+        const { data: order } = await (supabase as any)
+          .from('business_orders')
+          .select('business_id')
+          .eq('id', data.item_id)
+          .maybeSingle();
+        const { data: business } = order
+          ? await supabase.from('businesses').select('name').eq('id', order.business_id).maybeSingle()
+          : { data: null };
+        const lines = orderLines || [];
+        itemObj = {
+          id: data.item_id,
+          title: business?.name ? `Order from ${business.name}` : 'Business order',
+          images: lines.map((line: any) => line.product_image).filter(Boolean),
+          price: data.amount,
+          order_items: lines,
+        };
+      }
+
+      // disputesList was loaded independently above; failures here are non-fatal.
       const resolvedDispute = disputesList
         .filter((d: any) => d.status === 'resolved' || (d.refund_amount && d.refund_amount > 0))
         .sort(
@@ -359,8 +393,8 @@ export default function TransactionDetailScreen() {
         item: itemObj,
         disputes: disputesList,
         refund_amount: refundAmount,
-        buyer: Array.isArray(data.buyer) ? (data.buyer[0] ?? null) : data.buyer,
-        seller: Array.isArray(data.seller) ? (data.seller[0] ?? null) : data.seller,
+        buyer: profileMap.get(data.buyer_id) ?? null,
+        seller: profileMap.get(data.seller_id) ?? null,
       } as TxDetail;
       setTx(normalised);
       // Run entrance after data is ready
@@ -461,13 +495,15 @@ export default function TransactionDetailScreen() {
           onPress: async () => {
             setActionLoading(true);
             try {
-              if (tx.payment_provider === 'payluk') {
-                await api.post('/api/payluk/claim-funds', { transactionId: tx.id });
-              } else {
-                await api.post(`/api/transactions/${tx.id}/claim`, {});
-              }
+              const result = tx.payment_provider === 'payluk'
+                ? await api.post<{ pending?: boolean; message?: string }>('/api/payluk/claim-funds', { transactionId: tx.id })
+                : await api.post<{ pending?: boolean; message?: string }>(`/api/transactions/${tx.id}/claim`, {});
               await fetchTx();
-              Alert.alert('✅ Claimed!', 'Your funds have been released to your wallet.');
+              if (result?.pending) {
+                Alert.alert('Claim Requested', result.message || 'Payluk is processing your claim. Funds will be marked released after the provider closes its 24-hour dispute window.');
+              } else {
+                Alert.alert('✅ Funds Released', 'The payment provider has confirmed that your funds are available in your wallet.');
+              }
             } catch (e: any) {
               const msg: string = e?.message ?? '';
               if (msg === 'CLAIM_RECORDED_FAILED') {
@@ -494,7 +530,7 @@ export default function TransactionDetailScreen() {
   if (loading || !tx) {
     return (
       <SafeAreaView style={stylesheet.center}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </SafeAreaView>
     );
   }
@@ -510,7 +546,7 @@ export default function TransactionDetailScreen() {
         : null;
 
   const canMarkSent = isSeller && tx.status === 'paid';
-  const canConfirmReceipt = isBuyer && (tx.status === 'shipped' || tx.status === 'delivered');
+  const canConfirmReceipt = isBuyer && ['paid', 'shipped', 'delivered'].includes(tx.status);
 
   // Claim funds: seller-only, after item is shipped and 48 hours have passed
   const shippedTime = tx.shipped_at ? new Date(tx.shipped_at).getTime() : 0;
@@ -647,11 +683,27 @@ export default function TransactionDetailScreen() {
               <Text style={[stylesheet.priceLabel, { color: theme.colors.LABEL }]}>
                 You'll receive
               </Text>
-              <Text style={[stylesheet.priceValue, { color: theme.colors.G }]}>
+              <Text style={[stylesheet.priceValue, { color: theme.colors.ACTION }]}>
                 {formatPrice(tx.seller_amount)}
               </Text>
             </View>
           )}
+
+          {tx.item?.order_items && tx.item.order_items.length > 0 && (
+            <View style={{ marginTop: 14, marginBottom: 4, padding: 12, borderRadius: 12, backgroundColor: theme.colors.DARK, gap: 8 }}>
+              <Text style={{ color: theme.colors.LABEL, fontFamily: 'Inter-SemiBold', fontSize: 11 }}>PRODUCTS IN THIS ORDER</Text>
+              {tx.item.order_items.map((line) => (
+                <View key={line.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: theme.colors.TEXT_PRIMARY, fontSize: 13 }}>{line.product_title}</Text>
+                    <Text style={{ color: theme.colors.MUTED, fontSize: 11 }}>{line.quantity} × {formatPrice(Number(line.unit_price))}</Text>
+                  </View>
+                  <Text style={{ color: theme.colors.TEXT_PRIMARY, fontFamily: 'Inter-SemiBold', fontSize: 13 }}>{formatPrice(Number(line.line_total))}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+
         </Animated.View>
 
         {/* Counterparty */}
@@ -680,7 +732,7 @@ export default function TransactionDetailScreen() {
                   { backgroundColor: theme.colors.SURFACE },
                 ]}
               >
-                <Text style={[stylesheet.avatarInitial, { color: theme.colors.G }]}>
+                <Text style={[stylesheet.avatarInitial, { color: theme.colors.ACTION }]}>
                   {counterparty?.name?.[0]?.toUpperCase() ?? '?'}
                 </Text>
               </View>
@@ -692,8 +744,8 @@ export default function TransactionDetailScreen() {
               style={[stylesheet.messageBtn, { borderColor: theme.colors.G }]}
               onPress={handleMessageCounterparty}
             >
-              <Feather name="message-circle" size={16} color={theme.colors.G} />
-              <Text style={[stylesheet.messageBtnText, { color: theme.colors.G }]}>Message</Text>
+              <Feather name="message-circle" size={16} color={theme.colors.ACTION} />
+              <Text style={[stylesheet.messageBtnText, { color: theme.colors.ACTION }]}>Message</Text>
             </TouchableOpacity>
           </View>
         </Animated.View>
@@ -791,7 +843,7 @@ export default function TransactionDetailScreen() {
             style={[stylesheet.card, { padding: 16 }]}
             onPress={() => router.push(`/disputes/${tx.disputes![0].id}` as any)}
           >
-            <Text style={{ color: theme.colors.G, fontWeight: '700' }}>View dispute history</Text>
+            <Text style={{ color: theme.colors.ACTION, fontWeight: '700' }}>View dispute history</Text>
           </TouchableOpacity>
         )}
 
@@ -812,11 +864,16 @@ export default function TransactionDetailScreen() {
               <>
                 <Feather name="box" size={20} color="#000" style={{ marginRight: 8 }} />
                 <Text style={[stylesheet.primaryActionText, { color: '#000' }]}>
-                  Mark Item as Sent
+                  Mark as Handed Over / Dispatched
                 </Text>
               </>
             )}
           </TouchableOpacity>
+        )}
+        {canMarkSent && (
+          <Text style={{ color: theme.colors.MUTED, fontSize: 12, textAlign: 'center', marginBottom: 12 }}>
+            For in-person orders, tap this after the buyer has the item. This starts the 48-hour buyer confirmation window.
+          </Text>
         )}
 
         {canConfirmReceipt && (
@@ -840,6 +897,11 @@ export default function TransactionDetailScreen() {
               </>
             )}
           </TouchableOpacity>
+        )}
+        {canConfirmReceipt && tx.status === 'paid' && (
+          <Text style={{ color: theme.colors.MUTED, fontSize: 12, textAlign: 'center', marginBottom: 12 }}>
+            Already received the item in person? You can confirm here even if the seller has not marked it as handed over. Only confirm after you have the item.
+          </Text>
         )}
 
         {canClaimFunds && (
@@ -901,8 +963,8 @@ export default function TransactionDetailScreen() {
             ]}
             onPress={() => router.push(`/transactions/${tx.id}/review` as any)}
           >
-            <Feather name="star" size={18} color={theme.colors.G} style={{ marginRight: 8 }} />
-            <Text style={[stylesheet.reviewActionText, { color: theme.colors.G }]}>
+            <Feather name="star" size={18} color={theme.colors.ACTION} style={{ marginRight: 8 }} />
+            <Text style={[stylesheet.reviewActionText, { color: theme.colors.ACTION }]}>
               Leave a Review
             </Text>
           </TouchableOpacity>

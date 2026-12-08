@@ -46,7 +46,7 @@ export default function InviteScreen() {
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.emptyState}>
           <View style={s.iconCircle}>
-            <Feather name="user-plus" size={32} color={theme.colors.G} />
+            <Feather name="user-plus" size={32} color={theme.colors.ACTION} />
           </View>
           <Text style={s.emptyTitle}>Grow Your Community</Text>
           <Text style={s.emptySub}>

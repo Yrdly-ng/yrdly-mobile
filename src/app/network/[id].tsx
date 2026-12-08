@@ -239,11 +239,14 @@ export default function NetworkScreen() {
           )}
         </View>
 
-        {!isCurrentUser && (
+        {!isCurrentUser && (() => {
+          // Only the owner of this network can remove their own followers.
+          const canRemove = activeTab === 'followers' && currentProfile?.id === id;
+          return (
           <TouchableOpacity
             style={[
               stylesheet.followBtn,
-              activeTab === 'followers'
+              canRemove
                 ? { backgroundColor: theme.colors.SURFACE, borderColor: theme.colors.GLASS_BORDER }
                 : {
                     backgroundColor: isFollowing ? 'rgba(130,219,126,0.1)' : theme.colors.SURFACE,
@@ -251,29 +254,29 @@ export default function NetworkScreen() {
                   },
             ]}
             onPress={() => {
-              if (activeTab === 'followers') {
+              if (canRemove) {
                 handleRemoveFollower(item.id);
               } else {
                 handleToggleFollow(item.id);
               }
             }}
-            disabled={actionLoading[item.id] || (activeTab === 'followers' && !isFollower)}
+            disabled={actionLoading[item.id] || (canRemove && !isFollower)}
           >
             {actionLoading[item.id] ? (
               <ActivityIndicator
                 size="small"
-                color={activeTab === 'followers' ? theme.colors.MUTED : theme.colors.G}
+                color={canRemove ? theme.colors.MUTED : theme.colors.G}
               />
             ) : (
               <Text
                 style={[
                   stylesheet.followBtnText,
-                  activeTab === 'followers'
+                  canRemove
                     ? { color: theme.colors.MUTED }
                     : { color: isFollowing ? theme.colors.G : theme.colors.TEXT_PRIMARY },
                 ]}
               >
-                {activeTab === 'followers'
+                {canRemove
                   ? isFollower
                     ? 'Remove'
                     : 'Removed'
@@ -283,7 +286,8 @@ export default function NetworkScreen() {
               </Text>
             )}
           </TouchableOpacity>
-        )}
+        );
+        })()}
       </TouchableOpacity>
     );
   };
@@ -320,7 +324,7 @@ export default function NetworkScreen() {
             style={[
               stylesheet.tabTxt,
               {
-                color: activeTab === 'followers' ? '#fff' : theme.colors.LABEL,
+                color: activeTab === 'followers' ? theme.colors.TEXT_PRIMARY : theme.colors.LABEL,
                 fontFamily: activeTab === 'followers' ? 'Outfit-Bold' : 'Outfit-Medium',
               },
             ]}
@@ -339,7 +343,7 @@ export default function NetworkScreen() {
             style={[
               stylesheet.tabTxt,
               {
-                color: activeTab === 'following' ? '#fff' : theme.colors.LABEL,
+                color: activeTab === 'following' ? theme.colors.TEXT_PRIMARY : theme.colors.LABEL,
                 fontFamily: activeTab === 'following' ? 'Outfit-Bold' : 'Outfit-Medium',
               },
             ]}
@@ -357,7 +361,7 @@ export default function NetworkScreen() {
 
       {loading ? (
         <View style={stylesheet.centerContainer}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : (
         <FlatList

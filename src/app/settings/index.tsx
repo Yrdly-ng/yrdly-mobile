@@ -1,8 +1,9 @@
-import { StyleSheet, useUnistyles, UnistylesRuntime } from 'react-native-unistyles';
+import { StyleSheet,useUnistyles,UnistylesRuntime } from 'react-native-unistyles';
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, Switch } from 'react-native';
+import { openPrivacyPolicy,openTerms } from '../../lib/legal';
+import { View,Text,ScrollView,TouchableOpacity,Alert,Switch } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons, Feather } from '@expo/vector-icons';
+import { Ionicons,Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { setStoredThemePreference } from '../../lib/theme-preference';
@@ -212,6 +213,12 @@ export default function SettingsScreen() {
           />
         </SettingSection>
 
+        <SettingSection title="Legal">
+          <SettingRow icon={<Feather name="file-text" size={16} color={theme.colors.TEXT_PRIMARY} />} label="Privacy Policy" onPress={() => { void openPrivacyPolicy().catch(() => Alert.alert('Unable to open link', 'Please visit app.yrdly.ng/legal/privacy.')); }} />
+          <SettingDivider />
+          <SettingRow icon={<Feather name="book" size={16} color={theme.colors.TEXT_PRIMARY} />} label="Terms of Service" onPress={() => { void openTerms().catch(() => Alert.alert('Unable to open link', 'Please visit app.yrdly.ng/legal/terms.')); }} />
+        </SettingSection>
+
         <SettingSection title="Preferences">
           <SettingRow
             icon={<Feather name="moon" size={16} color={theme.colors.TEXT_PRIMARY} />}
@@ -264,7 +271,7 @@ export default function SettingsScreen() {
           <View style={{ marginBottom: 24 }}>
             <View style={s.adminBanner}>
               <View style={s.adminBannerIcon}>
-                <Ionicons name="shield-checkmark" size={16} color={theme.colors.G} />
+                <Ionicons name="shield-checkmark" size={16} color={theme.colors.ACTION} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.adminBannerTitle}>Admin Portal</Text>
@@ -274,26 +281,12 @@ export default function SettingsScreen() {
                 <Text style={s.adminBadgeTxt}>ADMIN</Text>
               </View>
             </View>
-            <SettingSection title="Admin Tools">
+            <SettingSection title="Admin">
               <SettingRow
-                icon={<Feather name="inbox" size={16} color={theme.colors.TEXT_PRIMARY} />}
-                label="Dispute Resolution"
-                sub="Review and resolve marketplace disputes"
-                onPress={() => router.push('/(admin)/disputes' as any)}
-              />
-              <SettingDivider />
-              <SettingRow
-                icon={<Feather name="shield" size={16} color={theme.colors.TEXT_PRIMARY} />}
-                label="Moderation Queue"
-                sub="Review flagged content and users"
-                onPress={() => router.push('/(admin)/moderation' as any)}
-              />
-              <SettingDivider />
-              <SettingRow
-                icon={<Feather name="alert-triangle" size={16} color={theme.colors.TEXT_PRIMARY} />}
-                label="Safety Alerts"
-                sub="Create and manage community safety alerts"
-                onPress={() => router.push('/settings/safety' as any)}
+                icon={<Feather name="grid" size={16} color={theme.colors.TEXT_PRIMARY} />}
+                label="Admin dashboard"
+                sub="Reports, disputes, safety alerts, clubs and daily content"
+                onPress={() => router.push('/(admin)' as any)}
               />
             </SettingSection>
           </View>
@@ -406,7 +399,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  adminBannerTitle: { fontFamily: 'Outfit-Bold', fontSize: 14, color: theme.colors.G },
+  adminBannerTitle: { fontFamily: 'Outfit-Bold', fontSize: 14, color: theme.colors.ACTION },
   adminBannerSub: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.LABEL },
   adminBadge: {
     paddingHorizontal: 8,
@@ -419,7 +412,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
   adminBadgeTxt: {
     fontFamily: 'Inter-Bold',
     fontSize: 10,
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
     textTransform: 'uppercase',
     letterSpacing: 1,
   },

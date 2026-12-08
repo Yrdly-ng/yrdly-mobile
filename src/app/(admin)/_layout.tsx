@@ -18,13 +18,13 @@ export default function AdminLayout() {
           backgroundColor: theme.colors.DARK,
         }}
       >
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </View>
     );
   }
 
   // Redirect non-admins to the home tab
-  if (!profile || profile.role !== 'admin') {
+  if (!profile || (profile.role !== 'admin' && !profile.is_admin)) {
     return <Redirect href="/(tabs)" />;
   }
 

@@ -1,43 +1,43 @@
+import { mediaUrls } from '../../lib/media/media-urls';
 import { directionsHref } from '../../lib/location/directions';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import React, { useState, useEffect, useCallback } from 'react';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import { SafeAreaView,useSafeAreaInsets } from 'react-native-safe-area-context';
+import React,{ useState,useEffect,useCallback } from 'react';
+import { localCache } from '@/lib/offline/local-cache';
 import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
-  Dimensions,
-  Platform,
-  Share,
-  ActionSheetIOS,
-  Alert,
-  AppState,
-  DeviceEventEmitter,
+View,
+Text,
+ScrollView,
+TouchableOpacity,
+ActivityIndicator,
+Dimensions,
+Platform,
+Share,
+ActionSheetIOS,
+Alert,
+AppState,
+DeviceEventEmitter,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, {
-  useAnimatedScrollHandler,
-  useSharedValue,
-  useAnimatedStyle,
-  interpolate,
-  Extrapolation,
-  withSpring,
-  withSequence,
+import Animated,{
+useAnimatedScrollHandler,
+useSharedValue,
+useAnimatedStyle,
+interpolate,
+Extrapolation,
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import ImageViewing from 'react-native-image-viewing';
-import { VideoView, useVideoPlayer } from 'expo-video';
+import { VideoView,useVideoPlayer } from 'expo-video';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams,useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { supabase } from '../../lib/supabase/supabase';
 import { assertMarketplaceListingUnpaid } from '../../lib/marketplace/marketplace-listing-service';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
-import { Post, User } from '../../types';
-import { formatPrice, timeAgo } from '../../lib/shared/utils';
+import { Post,User } from '../../types';
+import { formatPrice } from '../../lib/shared/utils';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { Avatar } from '../../components/Avatar';
 import { useToast } from '../../components/toast';
@@ -91,9 +91,11 @@ function MarketplaceDetailContent() {
   const { showToast } = useToast();
   const isFocused = useIsFocused();
 
-  const [post, setPost] = useState<Post | null>(null);
-  const [postUser, setPostUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Open straight away with the listing the card already had (seller name and photo
+  // included); the full listing still loads below and replaces it.
+  const [post, setPost] = useState<Post | null>(() => (id ? localCache.getPost(id) : null));
+  const [postUser, setPostUser] = useState<User | null>(() => (post?.user as User | undefined) ?? null);
+  const [loading, setLoading] = useState(() => !post);
   useNotificationRouteAcknowledgement(!loading && !!post);
 
   // Gallery state
@@ -109,10 +111,7 @@ function MarketplaceDetailContent() {
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
 
   // Favourite state
-  const [isLiked, setIsLiked] = useState(false);
-  const [likeCount, setLikeCount] = useState(0);
   const [isBookmarked, setIsBookmarked] = useState(false);
-  const scaleValue = useSharedValue(1);
 
   const fetchPost = useCallback(async () => {
     if (!id) return;
@@ -142,9 +141,6 @@ function MarketplaceDetailContent() {
           .eq('is_sold', true);
 
         if (count !== null) setItemsSold(count);
-
-        setIsLiked(user ? (data.liked_by || []).includes(user.id) : false);
-        setLikeCount(data.liked_by?.length || 0);
 
         if (user) {
           const { data: bookmarkData } = await supabase
@@ -313,12 +309,17 @@ function MarketplaceDetailContent() {
           style: 'destructive',
           onPress: async () => {
             if (!user || !post) return;
-            await supabase.from('reports').insert({
-              reporter_id: user.id,
-              reported_post_id: post.id,
-              reason: 'Inappropriate content',
-            });
-            Alert.alert('Success', 'Item reported to admins.');
+            try {
+              const { error } = await supabase.from('reports').insert({
+                reporter_id: user.id,
+                reported_post_id: post.id,
+                reason: 'Inappropriate content',
+              });
+              if (error) throw error;
+              Alert.alert('Success', 'Item reported to admins.');
+            } catch {
+              Alert.alert('Error', 'Your report could not be submitted. Please try again.');
+            }
           },
         },
       ]);
@@ -388,47 +389,6 @@ function MarketplaceDetailContent() {
     }
   };
 
-  const handleToggleLike = async () => {
-    if (!post || !user) return;
-
-    // Animate heart
-    scaleValue.value = withSequence(
-      withSpring(1.3, { damping: 5, stiffness: 200 }),
-      withSpring(1, { damping: 5, stiffness: 200 })
-    );
-
-    const previousIsLiked = isLiked;
-    const previousLikeCount = likeCount;
-    const newLikedState = !previousIsLiked;
-
-    setIsLiked(newLikedState);
-    setLikeCount(newLikedState ? previousLikeCount + 1 : Math.max(0, previousLikeCount - 1));
-
-    try {
-      const { data, error } = await supabase.rpc('toggle_post_like', {
-        p_post_id: post.id,
-        p_user_id: user.id,
-      });
-
-      if (error) throw error;
-
-      if (data) {
-        setIsLiked(data.is_liked);
-        setLikeCount(data.likes_count);
-        const newLikedBy = (data.liked_by || []) as string[];
-        setPost((prev) => (prev ? { ...prev, liked_by: newLikedBy } : null));
-      }
-    } catch (error) {
-      setIsLiked(previousIsLiked);
-      setLikeCount(previousLikeCount);
-      console.error('Error toggling like:', error);
-    }
-  };
-
-  const animatedHeartStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scaleValue.value }],
-  }));
-
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler((event) => {
     scrollY.value = event.contentOffset.y;
@@ -448,7 +408,7 @@ function MarketplaceDetailContent() {
   if (loading) {
     return (
       <View style={[stylesheet.centerContainer, { backgroundColor: theme.colors.DARK }]}>
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </View>
     );
   }
@@ -484,15 +444,11 @@ function MarketplaceDetailContent() {
       </SafeAreaView>
     );
   }
-  const parsedImageUrls = Array.isArray(post.image_urls)
-    ? post.image_urls
-    : typeof post.image_urls === 'string'
-      ? JSON.parse(post.image_urls || '[]')
-      : [];
+  const parsedImageUrls = mediaUrls(post.image_urls);
   const imageUrls =
-    parsedImageUrls.length > 0 ? parsedImageUrls : post.image_url ? [post.image_url] : [];
+    parsedImageUrls.length > 0 ? parsedImageUrls : mediaUrls(post.image_url);
   const mediaItems = [];
-  if (post.video_urls?.[0]) mediaItems.push({ type: 'video', url: post.video_urls?.[0] });
+  for (const url of mediaUrls(post.video_urls)) mediaItems.push({ type: 'video', url });
   imageUrls.forEach((url: string) => mediaItems.push({ type: 'image', url }));
 
   const isOwner = user?.id === post.user_id;
@@ -519,9 +475,10 @@ function MarketplaceDetailContent() {
                   const index = Math.round(
                     e.nativeEvent.contentOffset.x / Dimensions.get('window').width
                   );
-                  setActiveScrollIndex(index);
+                  // Only when the photo changes: this screen is large to re-render per frame.
+                  if (index !== activeScrollIndex) setActiveScrollIndex(index);
                 }}
-                scrollEventThrottle={16}
+                scrollEventThrottle={32}
               >
                 {mediaItems.map((media, i) => {
                   return (
@@ -657,69 +614,37 @@ function MarketplaceDetailContent() {
         {/* Content Section */}
         <View style={{ paddingHorizontal: 20, paddingTop: 20, gap: 16 }}>
           <View>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                marginBottom: 8,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: 'Outfit-Bold',
-                  fontWeight: '800',
-                  fontSize: 22,
-                  color: theme.colors.TEXT_PRIMARY,
-                  flex: 1,
-                  lineHeight: 26,
-                }}
-              >
-                {post.title || post.text || 'Untitled'}
-              </Text>
-              {post.condition && (
-                <View
-                  style={{
-                    marginLeft: 12,
-                    paddingHorizontal: 10,
-                    paddingVertical: 4,
-                    borderRadius: 8,
-                    backgroundColor: theme.colors.SURFACE,
-                    borderWidth: 1,
-                    borderColor: theme.colors.GLASS_BORDER,
-                    flexShrink: 0,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: 'Inter-SemiBold',
-                      fontSize: 12,
-                      fontWeight: '600',
-                      color: theme.colors.MUTED,
-                    }}
-                  >
-                    {post.condition}
-                  </Text>
-                </View>
-              )}
-            </View>
+            {/* Price leads, then what it is, then condition and area */}
             <Text
               style={{
                 fontFamily: 'Outfit-Bold',
-                fontWeight: '800',
                 fontSize: 28,
-                color: post.is_sold ? theme.colors.LABEL : theme.colors.G,
+                lineHeight: 32,
+                color: post.is_sold ? theme.colors.LABEL : theme.colors.TEXT_PRIMARY,
               }}
             >
-              {post.is_sold ? 'SOLD' : post.price === 0 ? 'FREE' : formatPrice(post.price || 0)}
+              {post.is_sold ? 'Sold' : post.price === 0 ? 'Free' : formatPrice(post.price || 0)}
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+            <Text
+              style={{
+                fontFamily: 'Inter-SemiBold',
+                fontSize: 19,
+                lineHeight: 25,
+                color: theme.colors.TEXT_PRIMARY,
+                marginTop: 4,
+              }}
+            >
+              {post.title || post.text || 'Untitled'}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 6 }}>
+              {!!post.condition && (
+                <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: theme.colors.LABEL }}>
+                  {post.condition} ·
+                </Text>
+              )}
               <Ionicons name="location-outline" size={14} color={theme.colors.LABEL} />
-              <Text
-                style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.LABEL }}
-              >
-                {post.lga ? `${post.lga}, ` : ''}
-                {post.state || 'Location'}
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: theme.colors.LABEL }}>
+                {[post.lga, post.state].filter(Boolean).join(', ') || 'Area not set'}
               </Text>
             </View>
 
@@ -737,8 +662,8 @@ function MarketplaceDetailContent() {
                 gap: 8,
               }}
             >
-              <Ionicons name="navigate-outline" size={18} color={theme.colors.G} />
-              <Text style={{ color: theme.colors.G, fontWeight: '600' }}>Get directions</Text>
+              <Ionicons name="navigate-outline" size={18} color={theme.colors.ACTION} />
+              <Text style={{ color: theme.colors.ACTION, fontWeight: '600' }}>Get directions</Text>
             </TouchableOpacity>
           </View>
 
@@ -767,7 +692,7 @@ function MarketplaceDetailContent() {
                   justifyContent: 'center',
                 }}
               >
-                <Ionicons name="bag-check-outline" size={20} color={theme.colors.G} />
+                <Ionicons name="bag-check-outline" size={20} color={theme.colors.ACTION} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text
@@ -775,7 +700,7 @@ function MarketplaceDetailContent() {
                     fontFamily: 'Outfit-Bold',
                     fontWeight: '700',
                     fontSize: 13,
-                    color: theme.colors.G,
+                    color: theme.colors.ACTION,
                   }}
                 >
                   You are the seller of this listing
@@ -1022,7 +947,7 @@ function MarketplaceDetailContent() {
                   flex: 1,
                   height: 52,
                   borderRadius: 16,
-                  backgroundColor: post.is_sold ? 'rgba(255,92,92,0.1)' : 'rgba(130,219,126,0.1)',
+                  backgroundColor: post.is_sold ? 'rgba(255,92,92,0.1)' : theme.colors.LIME_TINT,
                   borderWidth: 1,
                   borderColor: post.is_sold ? 'rgba(255,92,92,0.3)' : 'rgba(130,219,126,0.3)',
                   alignItems: 'center',
@@ -1031,7 +956,7 @@ function MarketplaceDetailContent() {
               >
                 <Text
                   style={{
-                    color: post.is_sold ? '#FF5C5C' : theme.colors.G,
+                    color: post.is_sold ? '#FF5C5C' : theme.colors.ACTION,
                     fontFamily: 'Outfit-Bold',
                     fontWeight: '700',
                     fontSize: 15,
@@ -1056,20 +981,20 @@ function MarketplaceDetailContent() {
                 flex: 1,
                 height: 52,
                 borderRadius: 16,
-                backgroundColor: post.is_sold ? theme.colors.SURFACE : theme.colors.G,
+                backgroundColor: post.is_sold ? theme.colors.SURFACE : theme.colors.ACTION_FILL,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
               <Text
                 style={{
-                  color: post.is_sold ? theme.colors.LABEL : '#000',
+                  color: post.is_sold ? theme.colors.LABEL : '#FFFFFF',
                   fontFamily: 'Outfit-Bold',
                   fontWeight: '700',
                   fontSize: 16,
                 }}
               >
-                {post.is_sold ? 'Item Sold' : 'Buy Now'}
+                {post.is_sold ? 'Item sold' : 'Buy now'}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -1086,7 +1011,7 @@ function MarketplaceDetailContent() {
               }}
             >
               <Text style={{ color: theme.colors.MUTED, fontFamily: 'Inter-Medium', fontSize: 14 }}>
-                Message Seller
+                Message
               </Text>
             </TouchableOpacity>
           </>

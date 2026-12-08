@@ -194,6 +194,8 @@ test('disabled Maps routing preserves the existing native key and query', () => 
   assert.equal(adapter.outer.props.requestUrl, undefined);
   assert.equal(adapter.outer.props.query.key, 'public-test-only');
   assert.equal(adapter.outer.props.query.components, 'country:ng');
+  assert.equal(adapter.outer.props.listViewDisplayed, 'auto');
+  assert.equal(adapter.outer.props.minLength, 2);
 });
 
 test('Maps routing follows token refresh, logout and account switches without restoring stale sessions', async () => {
@@ -207,6 +209,8 @@ test('Maps routing follows token refresh, logout and account switches without re
   assert.equal(input.props.requestUrl.useOnPlatform, 'all');
   assert.equal(input.props.requestUrl.headers.Authorization, 'Bearer first-token');
   assert.equal(input.props.query.key, 'server-proxy');
+  assert.equal(input.props.listViewDisplayed, 'auto');
+  assert.equal(input.props.minLength, 2);
   assert.equal(input.props.textInputProps.editable, true);
   adapter.session('refreshed-token');
   input = adapter.render();
@@ -235,7 +239,8 @@ test('online status requires a fresh heartbeat and an online flag', () => {
   const now = Date.parse('2026-10-16T12:00:00.000Z');
   assert.equal(isUserOnline(true, new Date(now - 45_000).toISOString(), now), true);
   assert.equal(isUserOnline(false, new Date(now - 5_000).toISOString(), now), false);
-  assert.equal(isUserOnline(true, new Date(now - 91_000).toISOString(), now), false);
+  assert.equal(isUserOnline(true, new Date(now - 120_000).toISOString(), now), true);
+  assert.equal(isUserOnline(true, new Date(now - 150_001).toISOString(), now), false);
   assert.equal(isUserOnline(true, 'invalid timestamp', now), false);
   assert.equal(getUserActivityStatus(true, new Date(now - 45_000).toISOString(), now), 'active');
   assert.equal(getUserActivityStatus(false, new Date(now - 45_000).toISOString(), now), 'away');
@@ -402,6 +407,8 @@ test('WebView creates an SDK session with the token, buyer and server reference'
         input.onClose();
       },
     },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
   });
   assert.equal(initialized.publicKey, options.publicKey);
   assert.equal(payment.paymentToken, options.paymentToken);
@@ -437,6 +444,8 @@ test('SDK failures report an error without treating the checkout as paid', async
         throw Error('Provider detail');
       },
     },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
   });
   assert.equal(messages[0].type, 'payluk_error');
   assert.ok(!messages[0].message.includes('Provider detail'));

@@ -90,10 +90,15 @@ function fixture() {
     View: 'View',
     Text: 'Text',
     FlatList: 'FlatList',
+    FlashList: 'FlashList',
+    useTabBarClearance: () => 114,
+    PlaceGap: 'PlaceGap',
     TouchableOpacity: 'Button',
     ActivityIndicator: 'Spinner',
     CategoryDropdown: 'CategoryDropdown',
+    DiscoveryCategoryChips: 'DiscoveryCategoryChips',
     Ionicons: 'Icon',
+    CategoryIcon: 'CategoryIcon',
     BusinessImage: 'BusinessImage',
     VerifiedBadge: 'VerifiedBadge',
     console: { error() {} },
@@ -156,7 +161,7 @@ const text = (tree) =>
     : tree && typeof tree === 'object'
       ? text(tree.props?.children)
       : String(tree ?? '');
-const findList = (tree) => nodes(tree).find((node) => node.type === 'FlatList');
+const findList = (tree) => nodes(tree).find((node) => node.type === 'FlashList');
 test('directory lists approved active local businesses and preserves actual storefront navigation', async () => {
   const app = fixture();
   app.render('shop');
@@ -194,9 +199,13 @@ test('category changes keep a working recovery action and channels do not collid
   const app = fixture();
   let tree = app.render();
   const first = await app.focus();
-  nodes(tree)
-    .find((node) => node.type === 'CategoryDropdown')
-    .props.setCategory('Beauty & Salon');
+  const list = findList(tree);
+  assert.match(text(list.props.ListHeaderComponent), /Good things\. Close to home\./);
+  assert.equal(list.props.stickyHeaderIndices, undefined);
+  assert.doesNotMatch(text(tree), /Good things\. Close to home\./);
+  nodes(list.props.ListHeaderComponent)
+    .find((node) => node.type === 'DiscoveryCategoryChips')
+    .props.onSelect('Beauty & Salon');
   app.render();
   const second = await app.focus();
   assert.ok(

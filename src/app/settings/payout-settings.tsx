@@ -16,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '../../lib/network/api';
+import { filterBanks } from '../../lib/payments/bank-search';
 import { BankLogo } from '../../components/payments/BankLogo';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
 
@@ -35,6 +36,8 @@ export default function PayoutSettingsScreen() {
 
   const [banks, setBanks] = useState<any[]>([]);
   const [bankSearch, setBankSearch] = useState('');
+  const [banksLoading, setBanksLoading] = useState(true);
+  const [banksError, setBanksError] = useState(false);
   const [selectedBank, setSelectedBank] = useState<any>(null);
 
   const [accountNumber, setAccountNumber] = useState('');
@@ -60,13 +63,17 @@ export default function PayoutSettingsScreen() {
   }, []);
 
   const fetchBanks = useCallback(async () => {
+    setBanksLoading(true);
+    setBanksError(false);
     try {
       const data = await api.get('/api/seller/banks');
-      if (data.success) {
-        setBanks(data.banks);
-      }
+      if (!data.success || !Array.isArray(data.banks)) throw new Error('Bank list unavailable');
+      setBanks(data.banks);
     } catch (e) {
       console.error(e);
+      setBanksError(true);
+    } finally {
+      setBanksLoading(false);
     }
   }, []);
 
@@ -148,7 +155,7 @@ export default function PayoutSettingsScreen() {
           </TouchableOpacity>
         </View>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       </SafeAreaView>
     );
@@ -187,7 +194,7 @@ export default function PayoutSettingsScreen() {
             <Text style={s.activeBankHolder}>{existingBank.accountName}</Text>
             {existingBank.isVerified && (
               <View style={s.verifiedRow}>
-                <Feather name="check-circle" size={14} color={theme.colors.G} />
+                <Feather name="check-circle" size={14} color={theme.colors.ACTION} />
                 <Text style={s.verifiedTxt}>Verified by Payluk</Text>
               </View>
             )}
@@ -201,9 +208,7 @@ export default function PayoutSettingsScreen() {
     );
   }
 
-  const filteredBanks = banks.filter((b) =>
-    b.name.toLowerCase().includes(bankSearch.toLowerCase())
-  );
+  const filteredBanks = filterBanks(banks, bankSearch);
 
   return (
     <SafeAreaView style={s.root} edges={['top', 'bottom']}>
@@ -241,12 +246,57 @@ export default function PayoutSettingsScreen() {
               value={bankSearch}
               onChangeText={setBankSearch}
               placeholder="Search banks…"
+              accessibilityLabel="Search banks"
+              autoCapitalize="none"
+              autoCorrect={false}
               placeholderTextColor={theme.colors.LABEL}
             />
           </View>
 
           <FlatList
-            data={filteredBanks}
+            data={banksLoading || banksError ? [] : filteredBanks}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            ListEmptyComponent={
+              <View style={{ padding: 20 }}>
+                {banksLoading ? (
+                  <ActivityIndicator
+                    accessibilityLabel="Loading banks"
+                    color={theme.colors.TEXT_PRIMARY}
+                  />
+                ) : banksError ? (
+                  <View>
+                    <Text accessibilityRole="alert" style={{ color: theme.colors.TEXT_PRIMARY }}>
+                      Could not load banks. Please try again.
+                    </Text>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      onPress={() => void fetchBanks()}
+                      style={{ paddingVertical: 16 }}
+                    >
+                      <Text
+                        style={{
+                          color: theme.colors.TEXT_PRIMARY,
+                          fontWeight: '700',
+                          textDecorationLine: 'underline',
+                        }}
+                      >
+                        Try again
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={{ color: theme.colors.TEXT_PRIMARY }}
+                  >
+                    {banks.length
+                      ? 'No banks found. Try another name or clear your search.'
+                      : 'No banks are available right now. Please try again later.'}
+                  </Text>
+                )}
+              </View>
+            }
             keyExtractor={(item) => item.code}
             style={s.bankListWrap}
             contentContainerStyle={s.bankListContainer}
@@ -314,8 +364,8 @@ export default function PayoutSettingsScreen() {
                 keyboardType="number-pad"
                 maxLength={10}
               />
-              {step === 'verifying' && <ActivityIndicator size="small" color={theme.colors.G} />}
-              {step === 'confirmed' && <Feather name="check" size={20} color={theme.colors.G} />}
+              {step === 'verifying' && <ActivityIndicator size="small" color={theme.colors.ACTION} />}
+              {step === 'confirmed' && <Feather name="check" size={20} color={theme.colors.ACTION} />}
             </View>
             <Text style={s.acctCount}>{accountNumber.length}/10 digits</Text>
 
@@ -338,7 +388,7 @@ export default function PayoutSettingsScreen() {
             {step === 'confirmed' && (
               <View style={s.confirmedBox}>
                 <View style={s.confirmedIconBox}>
-                  <Feather name="check" size={18} color={theme.colors.G} />
+                  <Feather name="check" size={18} color={theme.colors.ACTION} />
                 </View>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={s.confirmedLabel}>ACCOUNT HOLDER</Text>
@@ -418,7 +468,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
     borderWidth: 1,
     borderColor: 'rgba(130,219,126,0.2)',
   },
-  activeBadgeTxt: { fontFamily: 'Outfit-Bold', fontSize: 11, color: theme.colors.G },
+  activeBadgeTxt: { fontFamily: 'Outfit-Bold', fontSize: 11, color: theme.colors.ACTION },
   activeBankHolder: { fontFamily: 'Inter', fontSize: 13, color: theme.colors.MUTED },
   verifiedRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
   verifiedTxt: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.LABEL },
@@ -556,7 +606,7 @@ const sStylesheet = StyleSheet.create((theme) => ({
   },
   confirmedLabel: { fontFamily: 'Inter', fontSize: 11, color: theme.colors.LABEL, marginBottom: 2 },
   confirmedName: { fontFamily: 'Outfit-Bold', fontSize: 18, color: theme.colors.TEXT_PRIMARY },
-  confirmedSub: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.G, marginTop: 2 },
+  confirmedSub: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.ACTION, marginTop: 2 },
 
   footerBtnWrap: {
     position: 'absolute',

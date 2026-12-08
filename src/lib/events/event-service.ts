@@ -4,7 +4,7 @@
  */
 
 import { supabase } from '../supabase/supabase';
-import type { Event, TicketTier, Ticket, EventPayout } from '@/types/events';
+import type { Event,TicketTier,Ticket } from '@/types/events';
 import { EVENT_CONSTANTS } from '@/lib/shared/constants';
 
 const EVENT_COMMISSION = EVENT_CONSTANTS.COMMISSION_RATE;
@@ -195,7 +195,6 @@ export async function getOrganizerEvents(organizerId: string): Promise<Event[]> 
     .from('events')
     .select(`*, ticket_tiers(*)`)
     .eq('organizer_id', organizerId)
-    .eq('is_archived', false)
     .order('created_at', { ascending: false });
 
   if (error) throw error;

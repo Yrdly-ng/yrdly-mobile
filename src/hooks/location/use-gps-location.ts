@@ -1,9 +1,9 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState,useCallback,useRef } from 'react';
 import * as Location from 'expo-location';
 import {
-  detectLocation as detectLocationService,
-  ResolvedLocation,
-  OUTSIDE_NIGERIA,
+detectLocation as detectLocationService,
+ResolvedLocation,
+OUTSIDE_NIGERIA,
 } from '@/lib/location/geocoding-service';
 
 // ── Types ───────────────────────────────────────────────────────

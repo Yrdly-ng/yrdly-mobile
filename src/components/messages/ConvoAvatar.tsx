@@ -1,7 +1,8 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
 import React from 'react';
-import { View, Image } from 'react-native';
-import Svg, { Path, Rect } from 'react-native-svg';
+import { View } from 'react-native';
+import { Image } from 'expo-image';
+import Svg,{ Path,Rect } from 'react-native-svg';
 export type ConvoType = 'friends' | 'marketplace' | 'business';
 
 interface Props {
@@ -60,7 +61,7 @@ export function ConvoAvatar({ avatarId, type, online = false, size = 48 }: Props
     { color: string; icon: React.ReactNode }
   > = {
     marketplace: { color: theme.colors.GOLD, icon: <TagIcon /> },
-    business: { color: theme.colors.G, icon: <ShopIcon /> },
+    business: { color: theme.colors.ACTION, icon: <ShopIcon /> },
   };
 
   const badgeInfo = type !== 'friends' ? BADGE_ICONS[type] : null;
@@ -75,6 +76,9 @@ export function ConvoAvatar({ avatarId, type, online = false, size = 48 }: Props
             : `https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=${size * 2}&h=${size * 2}&fit=crop&auto=format&q=70`,
         }}
         style={[stylesheet.avatar, { width: size, height: size, borderRadius: size / 2 }]}
+        contentFit="cover"
+        cachePolicy="disk"
+        recyclingKey={avatarId || 'default-conversation-avatar'}
       />
 
       {badgeInfo && (

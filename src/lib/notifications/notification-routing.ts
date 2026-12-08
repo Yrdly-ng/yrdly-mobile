@@ -60,6 +60,10 @@ export function getMobileNotificationDestination(input: NotificationRouteInput):
       if (!postId) return '/(tabs)';
       return type === 'post_comment' ? `/posts/${postId}?focusComments=true` : `/posts/${postId}`;
     }
+    case 'event_team':
+    case 'event_team_invite':
+    case 'event_team_updated':
+      return '/events/team';
     case 'event_cancelled': {
       const eventId = firstId(data?.eventId, data?.event_id);
       if (eventId) return `/events/${eventId}`;
@@ -73,10 +77,16 @@ export function getMobileNotificationDestination(input: NotificationRouteInput):
       return eventId ? `/events/${eventId}` : '/(tabs)/catalog?tab=Events';
     }
     case 'ticket':
-    case 'ticket_purchase':
     case 'ticket_confirmed':
     case 'event_rsvp':
       return '/tickets';
+    case 'ticket_purchase': {
+      if (data.audience === 'organizer') {
+        const eventId = firstId(data.eventId, data.event_id, relatedId);
+        return eventId ? `/events/${eventId}/manage` : '/events';
+      }
+      return '/tickets';
+    }
     case 'catalog_item_inquiry':
     case 'catalog_item_out_of_stock': {
       if (data.relatedType === 'conversation' || data.conversationId || data.conversation_id) {
@@ -147,6 +157,19 @@ export function getMobileNotificationDestination(input: NotificationRouteInput):
           : `/communities/${communityId}`
         : '/communities';
     }
+    case 'daily_challenge_reward': {
+      const winnerId = firstId(data.winnerId, data.winner_id);
+      if (winnerId) return `/daily-challenge-winner-claim?winnerId=${encodeURIComponent(winnerId)}`;
+      const challengeId = firstId(data.challengeId, data.challenge_id, relatedId);
+      return challengeId ? `/daily-challenge-detail?id=${encodeURIComponent(challengeId)}` : '/daily-challenges';
+    }
+    case 'daily_prompt': {
+      const promptId = firstId(data.promptId, data.prompt_id);
+      const answerId = firstId(data.answerId, data.answer_id);
+      if (!promptId) return '/daily-prompts';
+      const questionRoute = `/daily-prompts?promptId=${encodeURIComponent(promptId)}`;
+      return answerId ? `${questionRoute}&answerId=${encodeURIComponent(answerId)}` : questionRoute;
+    }
     case 'welcome':
     case 'system_announcement':
       return '/notifications';
@@ -168,6 +191,7 @@ export function getMobileNotificationDestination(input: NotificationRouteInput):
 export function getPushNotificationDestination(data: Record<string, unknown>): string {
   data = normalizeNotificationPayload(data);
   const typed = getMobileNotificationDestination({ type: String(data.type || ''), data });
+  if (data.type === 'daily_prompt' && firstId(data.promptId, data.prompt_id)) return typed;
   // Prefer authoritative resource IDs over stale URLs; URLs support legacy payloads.
   if (getNotificationTarget({ ...data, url: undefined })) return typed;
   if (['payout_processed', 'payout_failed'].includes(String(data.type))) {
@@ -207,6 +231,10 @@ export function getNotificationTarget(data: Record<string, unknown>): {
       data.relatedType === 'booking' ? data.relatedId : undefined
     );
     return id ? { table: 'bookings', id, fallback: '/bookings' } : null;
+  }
+  if (type === 'daily_challenge_reward') {
+    const id = firstId(data.challengeId, data.challenge_id, data.relatedId);
+    return id ? { table: 'daily_challenges', id, fallback: '/daily-challenges' } : null;
   }
   if (type === 'community_update') {
     const communityId = firstId(data.communityId, data.community_id, data.relatedId);
@@ -423,6 +451,8 @@ export function translateNotificationUrl(url: string): string {
       parsed.searchParams.delete(key);
     const path = parsed.pathname.replace(/\/$/, '') || '/';
     const suffix = `${parsed.search}${parsed.hash}`;
+    const winnerClaimMatch = path.match(/^\/challenges\/claim\/([^/]+)$/);
+    if (winnerClaimMatch) return `/daily-challenge-winner-claim?winnerId=${encodeURIComponent(winnerClaimMatch[1])}`;
     const withSuffix = (route: string) => `${route}${suffix}`;
     if (path === '/community') return '/(tabs)/catalog?tab=Discover&mode=circle';
     if (path === '/messages') return '/(tabs)/messages';
@@ -431,6 +461,9 @@ export function translateNotificationUrl(url: string): string {
     if (path === '/home') return '/(tabs)';
     if (path === '/businesses') return '/(tabs)/catalog?tab=Businesses';
     if (path === '/events') return '/(tabs)/catalog?tab=Events';
+    if (path === '/events/team') return withSuffix('/events/team');
+    const teamMatch = path.match(/^\/events\/([^/]+)\/team$/);
+    if (teamMatch) return withSuffix(`/events/${teamMatch[1]}/team`);
     const eventMatch = path.match(/^\/events\/([^/]+)$/);
     if (eventMatch) return withSuffix(`/events/${eventMatch[1]}`);
     const catalogChat = path.match(/^\/businesses\/[^/]+\/catalog\/([^/]+)\/chat$/);
@@ -453,6 +486,7 @@ export function translateNotificationUrl(url: string): string {
     if (
       [
         '/notifications',
+        '/daily-prompts',
         '/bookings',
         '/transactions',
         '/disputes',

@@ -110,7 +110,7 @@ export default function VerifyPhoneScreen() {
             marginBottom: 16,
           }}
         >
-          <Feather name="smartphone" size={30} color={theme.colors.G} />
+          <Feather name="smartphone" size={30} color={theme.colors.ACTION} />
         </View>
 
         <Text style={[stylesheet.title, { color: theme.colors.TEXT_PRIMARY }]}>

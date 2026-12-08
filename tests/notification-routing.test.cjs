@@ -154,6 +154,14 @@ const cases = [
     'community_posts',
     'post',
   ],
+  [
+    'daily_challenge_reward',
+    { challengeId: 'challenge' },
+    '/daily-challenge-detail?id=challenge',
+    '/daily-challenge-detail?id=challenge',
+    'daily_challenges',
+    'challenge',
+  ],
   ...['welcome', 'system_announcement', 'unknown'].map((type) => [
     type,
     {},
@@ -408,4 +416,37 @@ test('receipt preflight falls back to payout history for unavailable records',as
     assert.equal(table,'payout_requests');assert.equal(id,'payout');return {found:false};
   });
   assert.equal(result.destination,'/settings/payouts');assert.equal(result.unavailable,true);
+});
+
+
+test('event team invitations and access updates open assigned duties, never a guest ticket', () => {
+  for (const type of ['event_team', 'event_team_invite', 'event_team_updated']) {
+    assert.equal(route({ type, relatedId: 'event-id', data: { event_id: 'event-id' } }), '/events/team');
+  }
+});
+
+test('opt-in daily prompt notifications resolve to the question screen',()=>{
+  assert.equal(route({type:'daily_prompt',data:{}}),'/daily-prompts');
+  assert.equal(r.getPushNotificationDestination({type:'daily_prompt',url:'/daily-prompts'}),'/daily-prompts');
+  assert.equal(r.getPushNotificationDestination({title:'YRDLY',data:{type:'daily_prompt',url:'/daily-prompts'}}),'/daily-prompts');
+  assert.equal(r.getNotificationTarget({type:'daily_prompt'}),null);
+});
+
+test('daily-question destinations keep the original question across typed, URL-only and stale payloads',async()=>{
+ const promptId='11111111-1111-4111-8111-111111111111';
+ const expected=`/daily-prompts?promptId=${promptId}`;
+ assert.equal(route({type:'daily_prompt',data:{promptId}}),expected);
+ assert.equal(r.getPushNotificationDestination({type:'daily_prompt',data:{prompt_id:promptId},url:'/notifications'}),expected);
+ assert.equal(r.getPushNotificationDestination({type:'push_test',url:expected}),expected);
+ assert.equal(r.getPushNotificationDestination({url:`https://app.yrdly.ng${expected}&notificationId=stale`}),expected);
+ const result=await r.resolveNotificationNavigation({url:expected},async()=>{throw Error('Questions are visibility-checked by the question endpoint');});
+ assert.equal(result.destination,expected);assert.equal(result.failed,false);
+ assert.equal(r.getPushNotificationDestination({type:'daily_prompt'}),'/daily-prompts');
+});
+
+
+test('winner approval notifications route directly to the private claim screen',()=>{
+ const route=fs.readFileSync('src/lib/notifications/notification-routing.ts','utf8');
+ assert.match(route,/daily-challenge-winner-claim\?winnerId=/);
+ assert.match(route,/winnerClaimMatch/);
 });

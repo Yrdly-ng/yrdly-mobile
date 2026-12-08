@@ -1,6 +1,6 @@
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, Platform, ScrollView } from 'react-native';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useState } from 'react';
+import { View,Text,TouchableOpacity,Modal,ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
@@ -65,7 +65,7 @@ export function OpeningHoursPicker({
   return (
     <>
       <TouchableOpacity style={stylesheet.pickerBox} onPress={() => setVisible(true)}>
-        <Text style={{ color: value ? '#fff' : theme.colors.MUTED, fontSize: 15 }}>
+        <Text style={{ color: value ? theme.colors.TEXT_PRIMARY : theme.colors.MUTED, fontSize: 15 }}>
           {value || 'Select Opening Hours'}
         </Text>
         <Ionicons name="time-outline" size={20} color={theme.colors.MUTED} />
@@ -252,7 +252,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
   },
   dayBtnActive: { backgroundColor: 'rgba(130,219,126,0.15)', borderColor: theme.colors.G },
   dayTxt: { color: theme.colors.MUTED, fontSize: 13 },
-  dayTxtActive: { color: theme.colors.G, fontWeight: '600' },
+  dayTxtActive: { color: theme.colors.ACTION, fontWeight: '600' },
   timeWrap: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
   timeBox: { flex: 1 },
   timeBtnWrapper: {

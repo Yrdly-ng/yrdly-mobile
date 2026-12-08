@@ -5,10 +5,10 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  Image,
   Linking,
   ActivityIndicator,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -38,17 +38,11 @@ export default function AlertDetailsScreen() {
   const fetchAlert = useCallback(async () => {
     if (!id) return;
     try {
-      let { data, error } = await supabase.from('safety_alerts').select('*').eq('id', id).single();
-
-      if (!data) {
-        const { data: fallbackData, error: fallbackError } = await supabase
-          .from('alerts')
-          .select('*')
-          .eq('id', id)
-          .single();
-        data = fallbackData;
-        if (!data) error = fallbackError;
-      }
+      const { data, error } = await supabase
+        .from('safety_alerts')
+        .select('*')
+        .eq('id', id)
+        .single();
 
       if (data) {
         setAlert({
@@ -78,7 +72,7 @@ export default function AlertDetailsScreen() {
           { backgroundColor: theme.colors.DARK, justifyContent: 'center', alignItems: 'center' },
         ]}
       >
-        <ActivityIndicator size="large" color={theme.colors.G} />
+        <ActivityIndicator size="large" color={theme.colors.ACTION} />
       </View>
     );
   }
@@ -119,8 +113,26 @@ export default function AlertDetailsScreen() {
         <View style={stylesheet.emptyContainer}>
           <Ionicons name="alert-circle-outline" size={48} color={theme.colors.MUTED} />
           <Text style={[stylesheet.emptyText, { color: theme.colors.LABEL }]}>
-            Alert not found.
+            This alert is no longer available. It may have expired or been removed.
           </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => router.replace('/alerts')}
+            style={{
+              marginTop: 16,
+              minHeight: 44,
+              paddingHorizontal: 20,
+              borderRadius: 999,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderWidth: 1,
+              borderColor: theme.colors.GLASS_BORDER,
+            }}
+          >
+            <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 14, color: theme.colors.TEXT_PRIMARY }}>
+              See current alerts
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -146,7 +158,7 @@ export default function AlertDetailsScreen() {
         <Image
           source={{ uri: alert.subject_photo_url }}
           style={stylesheet.photo}
-          resizeMode="cover"
+          contentFit="cover"
         />
       )}
 
@@ -225,7 +237,7 @@ export default function AlertDetailsScreen() {
       <ScrollView contentContainerStyle={stylesheet.content}>
         {resolved && (
           <View style={stylesheet.resolutionBanner}>
-            <Feather name="check" size={16} color={theme.colors.G} />
+            <Feather name="check" size={16} color={theme.colors.ACTION} />
             <Text style={stylesheet.resolutionText}>
               Resolved — This alert is no longer active.
             </Text>
@@ -321,7 +333,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
   resolutionText: {
     fontFamily: 'Outfit-Bold',
     fontSize: 13,
-    color: theme.colors.G,
+    color: theme.colors.ACTION,
   },
   hero: {
     flexDirection: 'row',

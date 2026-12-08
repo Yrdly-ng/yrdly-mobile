@@ -102,7 +102,7 @@ export function BusinessComingSoon() {
             opacity1Style,
           ]}
         >
-          <Feather name="trending-up" size={16} color={theme.colors.G} />
+          <Feather name="trending-up" size={16} color={theme.colors.ACTION} />
         </Animated.View>
         <Animated.View
           style={[
@@ -128,7 +128,7 @@ export function BusinessComingSoon() {
 
       {/* Text Content */}
       <Text style={[stylesheet.title, { color: theme.colors.TEXT_PRIMARY }]}>
-        Yrdly <Text style={{ color: theme.colors.G }}>Businesses</Text>
+        Yrdly <Text style={{ color: theme.colors.ACTION }}>Businesses</Text>
       </Text>
 
       <Text style={[stylesheet.subtitle, { color: theme.colors.TEXT_SECONDARY }]}>
@@ -140,7 +140,7 @@ export function BusinessComingSoon() {
       <View style={stylesheet.featuresContainer}>
         <View style={stylesheet.featureItem}>
           <View style={[stylesheet.featureIcon, { backgroundColor: theme.colors.SURFACE }]}>
-            <Feather name="search" size={16} color={theme.colors.G} />
+            <Feather name="search" size={16} color={theme.colors.ACTION} />
           </View>
           <Text style={[stylesheet.featureText, { color: theme.colors.TEXT_PRIMARY }]}>
             Find local services near you
@@ -148,7 +148,7 @@ export function BusinessComingSoon() {
         </View>
         <View style={stylesheet.featureItem}>
           <View style={[stylesheet.featureIcon, { backgroundColor: theme.colors.SURFACE }]}>
-            <Feather name="message-square" size={16} color={theme.colors.G} />
+            <Feather name="message-square" size={16} color={theme.colors.ACTION} />
           </View>
           <Text style={[stylesheet.featureText, { color: theme.colors.TEXT_PRIMARY }]}>
             Connect directly with owners
@@ -156,7 +156,7 @@ export function BusinessComingSoon() {
         </View>
         <View style={stylesheet.featureItem}>
           <View style={[stylesheet.featureIcon, { backgroundColor: theme.colors.SURFACE }]}>
-            <Feather name="star" size={16} color={theme.colors.G} />
+            <Feather name="star" size={16} color={theme.colors.ACTION} />
           </View>
           <Text style={[stylesheet.featureText, { color: theme.colors.TEXT_PRIMARY }]}>
             Read and leave trusted reviews

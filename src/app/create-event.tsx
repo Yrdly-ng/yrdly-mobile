@@ -1,37 +1,36 @@
-import { getEventSchedule, getTicketValidationError } from '@/lib/events/create-event-validation';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import React, { useState, useEffect } from 'react';
+import { getEventSchedule,getTicketValidationError } from '@/lib/events/create-event-validation';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
+import React,{ useState } from 'react';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  Platform,
-  ActivityIndicator,
-  Alert,
-  Switch,
-  Dimensions,
+View,
+Text,
+TextInput,
+TouchableOpacity,
+ScrollView,
+Platform,
+ActivityIndicator,
+Alert,
+Switch,
+Dimensions,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useToast } from '@/components/toast';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons, Feather } from '@expo/vector-icons';
+import { Ionicons,Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import ImagePicker from 'react-native-image-crop-picker';
 import * as Haptics from 'expo-haptics';
-import Animated, { useAnimatedStyle, withTiming, useSharedValue } from 'react-native-reanimated';
-import { supabase } from '../lib/supabase/supabase';
+import Animated,{ useAnimatedStyle,withTiming,useSharedValue } from 'react-native-reanimated';
 import { useAuth } from '../hooks/use-supabase-auth';
-import { StorageService, MobileFile } from '../lib/media/storage-service';
+import { StorageService,MobileFile } from '../lib/media/storage-service';
 import { DateTimePickerModal } from '../components/DateTimePickerModal';
 import { GooglePlacesAutocomplete } from '@/components/location/PlacesAutocomplete';
-import { useVideoEditor, discardEditedVideo } from '@/hooks/media/use-video-editor';
+import { useVideoEditor,discardEditedVideo } from '@/hooks/media/use-video-editor';
 import { resolveCoords } from '../lib/location/geocoding-service';
 import * as FileSystem from 'expo-file-system/legacy';
 import { formatPrice } from '../lib/shared/utils';
 import { logError } from '../lib/shared/error-logger';
-import { EventCard } from '../components/events/EventCard';
 import { ImageCarousel } from '../components/ImageCarousel';
 import { useCategories } from '../hooks/categories/use-categories';
 import { api } from '../lib/network/api';
@@ -43,6 +42,7 @@ export default function CreateEventScreen() {
   const stylesheet = _stylesheet;
 
   const router = useRouter();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { user, profile } = useAuth();
 
@@ -434,6 +434,14 @@ export default function CreateEventScreen() {
         setPublished(true);
         for (const file of attachedFiles) void discardEditedVideo(file);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        // Open the new event so the host can check it and share the link.
+        if (res.moderationStatus !== 'approved') {
+          showToast({ message: 'Sent for review. It is published once approved.' });
+          router.replace('/my-events' as any);
+        } else {
+          showToast({ message: 'Event published' });
+          router.replace((res.eventId ? `/events/${res.eventId}` : '/my-events') as any);
+        }
       } catch (err: any) {
         setPublishing(false);
         setUploadProgress(0);
@@ -467,54 +475,10 @@ export default function CreateEventScreen() {
   };
 
   if (published) {
-    if (moderationStatus === 'pending') {
-      return (
-        <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
-          <View
-            style={[
-              stylesheet.successIcon,
-              {
-                backgroundColor: 'rgba(255, 165, 0, 0.12)',
-                borderColor: 'rgba(255, 165, 0, 0.25)',
-              },
-            ]}
-          >
-            <Feather name="clock" size={34} color="#FFA500" />
-          </View>
-          <Text style={stylesheet.successTitle}>Sent for Moderation</Text>
-          <Text style={stylesheet.successDesc}>
-            Your event was flagged and has been sent for admin review. It will appear on the feed
-            once approved.
-          </Text>
-          <TouchableOpacity
-            style={stylesheet.btnPrimary}
-            onPress={() => {
-              router.replace('/my-events' as any);
-            }}
-          >
-            <Text style={stylesheet.btnPrimaryText}>Explore Events</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
+    // The screen hands over to the new item straight away.
     return (
-      <View style={[stylesheet.successContainer, { backgroundColor: theme.colors.DARK }]}>
-        <View style={stylesheet.successIcon}>
-          <Feather name="calendar" size={34} color={theme.colors.G} />
-        </View>
-        <Text style={stylesheet.successTitle}>Event Published!</Text>
-        <Text style={stylesheet.successDesc}>
-          Your event is live and neighbours can now get tickets.
-        </Text>
-        <TouchableOpacity
-          style={stylesheet.btnPrimary}
-          onPress={() => {
-            router.replace('/my-events' as any);
-          }}
-        >
-          <Text style={stylesheet.btnPrimaryText}>Explore Events</Text>
-        </TouchableOpacity>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.DARK }}>
+        <ActivityIndicator color={theme.colors.ACTION} />
       </View>
     );
   }
@@ -883,8 +847,8 @@ export default function CreateEventScreen() {
               onPress={addTier}
               disabled={tiers.length >= 30}
             >
-              <Ionicons name="add" size={20} color={theme.colors.G} />
-              <Text style={{ fontFamily: 'Outfit-Bold', color: theme.colors.G, fontSize: 14 }}>
+              <Ionicons name="add" size={20} color={theme.colors.ACTION} />
+              <Text style={{ fontFamily: 'Outfit-Bold', color: theme.colors.ACTION, fontSize: 14 }}>
                 Add Ticket Tier
               </Text>
             </TouchableOpacity>
@@ -1112,7 +1076,7 @@ export default function CreateEventScreen() {
                         alignItems: 'center',
                       }}
                     >
-                      <Feather name="calendar" size={18} color={theme.colors.G} />
+                      <Feather name="calendar" size={18} color={theme.colors.ACTION} />
                     </View>
                     <View>
                       <Text
@@ -1152,7 +1116,7 @@ export default function CreateEventScreen() {
                         alignItems: 'center',
                       }}
                     >
-                      <Feather name="clock" size={18} color={theme.colors.G} />
+                      <Feather name="clock" size={18} color={theme.colors.ACTION} />
                     </View>
                     <View>
                       <Text
@@ -1193,7 +1157,7 @@ export default function CreateEventScreen() {
                       <Feather
                         name={isOnline ? 'video' : 'map-pin'}
                         size={18}
-                        color={theme.colors.G}
+                        color={theme.colors.ACTION}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
@@ -1463,7 +1427,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     borderColor: theme.colors.G,
   },
   chipText: { fontFamily: 'Inter-Medium', fontSize: 13, color: theme.colors.MUTED },
-  chipTextActive: { color: theme.colors.G },
+  chipTextActive: { color: theme.colors.ACTION },
   switchRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

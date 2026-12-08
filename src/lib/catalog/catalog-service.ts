@@ -1,7 +1,7 @@
-import { isPaidPrice, MINIMUM_PRICE_MESSAGE } from '../marketplace/price-policy';
+import { isPaidPrice,MINIMUM_PRICE_MESSAGE } from '../marketplace/price-policy';
 import { supabase } from '../supabase/supabase';
 import type { CatalogItem } from '@/types/index';
-import { StorageService, MobileFile } from '@/lib/media/storage-service';
+import { StorageService,MobileFile } from '@/lib/media/storage-service';
 import { ModerationService } from '@/lib/moderation/moderation-service';
 
 export class CatalogService {
@@ -306,7 +306,7 @@ export class CatalogService {
     try {
       const { data, error } = await supabase
         .from('catalog_items')
-        .select('*')
+        .select('id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at')
         .eq('business_id', businessId)
         .order('created_at', { ascending: false });
 

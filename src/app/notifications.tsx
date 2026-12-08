@@ -42,7 +42,7 @@ interface Notification {
   related_type?: string;
 }
 
-const FILTER_TABS = ['All', 'Alerts', 'Community', 'Unread', 'Marketplace', 'Events'];
+const FILTER_TABS = ['All', 'Messages', 'Alerts', 'Community', 'Unread', 'Marketplace', 'Events'];
 
 function timeAgo(dateString: string) {
   try {
@@ -62,6 +62,8 @@ function timeAgo(dateString: string) {
     return '';
   }
 }
+
+let notificationSubscriptionSequence = 0;
 
 export default function NotificationsScreen() {
   const { theme } = useUnistyles();
@@ -158,17 +160,19 @@ export default function NotificationsScreen() {
     fetchNotifications();
 
     if (!user) return;
+    let active = true;
     const channel = supabase
-      .channel('notifications_realtime')
+      .channel(`notifications_realtime:${user.id}:${++notificationSubscriptionSequence}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
-        () => fetchNotifications()
+        () => { if (active) void fetchNotifications(); }
       )
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      active = false;
+      void supabase.removeChannel(channel);
     };
   }, [user]);
 
@@ -182,6 +186,7 @@ export default function NotificationsScreen() {
     return notifications.filter((n) => {
       const t = n.type || '';
       if (activeFilter === 'Unread') return !n.is_read;
+      if (activeFilter === 'Messages') return ['message', 'message_reaction', 'marketplace_message', 'catalog_item_inquiry'].includes(t);
       if (activeFilter === 'Alerts') return t.includes('alert') || t.includes('safety');
       if (activeFilter === 'Community')
         return [
@@ -257,7 +262,7 @@ export default function NotificationsScreen() {
       {/* ── Notifications List ── */}
       {loading ? (
         <View style={stylesheet.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.colors.G} />
+          <ActivityIndicator size="large" color={theme.colors.ACTION} />
         </View>
       ) : filteredNotifications.length === 0 ? (
         <View style={stylesheet.emptyContainer}>
@@ -333,7 +338,7 @@ export default function NotificationsScreen() {
                     <Image source={{ uri: item.from_user_avatar }} style={stylesheet.avatarImg} />
                   ) : (
                     <View style={stylesheet.avatarPlaceholder}>
-                      <Ionicons name="notifications" size={18} color={theme.colors.G} />
+                      <Ionicons name="notifications" size={18} color={theme.colors.ACTION} />
                     </View>
                   )}
                   {!item.is_read && <View style={stylesheet.unreadDot} />}
@@ -399,7 +404,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     borderWidth: 1,
     borderColor: theme.colors.GLASS_BORDER,
   },
-  markReadText: { fontFamily: 'Inter-Medium', fontSize: 12, color: theme.colors.G },
+  markReadText: { fontFamily: 'Inter-Medium', fontSize: 12, color: theme.colors.ACTION },
   filterPill: {
     height: 32,
     paddingHorizontal: 16,
@@ -414,7 +419,7 @@ const _stylesheet = StyleSheet.create((theme) => ({
     borderColor: 'rgba(130,219,126,0.25)',
   },
   filterPillText: { fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.LABEL },
-  filterPillTextActive: { fontFamily: 'Inter-SemiBold', color: theme.colors.G },
+  filterPillTextActive: { fontFamily: 'Inter-SemiBold', color: theme.colors.ACTION },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   listContent: { paddingBottom: 40 },
   notifRow: {

@@ -1,0 +1,23 @@
+import React,{useCallback,useState} from 'react';
+import {ActivityIndicator,ScrollView,Text,TouchableOpacity,View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {useFocusEffect,useRouter} from 'expo-router';
+import {useUnistyles} from 'react-native-unistyles';
+import {api} from '../../lib/network/api';
+type Metrics={challenges:number;views:number;participants:number;submissions:number;comments:number;likes:number;shares:number;conversion_rate:number;share_rate:number;returning_participants_7d:number;reward_spend_kobo:number;reward_fulfilment_rate:number|null;avg_fulfillment_hours:number|null;cost_per_participant_kobo:number};
+type Row={id:string;title:string;category:string;format:string;status:string;views:number;participants:number;submissions:number;comments:number;likes:number;shares:number;conversion_rate:number;reward_fulfilment_rate:number|null};
+const pct=(v:number|null)=>v==null?'—':v.toFixed(1)+'%';const money=(v:number)=>'₦'+(v/100).toLocaleString('en-NG',{maximumFractionDigits:0});
+export default function AdminChallengePerformanceScreen(){const {theme}=useUnistyles();const router=useRouter();const [summary,setSummary]=useState<Metrics|null>(null);const [rows,setRows]=useState<Row[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState('');
+ const refresh=useCallback(async()=>{const d=await api.get<{summary:Metrics;challenges:Row[]}>('/api/daily-challenges/analytics');setSummary(d.summary);setRows(d.challenges||[])},[]);
+ useFocusEffect(useCallback(()=>{let active=true;setLoading(true);setError('');refresh().catch(e=>{if(active)setError(e.message||'Analytics unavailable')}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[refresh]));
+ const metrics=summary?[['Challenges',String(summary.challenges)],['Unique viewers',String(summary.views)],['Participants',String(summary.participants)],['Submissions',String(summary.submissions)],['Comments',String(summary.comments)],['Likes',String(summary.likes)],['Shares',String(summary.shares)],['Viewer → participant',pct(summary.conversion_rate)],['Share rate',pct(summary.share_rate)],['7-day returning',String(summary.returning_participants_7d)],['Reward fulfilment',pct(summary.reward_fulfilment_rate)],['Avg fulfilment',summary.avg_fulfillment_hours==null?'—':summary.avg_fulfillment_hours+'h'],['YRDLY reward spend',money(summary.reward_spend_kobo)],['Cost / participant',money(summary.cost_per_participant_kobo)]]:[];
+ return <SafeAreaView style={{flex:1,backgroundColor:theme.colors.DARK}}><ScrollView contentContainerStyle={{padding:18,paddingBottom:40,gap:15}}>
+  <TouchableOpacity onPress={()=>router.back()} style={{minHeight:42,justifyContent:'center'}}><Text style={{color:theme.colors.MUTED}}>‹ Admin Centre</Text></TouchableOpacity>
+  <View style={{gap:5}}><Text style={{fontFamily:'Outfit-Bold',fontSize:25,color:theme.colors.TEXT_PRIMARY}}>Challenge Performance</Text><Text style={{fontSize:13,color:theme.colors.MUTED}}>Rolling 30-day performance · approved public entries only</Text></View>
+  {loading?<ActivityIndicator color={theme.colors.ACTION}/>:error?<Text accessibilityRole="alert" style={{color:'#ff7777'}}>{error}</Text>:summary&&<>
+   <View style={{flexDirection:'row',flexWrap:'wrap',gap:9}}>{metrics.map(([label,value])=><View key={label} style={{width:'48%',minHeight:82,padding:12,borderRadius:15,borderWidth:1,borderColor:theme.colors.GLASS_BORDER,backgroundColor:theme.colors.SURFACE,gap:6}}><Text style={{fontSize:11,color:theme.colors.MUTED}}>{label}</Text><Text style={{fontFamily:'Outfit-Bold',fontSize:20,color:theme.colors.TEXT_PRIMARY}}>{value}</Text></View>)}</View>
+   <Text style={{fontFamily:'Outfit-Bold',fontSize:18,color:theme.colors.TEXT_PRIMARY}}>Per-challenge results</Text>
+   {rows.length===0?<Text style={{color:theme.colors.MUTED}}>No challenge activity yet.</Text>:rows.map(r=><View key={r.id} style={{padding:14,borderRadius:16,borderWidth:1,borderColor:theme.colors.GLASS_BORDER,backgroundColor:theme.colors.SURFACE,gap:7}}><Text style={{fontFamily:'Inter-SemiBold',color:theme.colors.TEXT_PRIMARY}}>{r.title}</Text><Text style={{fontSize:11,color:theme.colors.MUTED}}>{r.category} · {r.format} · {r.status}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}>{[['Views',r.views],['Participants',r.participants],['Entries',r.submissions],['Comments',r.comments],['Likes',r.likes],['Shares',r.shares],['Conversion',pct(r.conversion_rate)],['Fulfilment',pct(r.reward_fulfilment_rate)]].map(([k,v])=><Text key={String(k)} style={{fontSize:11,color:theme.colors.TEXT_PRIMARY}}>{k}: {v}</Text>)}</View></View>)}
+  </>}
+ </ScrollView></SafeAreaView>;
+}

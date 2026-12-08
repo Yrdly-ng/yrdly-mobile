@@ -1,9 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Alert, Platform, Share } from 'react-native';
+import { useState,useEffect,useCallback,useRef } from 'react';
+import { Alert,AppState,Platform,Share } from 'react-native';
+import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase/supabase';
 import { useAuth } from '@/hooks/use-supabase-auth';
-import { useLocation } from '@/context/LocationContext';
+
+let connectionSubscriptionSequence = 0;
 
 export type CommunityFilterTab = 'all' | 'neighbors' | 'mutuals' | 'sellers';
 
@@ -19,15 +21,16 @@ export interface RequestItem {
 
 export function useCommunityConnections(
   activeFilterTab: CommunityFilterTab = 'all',
-  search: string = ''
+  search: string = '',
+  isNearbyActive: boolean = true,
 ) {
   const router = useRouter();
-  const { user: currentUser, profile } = useAuth();
-  const { activeFilter } = useLocation();
+  const { user: currentUser, profile, updateProfile } = useAuth();
 
   // Friends & Requests State
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [requests, setRequests] = useState<RequestItem[]>([]);
+  const [sentRequests, setSentRequests] = useState<{ id: string; user: any }[]>([]);
 
   // Debounced Search State
   const [debouncedSearch, setDebouncedSearch] = useState(search);
@@ -41,6 +44,13 @@ export function useCommunityConnections(
 
   // Discover State
   const [discoverUsers, setDiscoverUsers] = useState<any[]>([]);
+  const [discoverError, setDiscoverError] = useState<string | null>(null);
+  const [nearbyCoordinates, setNearbyCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [locationBusy, setLocationBusy] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [radiusMeters, setRadiusMeters] = useState(5000);
+  const nearbyRequestInProgress = useRef(false);
+  const nearbyPromptShown = useRef(false);
   const [discoverPage, setDiscoverPage] = useState(0);
   const [hasMoreDiscover, setHasMoreDiscover] = useState(true);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
@@ -49,6 +59,93 @@ export function useCommunityConnections(
   const [loading, setLoading] = useState(true);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [actionInProgress, setActionInProgress] = useState<Record<string, boolean>>({});
+
+  const enableNearby = useCallback(async () => {
+    if (!currentUser || nearbyRequestInProgress.current) return;
+    nearbyRequestInProgress.current = true;
+    setLocationBusy(true);
+    setLocationError(null);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') {
+        setLocationError('Allow location access to find people within your chosen radius.');
+        return;
+      }
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const next = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      if (!profile?.nearby_enabled) await updateProfile({ nearby_enabled: true });
+      const { error } = await supabase.rpc('upsert_nearby_presence', {
+        p_latitude: next.latitude,
+        p_longitude: next.longitude,
+      });
+      if (error) throw error;
+      setNearbyCoordinates(next);
+      setLocationError(null);
+    } catch (error) {
+      console.error('Unable to enable Nearby presence:', error);
+      setLocationError('We could not get your location. Check your location permission and try again.');
+    } finally {
+      nearbyRequestInProgress.current = false;
+      setLocationBusy(false);
+    }
+  }, [currentUser, profile?.nearby_enabled, updateProfile]);
+
+  useEffect(() => {
+    if (isNearbyActive && profile?.nearby_enabled && !nearbyCoordinates) void enableNearby();
+  }, [isNearbyActive, profile?.nearby_enabled, nearbyCoordinates, enableNearby]);
+
+  useEffect(() => {
+    if (!isNearbyActive || !currentUser?.id || profile?.nearby_enabled || nearbyPromptShown.current) return;
+    nearbyPromptShown.current = true;
+    Alert.alert(
+      'Discover people near you',
+      'Allow YRDLY to use your location while Nearby is open so we can show opted-in people within 5 km. Your location is not shown as an exact pin.',
+      [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Enable Nearby', onPress: () => void enableNearby() },
+      ],
+    );
+  }, [isNearbyActive, currentUser?.id, profile?.nearby_enabled, enableNearby]);
+
+  useEffect(() => {
+    if (!isNearbyActive || !profile?.nearby_enabled) return;
+    let active = true;
+    const refreshPresence = async () => {
+      try {
+        const permission = await Location.getForegroundPermissionsAsync();
+        if (permission.status !== 'granted') {
+          if (active) setLocationError('Location access was removed. Allow location access to keep Nearby active.');
+          return;
+        }
+        const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const next = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+        const { error } = await supabase.rpc('upsert_nearby_presence', {
+          p_latitude: next.latitude,
+          p_longitude: next.longitude,
+        });
+        if (error) throw error;
+        if (active) {
+          setNearbyCoordinates(next);
+          setLocationError(null);
+        }
+      } catch (error) {
+        console.error('Unable to refresh Nearby presence:', error);
+        if (active) setLocationError('We could not refresh your Nearby location. Pull to retry.');
+      }
+    };
+    void refreshPresence();
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') void refreshPresence();
+    }, 10 * 60 * 1000);
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshPresence();
+    });
+    return () => {
+      active = false;
+      clearInterval(timer);
+      appState.remove();
+    };
+  }, [isNearbyActive, profile?.nearby_enabled]);
 
   const fetchFriendsAndRequests = useCallback(async () => {
     if (!currentUser) return;
@@ -94,8 +191,13 @@ export function useCommunityConnections(
         }
       });
 
+      const outgoingRequests = followingList
+        .filter((f) => !followerIds.has(f.following_id) && f.following)
+        .map((f) => ({ id: f.following_id, user: f.following }));
+
       setFriends(mutualFriends);
       setRequests(incomingRequests);
+      setSentRequests(outgoingRequests);
     } catch (e) {
       console.error('Error fetching friends & requests:', e);
     }
@@ -107,6 +209,7 @@ export function useCommunityConnections(
 
       if (refresh) {
         setLoading(true);
+        setDiscoverError(null);
         setHasMoreDiscover(true);
         setDiscoverPage(0);
       } else {
@@ -114,84 +217,44 @@ export function useCommunityConnections(
       }
 
       try {
-        const targetState = activeFilter?.state || profile?.home_state;
-        const targetLga = activeFilter?.lga || profile?.home_lga;
         const blocked = profile?.blocked_users || [];
         const myFriends = friends.map((f) => f.user.id);
         const searchTrim = debouncedSearch.trim();
 
         const PAGE_SIZE = 20;
         const from = pageNum * PAGE_SIZE;
-        const to = from + PAGE_SIZE - 1;
-
         let fetchedUsers: any[] = [];
-
-        if (activeFilterTab === 'mutuals') {
-          const { data, error } = await supabase.rpc('get_mutual_friends', {
-            p_user_id: currentUser.id,
+        if (searchTrim.length >= 2) {
+          const { data, error } = await supabase.rpc('search_discoverable_people', {
+            p_search: searchTrim,
+            p_filter: activeFilterTab,
             p_limit: PAGE_SIZE,
             p_offset: from,
           });
-          if (!error && data) {
-            fetchedUsers = data.filter((u: any) => !blocked.includes(u.id));
-            if (searchTrim) {
-              const q = searchTrim.toLowerCase();
-              fetchedUsers = fetchedUsers.filter((u: any) =>
-                (u.name || '').toLowerCase().includes(q)
-              );
-            }
-          }
+          if (error) throw error;
+          fetchedUsers = Array.isArray(data) ? data : [];
         } else {
-          let query = supabase
-            .from('public_profiles')
-            .select(
-              'id, name, avatar_url, username, phone_verified, home_state, home_lga, discoverable'
-            )
-            .neq('id', currentUser.id)
-            .neq('discoverable', false)
-            .order('created_at', { ascending: false })
-            .range(from, to);
-
-          if (searchTrim) {
-            query = query.ilike('name', `%${searchTrim}%`);
-          } else {
-            if (targetState) {
-              query = query.eq('home_state', targetState);
-            }
-            if (activeFilterTab === 'neighbors' && targetLga) {
-              query = query.eq('home_lga', targetLga);
-            }
+          if (!isNearbyActive || !profile?.nearby_enabled || !nearbyCoordinates) {
+            setDiscoverUsers((prev) => (refresh ? [] : prev));
+            setHasMoreDiscover(false);
+            setDiscoverPage(pageNum);
+            return;
           }
-
-          const { data, error } = await query;
-          if (!error && data) {
-            fetchedUsers = data
-              .filter((u: any) => !blocked.includes(u.id))
-              .filter((u: any) => !myFriends.includes(u.id));
-
-            if (activeFilterTab === 'sellers') {
-              let pQuery = supabase
-                .from('posts')
-                .select('user_id')
-                .eq('category', 'For Sale')
-                .eq('is_sold', false);
-
-              if (!searchTrim) {
-                if (targetState) pQuery = pQuery.eq('state', targetState);
-                if (targetLga) pQuery = pQuery.eq('lga', targetLga);
-              }
-
-              const { data: postData } = await pQuery.limit(100);
-
-              if (postData) {
-                const sellerIds = Array.from(new Set(postData.map((p) => p.user_id)));
-                fetchedUsers = fetchedUsers.filter((u) => sellerIds.includes(u.id));
-              } else {
-                fetchedUsers = [];
-              }
-            }
-          }
+          const { data, error } = await supabase.rpc('nearby_people', {
+            p_latitude: nearbyCoordinates.latitude,
+            p_longitude: nearbyCoordinates.longitude,
+            p_radius_meters: radiusMeters,
+            p_filter: activeFilterTab,
+            p_search: null,
+            p_limit: PAGE_SIZE,
+            p_offset: from,
+          });
+          if (error) throw error;
+          fetchedUsers = Array.isArray(data) ? data : [];
         }
+        fetchedUsers = fetchedUsers
+          .filter((u: any) => !blocked.includes(u.id))
+          .filter((u: any) => activeFilterTab === 'mutuals' || !myFriends.includes(u.id));
 
         if (fetchedUsers.length < PAGE_SIZE) {
           setHasMoreDiscover(false);
@@ -201,6 +264,8 @@ export function useCommunityConnections(
         setDiscoverPage(pageNum);
       } catch (e) {
         console.error('Error fetching discover users:', e);
+        setDiscoverError('We could not load people. Please try again.');
+        if (refresh) setDiscoverUsers([]);
       } finally {
         setLoading(false);
         setIsFetchingMore(false);
@@ -208,13 +273,13 @@ export function useCommunityConnections(
     },
     [
       currentUser,
-      activeFilter,
-      profile?.blocked_users,
-      profile?.home_state,
-      profile?.home_lga,
+      profile,
       activeFilterTab,
       friends,
       debouncedSearch,
+      nearbyCoordinates,
+      radiusMeters,
+      isNearbyActive,
     ]
   );
 
@@ -231,12 +296,13 @@ export function useCommunityConnections(
       await fetchDiscover(0, true);
     };
     init();
-  }, [activeFilterTab, activeFilter, debouncedSearch]);
+  }, [activeFilterTab, debouncedSearch, isNearbyActive, profile?.nearby_enabled, nearbyCoordinates, radiusMeters]);
 
   useEffect(() => {
     if (!currentUser) return;
+    let active = true;
     const reqSub = supabase
-      .channel('community_followers')
+      .channel(`community_followers:${currentUser.id}:${++connectionSubscriptionSequence}`)
       .on(
         'postgres_changes',
         {
@@ -246,7 +312,7 @@ export function useCommunityConnections(
           filter: `following_id=eq.${currentUser.id}`,
         },
         () => {
-          fetchFriendsAndRequests();
+          if (active) void fetchFriendsAndRequests();
         }
       )
       .on(
@@ -258,15 +324,33 @@ export function useCommunityConnections(
           filter: `follower_id=eq.${currentUser.id}`,
         },
         () => {
-          fetchFriendsAndRequests();
+          if (active) void fetchFriendsAndRequests();
         }
       )
       .subscribe();
 
     return () => {
-      reqSub.unsubscribe();
+      active = false;
+      void supabase.removeChannel(reqSub);
     };
   }, [currentUser, fetchFriendsAndRequests]);
+
+  const handleCancelSentRequest = async (targetUserId: string) => {
+    if (!currentUser) return;
+    setActionInProgress((prev) => ({ ...prev, [targetUserId]: true }));
+    try {
+      const { error } = await supabase.from('followers').delete().match({
+        follower_id: currentUser.id,
+        following_id: targetUserId,
+      });
+      if (error) throw error;
+      await fetchFriendsAndRequests();
+    } catch (error) {
+      Alert.alert('Could not cancel request', error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      setActionInProgress((prev) => ({ ...prev, [targetUserId]: false }));
+    }
+  };
 
   const handleRequestAction = async (followerId: string, action: 'accepted' | 'declined') => {
     try {
@@ -386,7 +470,15 @@ export function useCommunityConnections(
   return {
     friends,
     requests,
+    sentRequests,
     discoverUsers,
+    discoverError,
+    hasNearbyLocation: !!profile?.nearby_enabled && !!nearbyCoordinates,
+    enableNearby,
+    locationBusy,
+    locationError,
+    radiusMeters,
+    setRadiusMeters,
     loading,
     isFetchingMore,
     hasMoreDiscover,
@@ -396,6 +488,7 @@ export function useCommunityConnections(
     fetchDiscover,
     loadMoreDiscover,
     handleRequestAction,
+    handleCancelSentRequest,
     handleRemoveFriend,
     handleFriendMessage,
     handleFriendOptions,
