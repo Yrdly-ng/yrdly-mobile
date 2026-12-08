@@ -14,9 +14,14 @@ import { MARKETPLACE_CONSTANTS } from '../../lib/shared/constants';
 import { PaylukCheckout } from '../../components/payments/PaylukCheckout';
 import { DeliveryOptions, type Fulfilment } from '../../components/checkout/DeliveryOptions';
 import { formatKobo, totalWithDelivery } from '../../lib/marketplace/delivery-total';
+import { isPackageSize } from '../../lib/marketplace/package-sizes';
 const COMMISSION_RATE = MARKETPLACE_CONSTANTS.COMMISSION_RATE;
 const PAYLUK_PUBLIC_KEY = process.env.EXPO_PUBLIC_PAYLUK_PUBLIC_KEY ?? '';
 const DELIVERY_ENABLED = process.env.EXPO_PUBLIC_SHIPBUBBLE_DELIVERY_ENABLED === 'true';
+// The column exists only once its migration is applied, so read it only when delivery is on.
+const CATALOG_CHECKOUT_COLUMNS = DELIVERY_ENABLED
+  ? 'id, title, price, images, business_id, delivery_package_size, businesses(owner_id, name)'
+  : 'id, title, price, images, business_id, businesses(owner_id, name)';
 const MEETUP: Fulfilment = { method: 'meetup', quote: null };
 
 interface ItemDetails {
@@ -29,6 +34,8 @@ interface ItemDetails {
   seller?: { id: string; name: string };
   condition?: string;
   area?: string;
+  /** Set only for catalog items a seller has sized for YRDLY delivery. */
+  deliveryPackageSize?: string;
 }
 
 // Response shape from /api/payment/initialize
@@ -73,7 +80,7 @@ export default function CheckoutScreen() {
       if (type === 'catalog_item') {
         const { data, error } = await supabase
           .from('catalog_items')
-          .select('id, title, price, images, business_id, businesses(owner_id, name)')
+          .select(CATALOG_CHECKOUT_COLUMNS as 'id, title, price, images, business_id, businesses(owner_id, name)')
           .eq('id', id)
           .single();
 
@@ -81,6 +88,7 @@ export default function CheckoutScreen() {
 
         const business = Array.isArray(data.businesses) ? data.businesses[0] : data.businesses;
         if (!business) throw new Error('Business not found');
+        const packageSize: unknown = (data as { delivery_package_size?: unknown }).delivery_package_size;
 
         const { data: userData, error: userError } = await supabase
           .from('public_profiles')
@@ -99,6 +107,7 @@ export default function CheckoutScreen() {
           seller: { id: userData.id, name: business.name || userData.name },
           condition: 'New',
           area: 'Nigeria',
+          deliveryPackageSize: isPackageSize(packageSize) ? packageSize : undefined,
         });
         setStage('summary');
       } else {
@@ -256,7 +265,11 @@ export default function CheckoutScreen() {
 
   const commission = item ? Math.round(item.price * COMMISSION_RATE * 100) / 100 : 0;
   const deliveryAvailable =
-    DELIVERY_ENABLED && type === 'catalog_item' && !!item && !!user && item.user_id !== user.id;
+    DELIVERY_ENABLED &&
+    type === 'catalog_item' &&
+    !!item?.deliveryPackageSize &&
+    !!user &&
+    item.user_id !== user.id;
   const deliverySelected = deliveryAvailable && fulfilment.method === 'delivery';
   const deliveryFeeKobo = deliverySelected ? (fulfilment.quote?.feeKobo ?? 0) : 0;
   // Delivery payment is not open yet: the server does not accept a delivery fee, so

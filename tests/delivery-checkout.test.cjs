@@ -55,3 +55,30 @@ test('the mobile app holds no courier secrets', () => {
   const options = read('src/components/checkout/DeliveryOptions.tsx');
   assert.doesNotMatch(options + read('src/app/checkout/[id].tsx'), /SHIPBUBBLE_API_KEY|api\.shipbubble\.com/i);
 });
+
+const sizesSource = read('src/lib/marketplace/package-sizes.ts');
+function sizes(env = {}) {
+  const exports = {};
+  new Function('exports', 'process', ts.transpileModule(sizesSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(exports, { env });
+  return exports;
+}
+
+test('package sizes match the web app and database constraint', () => {
+  assert.deepEqual(sizes().PACKAGE_SIZE_KEYS, ['small', 'medium', 'large', 'extra_large']);
+  for (const bad of ['', 'tiny', 'toString', null, undefined]) assert.equal(sizes().isPackageSize(bad), false);
+});
+
+test('the app reads the size column only when delivery is on, so catalog screens work before the migration', () => {
+  assert.doesNotMatch(sizes().CATALOG_ITEM_COLUMNS, /delivery_package_size/);
+  assert.match(sizes({ EXPO_PUBLIC_SHIPBUBBLE_DELIVERY_ENABLED: 'true' }).CATALOG_ITEM_COLUMNS, /, delivery_package_size$/);
+  const editor = read('src/app/businesses/create-catalog-item.tsx');
+  assert.match(editor, /\.select\(CATALOG_ITEM_COLUMNS\)/);
+  assert.match(editor, /\.\.\.\(DELIVERY_ENABLED \? \{ delivery_package_size: packageSize \|\| null \} : \{\}\)/);
+  assert.match(editor, /\{DELIVERY_ENABLED && \(/);
+  const screen = read('src/app/checkout/[id].tsx');
+  assert.match(screen, /const CATALOG_CHECKOUT_COLUMNS = DELIVERY_ENABLED\s*\n\s*\? '[^']*delivery_package_size[^']*'\s*\n\s*: '(?![^']*delivery_package_size)[^']*';/);
+});
+
+test('buyers are offered delivery only for items with a package size', () => {
+  assert.match(read('src/app/checkout/[id].tsx'), /type === 'catalog_item' &&\s*\n\s*!!item\?\.deliveryPackageSize &&/);
+});
