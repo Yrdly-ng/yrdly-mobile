@@ -101,16 +101,17 @@ test('QA APK profile is isolated from production backend and telemetry',()=>{
  assert.match(config,/never production/);
 });
 
-test('mobile Admin Centre uses native tools and retains the web-only engagement calendar',()=>{
+test('the mobile Admin dashboard keeps native tools and the web-only engagement calendar',()=>{
  const settings=fs.readFileSync('src/app/settings/index.tsx','utf8');
  const centre=fs.readFileSync('src/app/(admin)/index.tsx','utf8');
- assert.match(settings,/label="Admin Centre"/);
+ const tools=fs.readFileSync('src/lib/admin/admin-sections.ts','utf8');
+ assert.match(settings,/label="Admin dashboard"/);
  assert.ok(settings.includes("router.push('/(admin)' as any)"));
- assert.ok(centre.includes("route:'/(admin)/daily-questions'"));
- assert.ok(centre.includes("webPath:'/admin/daily-engagement'"));
- assert.ok(centre.includes("route:'/(admin)/daily-challenges'"));
- assert.ok(centre.includes("route:'/(admin)/challenge-performance'"));
- assert.ok(centre.includes('Daily Engagement Calendar'));
+ assert.ok(tools.includes("route: '/(admin)/daily-questions'"));
+ assert.ok(tools.includes("webPath: '/admin/daily-engagement'"));
+ assert.ok(tools.includes("route: '/(admin)/daily-challenges'"));
+ assert.ok(tools.includes("route: '/(admin)/challenge-performance'"));
+ assert.ok(tools.includes('Daily Engagement Calendar'));
  assert.match(centre,/openBrowserAsync/);
 });
 

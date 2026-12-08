@@ -281,40 +281,12 @@ export default function SettingsScreen() {
                 <Text style={s.adminBadgeTxt}>ADMIN</Text>
               </View>
             </View>
-            <SettingSection title="Admin Tools">
+            <SettingSection title="Admin">
               <SettingRow
                 icon={<Feather name="grid" size={16} color={theme.colors.TEXT_PRIMARY} />}
-                label="Admin Centre"
-                sub="Daily questions, challenges, giveaways and prizes"
+                label="Admin dashboard"
+                sub="Reports, disputes, safety alerts, clubs and daily content"
                 onPress={() => router.push('/(admin)' as any)}
-              />
-              <SettingDivider />
-              <SettingRow
-                icon={<Feather name="trash-2" size={16} color={theme.colors.TEXT_PRIMARY} />}
-                label="Account Deletion Requests"
-                sub="Review and track user erasure requests"
-                onPress={() => router.push('/(admin)/requests' as any)}
-              />
-              <SettingDivider />
-              <SettingRow
-                icon={<Feather name="inbox" size={16} color={theme.colors.TEXT_PRIMARY} />}
-                label="Dispute Resolution"
-                sub="Review and resolve marketplace disputes"
-                onPress={() => router.push('/(admin)/disputes' as any)}
-              />
-              <SettingDivider />
-              <SettingRow
-                icon={<Feather name="shield" size={16} color={theme.colors.TEXT_PRIMARY} />}
-                label="Moderation Queue"
-                sub="Review flagged content and users"
-                onPress={() => router.push('/(admin)/moderation' as any)}
-              />
-              <SettingDivider />
-              <SettingRow
-                icon={<Feather name="alert-triangle" size={16} color={theme.colors.TEXT_PRIMARY} />}
-                label="Safety Alerts"
-                sub="Create and manage community safety alerts"
-                onPress={() => router.push('/settings/safety' as any)}
               />
             </SettingSection>
           </View>
