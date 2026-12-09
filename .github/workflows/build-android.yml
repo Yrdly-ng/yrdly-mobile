@@ -52,6 +52,8 @@ jobs:
     runs-on: ${{ (github.event_name == 'pull_request' || inputs.runner == 'github') && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     env:
       EXPO_PUBLIC_APP_ENV: production
+      EXPO_PUBLIC_SHIPBUBBLE_DELIVERY_ENABLED: 'true'
+      EXPO_PUBLIC_SHIPBUBBLE_DELIVERY_PAYMENT_ENABLED: 'true'
       YRDLY_BUILD_NUMBER: ${{ github.run_number }}
       # Enabled for QA only, not for EAS/Play Store release builds.
       YRDLY_ANDROID_QA_SIZE_OPTIMIZATIONS: '1'
