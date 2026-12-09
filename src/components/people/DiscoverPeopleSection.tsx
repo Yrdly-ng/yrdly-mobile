@@ -18,7 +18,6 @@ import {
   CommunityFilterTab,
 } from '../../hooks/people/use-community-connections';
 import { DiscoverUserCard } from './DiscoverUserCard';
-import { CommunityHub } from '../communities/CommunityHub';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
 
 export interface DiscoverPeopleSectionProps {
@@ -35,8 +34,7 @@ export function DiscoverPeopleSection({
   const sStylesheet = _stylesheet;
   const router = useRouter();
 
-  const [visitedCommunities, setVisitedCommunities] = useState(false);
-  const [mode, setMode] = useState<'nearby' | 'communities' | 'circle'>(initialMode);
+  const [mode, setMode] = useState<'nearby' | 'circle'>(initialMode);
 
   useEffect(() => {
     setMode(initialMode);
@@ -96,28 +94,7 @@ export function DiscoverPeopleSection({
           activeOpacity={0.8}
         >
           <Text style={[sStylesheet.toggleText, mode === 'nearby' && sStylesheet.toggleTextActive]}>
-            Discover
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            sStylesheet.toggleButton,
-            mode === 'communities' && sStylesheet.toggleButtonActive,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="Open Communities directory"
-          accessibilityState={{ selected: mode === 'communities' }}
-          onPress={() => {
-            setVisitedCommunities(true);
-            setMode('communities');
-          }}
-          activeOpacity={0.8}
-        >
-          <Text
-            style={[sStylesheet.toggleText, mode === 'communities' && sStylesheet.toggleTextActive]}
-          >
-            Communities
+            Nearby
           </Text>
         </TouchableOpacity>
 
@@ -137,9 +114,6 @@ export function DiscoverPeopleSection({
         </TouchableOpacity>
       </View>
 
-      <View style={{ flex: 1, display: mode === 'communities' ? 'flex' : 'none' }}>
-        {visitedCommunities && <CommunityHub searchQuery={search} visible={mode === 'communities'} />}
-      </View>
       {/* ── MODE 1: NEARBY ── */}
       {mode === 'nearby' && (
         <View style={sStylesheet.modeContent}>

@@ -151,11 +151,13 @@ export function getMobileNotificationDestination(input: NotificationRouteInput):
     case 'community_update': {
       const communityId = firstId(data?.communityId, data?.community_id, relatedId);
       const postId = firstId(data?.postId, data?.post_id);
-      return communityId
-        ? postId
-          ? `/communities/${communityId}/posts/${postId}`
-          : `/communities/${communityId}`
-        : '/communities';
+      // Communities became groups and their posts became ordinary posts with the same IDs.
+      if (postId) return `/posts/${postId}`;
+      return communityId ? `/groups/${communityId}` : '/(tabs)/catalog?tab=Groups';
+    }
+    case 'group_update': {
+      const groupId = firstId(data?.groupId, data?.group_id, relatedId);
+      return groupId ? `/groups/${groupId}` : '/(tabs)/catalog?tab=Groups';
     }
     case 'daily_challenge_reward': {
       const winnerId = firstId(data.winnerId, data.winner_id);
@@ -241,8 +243,13 @@ export function getNotificationTarget(data: Record<string, unknown>): {
     const postId = firstId(data.postId, data.post_id);
     if (!communityId) return data.url ? getNotificationTarget({ url: data.url }) : null;
     return postId
-      ? { table: 'community_posts', id: postId, fallback: `/communities/${communityId}` }
-      : { table: 'communities', id: communityId, fallback: '/communities' };
+      ? { table: 'posts', id: postId, fallback: `/groups/${communityId}` }
+      : { table: 'groups', id: communityId, fallback: '/(tabs)/catalog?tab=Groups' };
+  }
+  if (type === 'group_update') {
+    const groupId = firstId(data.groupId, data.group_id, data.relatedId);
+    if (!groupId) return data.url ? getNotificationTarget({ url: data.url }) : null;
+    return { table: 'groups', id: groupId, fallback: '/(tabs)/catalog?tab=Groups' };
   }
   if (
     ['message', 'message_reaction', 'marketplace_message'].includes(type) ||
@@ -371,6 +378,7 @@ export function getNotificationTarget(data: Record<string, unknown>): {
         alerts: 'alert',
         alert: 'alert',
         communities: 'community_update',
+        groups: 'group_update',
       };
       if (parts[0] === 'businesses' && parts[1]) {
         if (parts[1] === 'catalog' && parts[2])
@@ -455,6 +463,13 @@ export function translateNotificationUrl(url: string): string {
     if (winnerClaimMatch) return `/daily-challenge-winner-claim?winnerId=${encodeURIComponent(winnerClaimMatch[1])}`;
     const withSuffix = (route: string) => `${route}${suffix}`;
     if (path === '/community') return '/(tabs)/catalog?tab=Discover&mode=circle';
+    // Communities became groups; their posts kept their IDs as ordinary posts.
+    if (path === '/communities' || path === '/groups') return '/(tabs)/catalog?tab=Groups';
+    if (path === '/explore' && parsed.searchParams.get('tab') === 'groups') return '/(tabs)/catalog?tab=Groups';
+    const oldCommunityPost = path.match(/^\/communities\/[^/]+\/posts\/([^/]+)$/);
+    if (oldCommunityPost) return withSuffix(`/posts/${oldCommunityPost[1]}`);
+    const oldCommunity = path.match(/^\/communities\/([^/]+)$/);
+    if (oldCommunity) return withSuffix(`/groups/${oldCommunity[1]}`);
     if (path === '/messages') return '/(tabs)/messages';
     const messageMatch = path.match(/^\/messages\/(?:marketplace\/)?([^/]+)$/);
     if (messageMatch) return withSuffix(`/chat/${messageMatch[1]}`);
@@ -490,15 +505,13 @@ export function translateNotificationUrl(url: string): string {
         '/bookings',
         '/transactions',
         '/disputes',
-        '/communities',
         '/tickets',
         '/settings/payout-settings',
         '/settings/payouts',
       ].includes(path) ||
-      /^\/(?:posts|chat|profile|bookings|transactions|disputes|marketplace|alert|communities)\/[^/]+$/.test(
+      /^\/(?:posts|chat|profile|bookings|transactions|disputes|marketplace|alert|groups)\/[^/]+$/.test(
         path
       ) ||
-      /^\/communities\/[^/]+\/posts\/[^/]+$/.test(path) ||
       /^\/businesses\/catalog\/[^/]+$/.test(path)
     )
       return withSuffix(path);
@@ -529,12 +542,14 @@ export async function resolveNotificationNavigation(
       uncertain = true;
     }
   }
-  if (succeeded && !uncertain && target.table === 'community_posts') {
-    const communityId = target.fallback.split('/')[2];
+  // A missing group post falls back to its group only if the person can still see the group.
+  if (succeeded && !uncertain && target.table === 'posts' && target.fallback.startsWith('/groups/')) {
+    const groupId = target.fallback.split('/')[2];
     try {
-      const parent = await lookup('communities', communityId);
+      const parent = await lookup('groups', groupId);
       if (parent.error) return { destination, unavailable: false, failed: true };
-      if (!parent.found) return { destination: '/communities', unavailable: true, failed: false };
+      if (!parent.found)
+        return { destination: '/(tabs)/catalog?tab=Groups', unavailable: true, failed: false };
     } catch {
       return { destination, unavailable: false, failed: true };
     }

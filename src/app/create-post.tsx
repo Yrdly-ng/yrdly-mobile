@@ -16,6 +16,7 @@ Alert,
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useToast } from '@/components/toast';
 import { useRouter,useLocalSearchParams } from 'expo-router';
+import { GroupService } from '@/lib/groups/group-service';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons,Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -42,9 +43,22 @@ export default function CreatePostScreen() {
 
   const router = useRouter();
   const { showToast } = useToast();
-  const params = useLocalSearchParams<{ dailyPrompt?: string; dailyChallenge?: string }>();
+  const params = useLocalSearchParams<{ dailyPrompt?: string; dailyChallenge?: string; group?: string }>();
+  // Posting from a group's page: the post belongs to that group.
+  const groupId = typeof params.group === 'string' && params.group ? params.group : null;
+  const [groupName, setGroupName] = useState<string | null>(null);
+  useEffect(() => {
+    if (!groupId) return;
+    let active = true;
+    GroupService.get(groupId)
+      .then((group) => active && setGroupName(group?.name ?? null))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [groupId]);
   // A prompt answer must never overwrite an unrelated ordinary post draft.
-  const draftCacheKey = params.dailyPrompt ? `post_daily_prompt_${params.dailyPrompt}` : params.dailyChallenge ? `post_daily_challenge_${params.dailyChallenge}` : 'post';
+  const draftCacheKey = params.dailyPrompt ? `post_daily_prompt_${params.dailyPrompt}` : params.dailyChallenge ? `post_daily_challenge_${params.dailyChallenge}` : params.group ? `post_group_${params.group}` : 'post';
   const [activePrompt,setActivePrompt] = useState<{id:string;question:string}|null>(null);
   const [promptLoaded,setPromptLoaded] = useState(false);
   const [activeChallenge,setActiveChallenge] = useState<{id:string;title:string;prompt:string}|null>(null);
@@ -342,6 +356,7 @@ export default function CreatePostScreen() {
           visibility: visibility,
           ...(activePrompt ? { daily_prompt_id:activePrompt.id } : {}),
           ...(activeChallenge ? { daily_challenge_id:activeChallenge.id } : {}),
+          ...(groupId ? { group_id: groupId, category: 'General' as any, visibility: 'public' as const } : {}),
           image_width: firstImageDims?.w ?? undefined,
           image_height: firstImageDims?.h ?? undefined,
         },
@@ -371,7 +386,8 @@ export default function CreatePostScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       // Back to the feed, where the new post sits on top.
       showToast({ message: result?.moderationStatus === 'pending' ? 'Sent for review. It appears once approved.' : 'Posted' });
-      router.replace('/(tabs)');
+      if (groupId) router.replace(`/groups/${groupId}` as any);
+      else router.replace('/(tabs)');
     } catch (error: any) {
       setPosting(false);
       setUploadProgress(0);
@@ -407,7 +423,7 @@ export default function CreatePostScreen() {
         <TouchableOpacity onPress={() => router.back()} style={stylesheet.headerBtn}>
           <Text style={stylesheet.cancelText}>Cancel</Text>
         </TouchableOpacity>
-        <Text style={stylesheet.headerTitle}>New Post</Text>
+        <Text style={stylesheet.headerTitle} numberOfLines={1}>{groupId ? 'Group post' : 'New Post'}</Text>
         <TouchableOpacity
           onPress={doPost}
           disabled={!hasContent || posting || picking || isEditingVideo || isEditingImage}
@@ -477,6 +493,14 @@ export default function CreatePostScreen() {
               <Text style={stylesheet.areaText}>{category}</Text>
             </View>
 
+            {groupId ? (
+              <View style={stylesheet.areaPill}>
+                <Ionicons name="people" size={12} color={theme.colors.ACTION} />
+                <Text style={stylesheet.areaText} numberOfLines={1}>
+                  {groupName ? `In ${groupName}` : 'Group'}
+                </Text>
+              </View>
+            ) : (
             <TouchableOpacity
               style={[
                 stylesheet.areaPill,
@@ -502,6 +526,7 @@ export default function CreatePostScreen() {
                 {visibility === 'public' ? 'Public' : 'Friends Only'}
               </Text>
             </TouchableOpacity>
+            )}
           </View>
         </View>
 
@@ -545,7 +570,7 @@ export default function CreatePostScreen() {
         )}
         <TextInput
           style={stylesheet.input}
-          placeholder="What's happening in your neighbourhood?"
+          placeholder={groupId ? `Share something with ${groupName ?? 'the group'}` : "What's happening in your neighbourhood?"}
           placeholderTextColor={theme.colors.MUTED}
           value={text}
           onChangeText={setText}

@@ -15,7 +15,9 @@ test('long names shrink to one line and keep the badge beside them', () => {
 test('time comes first and time · place stay on one line', () => {
   const meta = header.slice(header.indexOf('marginTop: 2'));
   assert.ok(meta.indexOf('timeAgo(') < meta.indexOf('postPlace'), 'time is never the part that gets cut');
-  assert.match(meta, /\.join\(' · '\)/);
+  assert.match(meta, /\{' · '\}/);
+  // Group posts name their group instead of the place, linking to it.
+  assert.match(meta, /post\.group && !hideGroupLabel \?[\s\S]*in \{post\.group\.name\}[\s\S]*: \(\s*postPlace\s*\)/);
   assert.match(header, /<Text\s+numberOfLines=\{1\}\s+style=\{\{\s*marginTop: 2/);
   assert.match(card, /const postPlace = \[postWard, postArea\]\.filter\(Boolean\)\.join\(', '\) \|\| '@neighbour'/);
 });

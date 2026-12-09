@@ -183,15 +183,6 @@ export default function ModerationQueueScreen() {
             </View>
           )}
         </View>
-        <TouchableOpacity
-          onPress={() => router.push('/community-review' as any)}
-          style={stylesheet.communityReviewBtn}
-        >
-          <Feather name="users" size={16} color={theme.colors.ACTION} />
-          <Text style={{ color: theme.colors.ACTION, fontSize: 11, fontFamily: 'Inter-SemiBold' }}>
-            Communities
-          </Text>
-        </TouchableOpacity>
       </View>
 
       <TouchableOpacity
@@ -256,15 +247,6 @@ const _stylesheet = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.GLASS_BG,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: theme.colors.GLASS_BORDER,
-  },
-  communityReviewBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    padding: 8,
-    borderRadius: 10,
     borderWidth: 1,
     borderColor: theme.colors.GLASS_BORDER,
   },

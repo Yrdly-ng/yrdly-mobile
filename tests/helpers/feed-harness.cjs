@@ -172,6 +172,7 @@ function harness() {
     '@/hooks/use-supabase-auth': { useAuth: () => state },
     '@/lib/supabase/supabase': { supabase },
     '@/lib/network/api': { api: {} },
+    '@/lib/groups/group-service': { GroupService: { myGroupIds: async () => state.groupIds ?? [] } },
     '@/lib/media/storage-service': {},
     '@/lib/activity/user-activity-service': {},
     '@/lib/moderation/moderation-service': {},

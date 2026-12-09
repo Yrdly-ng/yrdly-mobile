@@ -105,6 +105,9 @@ export interface Post {
   id: string;
   daily_prompt_id?: string | null;
   daily_challenge_id?: string | null;
+  /** Set when the post was shared in a group. */
+  group_id?: string | null;
+  group?: { id: string; name: string } | null;
   user_id: string;
   author_name: string;
   author_image?: string;

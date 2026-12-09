@@ -3,14 +3,14 @@ import { Modal, View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { useUnistyles } from 'react-native-unistyles';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-export type CommunityActionOption = { label: string; destructive?: boolean; run: () => void };
-export function CommunityActions({
+export type GroupActionOption = { label: string; destructive?: boolean; run: () => void };
+export function GroupActions({
   title,
   options,
   onClose,
 }: {
   title: string;
-  options: CommunityActionOption[];
+  options: GroupActionOption[];
   onClose: () => void;
 }) {
   const { theme } = useUnistyles();

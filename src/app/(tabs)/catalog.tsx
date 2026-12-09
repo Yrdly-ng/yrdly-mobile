@@ -50,12 +50,14 @@ import { EventCard } from '../../components/events/EventCard';
 import { CategoryIcon } from '../../components/discovery/CategoryIcon';
 import { eventScreenStyles as eventUI } from '../../components/events/event-screen-styles';
 import { DiscoverPeopleSection } from '../../components/people/DiscoverPeopleSection';
+import { GroupsSection } from '../../components/groups/GroupsSection';
 import { useNotificationRouteAcknowledgement } from '../../hooks/notifications/use-notification-route-ack';
 
 const { width } = Dimensions.get('window');
-type TabType = 'Discover' | 'Marketplace' | 'Events' | 'Businesses';
+type TabType = 'Discover' | 'Groups' | 'Marketplace' | 'Events' | 'Businesses';
 const TABS: { key: TabType; label: string }[] = [
-  { key: 'Discover', label: 'Discover' },
+  { key: 'Discover', label: 'People' },
+  { key: 'Groups', label: 'Groups' },
   { key: 'Marketplace', label: 'Marketplace' },
   { key: 'Events', label: 'Events' },
   { key: 'Businesses', label: 'Business' },
@@ -1493,6 +1495,12 @@ function PlacesSection({
   );
 }
 
+/** Explore's tab from route params; old "communities" links open Groups. */
+function tabFromParams(params: { tab?: string; mode?: string }): TabType | null {
+  if (params.mode === 'communities' || params.tab === 'Communities') return 'Groups';
+  return TABS.some((tab) => tab.key === params.tab) ? (params.tab as TabType) : null;
+}
+
 // ─── MAIN EXPLORE TAB ────────────────────────────────────────────────────────
 export default function CatalogTab() {
   const { theme } = useUnistyles();
@@ -1500,26 +1508,15 @@ export default function CatalogTab() {
 
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; mode?: string }>();
   const { profile } = useAuth();
   const { unreadCount } = useNotificationBadge();
-  const [activeTab, setActiveTab] = useState<TabType>(
-    params.tab === 'Marketplace' || params.tab === 'Events' || params.tab === 'Businesses'
-      ? (params.tab as TabType)
-      : 'Discover'
-  );
+  const [activeTab, setActiveTab] = useState<TabType>(() => tabFromParams(params) ?? 'Discover');
 
   useEffect(() => {
-    if (
-      params.tab &&
-      (params.tab === 'Marketplace' ||
-        params.tab === 'Events' ||
-        params.tab === 'Businesses' ||
-        params.tab === 'Discover')
-    ) {
-      setActiveTab(params.tab as TabType);
-    }
-  }, [params.tab]);
+    const next = tabFromParams({ tab: params.tab, mode: params.mode });
+    if (next) setActiveTab(next);
+  }, [params.tab, params.mode]);
 
   const [showSearch, setShowSearch] = useState(false);
   const [search, setSearch] = useState('');
@@ -1601,7 +1598,7 @@ export default function CatalogTab() {
                 autoFocus
                 value={search}
                 onChangeText={setSearch}
-                placeholder="Search people, listings, events..."
+                placeholder="Search people, groups, listings..."
                 placeholderTextColor={theme.colors.MUTED}
                 style={sStylesheet.searchInput}
               />
@@ -1687,6 +1684,7 @@ export default function CatalogTab() {
 
       {/* ── Tab Content ── */}
       {activeTab === 'Discover' && <DiscoverSection search={debouncedSearch} />}
+      {activeTab === 'Groups' && <GroupsSection search={debouncedSearch} />}
       {activeTab === 'Marketplace' && (
         <MarketplaceSection currentLoc={currentLoc} search={debouncedSearch} />
       )}

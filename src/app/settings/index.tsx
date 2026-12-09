@@ -285,7 +285,7 @@ export default function SettingsScreen() {
               <SettingRow
                 icon={<Feather name="grid" size={16} color={theme.colors.TEXT_PRIMARY} />}
                 label="Admin dashboard"
-                sub="Reports, disputes, safety alerts, clubs and daily content"
+                sub="Reports, disputes, safety alerts and daily content"
                 onPress={() => router.push('/(admin)' as any)}
               />
             </SettingSection>

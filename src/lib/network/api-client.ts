@@ -16,7 +16,7 @@ export function createApiClient(
   fetcher: typeof fetch = fetch
 ) {
   async function request<T>(
-    method: 'GET' | 'POST' | 'PATCH',
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     path: string,
     body?: object,
     signal?: AbortSignal
@@ -56,6 +56,9 @@ export function createApiClient(
     },
     patch<T = any>(path: string, body: object, signal?: AbortSignal) {
       return request<T>('PATCH', path, body, signal);
+    },
+    delete<T = any>(path: string, body: object, signal?: AbortSignal) {
+      return request<T>('DELETE', path, body, signal);
     },
   };
 }

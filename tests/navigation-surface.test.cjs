@@ -87,7 +87,7 @@ test('the bottom navigation is a floating pill of four tabs with a separate Post
     .filter((match) => !layout.slice(match.index, layout.indexOf('/>', match.index)).includes('href: null'))
     .map((match) => match[1]);
   assert.deepEqual(visibleTabs, ['index', 'catalog', 'messages', 'profile']);
-  assert.match(layout, /name="community" options=\{\{ href: null \}\}/);
+  assert.doesNotMatch(layout, /name="community"/);
   assert.match(layout, /name="create" options=\{\{ href: null \}\}/);
   assert.match(layout, /tabBar=\{\(props\) => <FloatingTabBar \{\.\.\.props\} onPost=\{\(\) => setShowCreateMenu\(true\)\} \/>\}/);
   assert.match(bar, /const PILL_TABS = \['index', 'catalog', 'messages', 'profile'\] as const;/);
@@ -111,7 +111,7 @@ test('lists on tab screens end above the floating bar, and so do toasts', () => 
     'src/components/people/DiscoverPeopleSection.tsx',
     'src/components/people/PeopleDirectory.tsx',
     'src/components/businesses/BusinessHub.tsx',
-    'src/components/communities/CommunitiesContent.tsx',
+    'src/components/groups/GroupsSection.tsx',
   ]) {
     assert.match(read(file), /paddingBottom: tabClearance/, file);
   }
@@ -119,26 +119,24 @@ test('lists on tab screens end above the floating bar, and so do toasts', () => 
   assert.match(read('src/components/toast/Toast.tsx'), /bottom: Math\.max\(insets\.bottom, 12\) \+ FLOATING_TAB_BAR_HEIGHT \+ 12/);
 });
 
-test('Explore Discover has one Communities destination and no duplicate directory banner', () => {
+test('Explore has People and Groups tabs; People is only nearby and connections', () => {
   const catalog = fs.readFileSync('src/app/(tabs)/catalog.tsx', 'utf8');
   const discover = fs.readFileSync('src/components/people/DiscoverPeopleSection.tsx', 'utf8');
+  assert.match(catalog, /\{ key: 'Discover', label: 'People' \},\s*\{ key: 'Groups', label: 'Groups' \}/);
+  assert.match(catalog, /activeTab === 'Groups' && <GroupsSection search=\{debouncedSearch\} \/>/);
+  assert.match(catalog, /params\.mode === 'communities'[^\n]*return 'Groups'/);
   assert.match(catalog, /return <DiscoverPeopleSection search=\{search\} initialMode=\{initialMode\} \/>/);
-  assert.doesNotMatch(catalog, /YRDLY COMMUNITY|People, businesses & groups/);
-  assert.match(discover, /<CommunityHub searchQuery=\{search\} visible=\{mode === 'communities'\} \/>/);
-  assert.doesNotMatch(discover, /CommunitiesContent/);
-  assert.match(discover, /mode === 'communities'/);
+  assert.doesNotMatch(discover, /CommunityHub|communities/);
   assert.match(discover, /Nearby/);
   assert.match(discover, /My Connections/);
-  const hub = fs.readFileSync('src/components/communities/CommunityHub.tsx', 'utf8');
-  for (const label of ['People', 'Businesses', 'Clubs']) assert.ok(hub.includes(label));
 });
 
 
-test('Community directory has a back path to Explore when opened from a deep link', () => {
-  const community = fs.readFileSync('src/app/(tabs)/community.tsx', 'utf8');
-  assert.match(community, /accessibilityLabel="Back to Explore"/);
-  assert.match(community, /router\.canGoBack\(\)/);
-  assert.match(community, /router\.replace\('\/\(tabs\)\/catalog'/);
+test('old community links open the matching group or post', () => {
+  assert.match(fs.readFileSync('src/app/community.tsx', 'utf8'), /catalog\?tab=Groups/);
+  assert.match(fs.readFileSync('src/app/communities/index.tsx', 'utf8'), /catalog\?tab=Groups/);
+  assert.match(fs.readFileSync('src/app/communities/[id].tsx', 'utf8'), /`\/groups\/\$\{id\}`/);
+  assert.match(fs.readFileSync('src/app/communities/[id]/posts/[postId].tsx', 'utf8'), /`\/posts\/\$\{postId\}`/);
 });
 
 

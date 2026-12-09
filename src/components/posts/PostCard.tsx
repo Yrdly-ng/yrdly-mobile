@@ -54,6 +54,8 @@ interface PostCardProps {
   expanded?: boolean;
   onOpenImageViewer?: (images: { uri: string }[], index: number) => void;
   onDelete?: (postId: string) => void;
+  /** Inside the group's own screen the "in <group>" label is redundant. */
+  hideGroupLabel?: boolean;
 }
 
 const ActivePostVideo = React.memo(function ActivePostVideo({
@@ -422,6 +424,7 @@ export const PostCard = React.memo(
     onOpenImageViewer,
     onDelete,
     expanded = false,
+    hideGroupLabel = false,
   }: PostCardProps) {
     const { width, height: windowHeight } = useWindowDimensions();
     const router = useRouter();
@@ -951,7 +954,19 @@ export const PostCard = React.memo(
                   color: theme.colors.LABEL,
                 }}
               >
-                {[timeAgo(post.timestamp || post.created_at), postPlace].filter(Boolean).join(' · ')}
+                {timeAgo(post.timestamp || post.created_at)}
+                {' · '}
+                {post.group && !hideGroupLabel ? (
+                  <Text
+                    accessibilityRole="link"
+                    onPress={() => router.push(`/groups/${post.group!.id}` as any)}
+                    style={{ color: theme.colors.ACTION, fontFamily: 'Inter-SemiBold' }}
+                  >
+                    in {post.group.name}
+                  </Text>
+                ) : (
+                  postPlace
+                )}
               </Text>
             </View>
           </TouchableOpacity>

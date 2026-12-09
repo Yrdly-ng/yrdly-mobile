@@ -26,9 +26,10 @@ test('every native admin tool points at a screen that exists', () => {
 });
 
 test('the busiest queues come first and uncounted ones keep their order after them', () => {
-  const order = admin.toolsFor('queues', { reports: 1, disputes: 5, clubs: 0 }).map((t) => t.key);
-  assert.deepEqual(order.slice(0, 3), ['disputes', 'reports', 'clubs']);
-  assert.ok(order.indexOf('review') > order.indexOf('clubs'));
+  const order = admin.toolsFor('queues', { reports: 1, disputes: 5, safetyAlerts: 0 }).map((t) => t.key);
+  assert.deepEqual(order.slice(0, 3), ['disputes', 'reports', 'safety']);
+  assert.ok(order.indexOf('review') > order.indexOf('safety'));
+  assert.ok(!order.includes('clubs'), 'groups need no approval queue');
   assert.ok(admin.toolsFor('content', {}).every((t) => t.tab === 'content'));
 });
 

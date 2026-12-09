@@ -371,7 +371,6 @@ export default function TabLayout() {
           }}
         />
         {/* Keep the legacy route available for links and notifications, but not as a tab. */}
-        <Tabs.Screen name="community" options={{ href: null }} />
         {/* Post is the round button beside the pill; it opens the create menu, not a screen. */}
         <Tabs.Screen name="create" options={{ href: null }} />
         <Tabs.Screen

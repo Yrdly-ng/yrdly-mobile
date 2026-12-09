@@ -7,6 +7,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { supabase } from '@/lib/supabase/supabase';
 import { StorageService,MobileFile } from '@/lib/media/storage-service';
+import { GroupService } from '@/lib/groups/group-service';
 import { UserActivityService } from '@/lib/activity/user-activity-service';
 import { ModerationService } from '@/lib/moderation/moderation-service';
 import { assertMarketplaceListingUnpaid } from '@/lib/marketplace/marketplace-listing-service';
@@ -28,6 +29,7 @@ export const usePosts = (filter?: LocationFilter | null, enabled = true) => {
   const [isFetchingMore, setIsFetchingMore] = useState(false);
   const PAGE_SIZE = 15;
   const requestVersion = useRef(0);
+  const myGroupIdsRef = useRef<string[]>([]);
   const [isCached, setIsCached] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
@@ -127,6 +129,10 @@ export const usePosts = (filter?: LocationFilter | null, enabled = true) => {
             return;
           }
 
+          // Posts from the person's own groups join the feed wherever the group is.
+          const myGroupIds = await GroupService.myGroupIds(owner);
+          myGroupIdsRef.current = myGroupIds;
+          if (request !== requestVersion.current || activeScope.current !== scopeKey) return;
           let query = supabase
             .from('posts')
             .select(
@@ -139,7 +145,8 @@ export const usePosts = (filter?: LocationFilter | null, enabled = true) => {
             location,
             created_at,
             phone_verified
-          )
+          ),
+          group:groups(id, name)
         `
             )
             .eq('moderation_status', 'approved');
@@ -174,9 +181,13 @@ export const usePosts = (filter?: LocationFilter | null, enabled = true) => {
             ['ward', filterWard],
           ] as const) {
             if (!value) continue;
-            query = query.eq(field, value);
             locationClauses.push(`${field}.eq.${JSON.stringify(value)}`);
           }
+          // Neighbourhood posts outside groups, plus everything from my groups.
+          const area = ['group_id.is.null', ...locationClauses].join(',');
+          query = myGroupIds.length
+            ? query.or(`and(${area}),group_id.in.(${myGroupIds.join(',')})`)
+            : query.or(`and(${area})`);
           if (locationClauses.length) {
             eventsQuery = eventsQuery.or(`and(${locationClauses.join(',')}),location_online.eq.true`);
           }
@@ -232,11 +243,13 @@ export const usePosts = (filter?: LocationFilter | null, enabled = true) => {
             (!filterLga || row.lga === filterLga) &&
             (!filterWard || row.ward === filterWard);
           const canShowPost = (post: Post) => {
+            // Group posts show only for members, wherever the group is.
+            const inMyGroup = !!post.group_id && myGroupIds.includes(post.group_id);
+            if (post.group_id && !inMyGroup) return false;
             if (
               blocked.includes(post.user_id) ||
-              !matchesArea(post) ||
+              (!inMyGroup && !matchesArea(post)) ||
               post.moderation_status !== 'approved' ||
-              (post as any).community_id ||
               (post.category === 'For Sale' && post.is_sold)
             )
               return false;
@@ -492,8 +505,11 @@ export const usePosts = (filter?: LocationFilter | null, enabled = true) => {
       void localCache.invalidate('feed');
       const row = payload.new || {};
       const id = payload.eventType === 'DELETE' ? payload.old.id : row.id;
+      const inMyGroup =
+        table === 'posts' && !!row.group_id && myGroupIdsRef.current.includes(row.group_id);
       const outsideArea =
         !(table === 'events' && row.is_online) &&
+        !inMyGroup &&
         ((filterState && row.state !== filterState) ||
           (filterLga && row.lga !== filterLga) ||
           (filterWard && row.ward !== filterWard));
@@ -504,7 +520,8 @@ export const usePosts = (filter?: LocationFilter | null, enabled = true) => {
         (profile?.blocked_users || []).includes(
           table === 'events' ? row.organizer_id : row.user_id
         ) ||
-        (table === 'posts' && (row.community_id || (row.category === 'For Sale' && row.is_sold))) ||
+        (table === 'posts' &&
+          ((row.group_id && !inMyGroup) || (row.category === 'For Sale' && row.is_sold))) ||
         (table === 'events' &&
           (row.status !== 'PUBLISHED' ||
             row.is_archived ||

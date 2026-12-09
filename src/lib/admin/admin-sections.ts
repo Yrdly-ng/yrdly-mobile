@@ -5,7 +5,6 @@ export type AdminCountKey =
   | 'disputes'
   | 'appeals'
   | 'safetyAlerts'
-  | 'clubs'
   | 'deletionRequests';
 
 export type AdminCounts = Partial<Record<AdminCountKey, number | null>>;
@@ -30,7 +29,6 @@ export const ADMIN_TOOLS: AdminTool[] = [
   { key: 'review', tab: 'queues', title: 'Content review', description: 'Posts held by automatic moderation.', icon: 'eye', route: '/(admin)/moderation' },
   { key: 'disputes', tab: 'queues', title: 'Disputes', description: 'Buyer and seller claims on Payluk escrow orders.', icon: 'inbox', route: '/(admin)/disputes', countKey: 'disputes' },
   { key: 'safety', tab: 'queues', title: 'Safety alerts', description: 'Approve neighbour safety alerts.', icon: 'alert-triangle', route: '/settings/safety', countKey: 'safetyAlerts' },
-  { key: 'clubs', tab: 'queues', title: 'Clubs', description: 'New interest clubs waiting for approval.', icon: 'users', route: '/community-review', countKey: 'clubs' },
   { key: 'requests', tab: 'queues', title: 'Deletions', description: 'Account erasure requests and their checks.', icon: 'trash-2', route: '/(admin)/requests', countKey: 'deletionRequests' },
   { key: 'appeals', tab: 'queues', title: 'Appeals', description: 'Booking strike appeals. Opens the web dashboard.', icon: 'life-buoy', webPath: '/admin/appeals', countKey: 'appeals' },
   { key: 'create-alert', tab: 'content', title: 'Publish a safety alert', description: 'Send an official alert to a neighbourhood.', icon: 'send', route: '/(admin)/admin-create-alert' },

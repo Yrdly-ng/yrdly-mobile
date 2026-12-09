@@ -149,10 +149,18 @@ const cases = [
   [
     'community_update',
     { communityId: 'community', postId: 'post' },
-    '/communities/community/posts/post',
-    '/communities/community/posts/post',
-    'community_posts',
+    '/posts/post',
+    '/posts/post',
+    'posts',
     'post',
+  ],
+  [
+    'group_update',
+    { group_id: 'group', kind: 'join_request' },
+    '/groups/group',
+    '/groups/group',
+    'groups',
+    'group',
   ],
   [
     'daily_challenge_reward',
@@ -291,17 +299,26 @@ test('legacy catalog chat URLs resolve to an existing screen and validate the it
   assert.equal(r.getNotificationTarget(input).id, 'item');
 });
 
-test('missing community posts only fall back to a community the user can still access', async () => {
-  const input = { type: 'community_update', communityId: 'community', postId: 'post' };
-  const publicParent = await r.resolveNotificationNavigation(input, async (table) => ({
-    found: table === 'communities',
+test('missing group posts only fall back to a group the user can still see', async () => {
+  const input = { type: 'community_update', communityId: 'group', postId: 'post' };
+  const visibleGroup = await r.resolveNotificationNavigation(input, async (table) => ({
+    found: table === 'groups',
   }));
-  assert.equal(publicParent.destination, '/communities/community');
-  const privateParent = await r.resolveNotificationNavigation(input, async () => ({
+  assert.equal(visibleGroup.destination, '/groups/group');
+  const hiddenGroup = await r.resolveNotificationNavigation(input, async () => ({
     found: false,
   }));
-  assert.equal(privateParent.destination, '/communities');
-  assert.equal(privateParent.unavailable, true);
+  assert.equal(hiddenGroup.destination, choose('/explore?tab=groups', '/(tabs)/catalog?tab=Groups'));
+  assert.equal(hiddenGroup.unavailable, true);
+});
+
+test('old community links open the group or post they became', () => {
+  if (!mobile) return;
+  assert.equal(r.getPushNotificationDestination({ url: '/communities/abc' }), '/groups/abc');
+  assert.equal(r.getPushNotificationDestination({ url: '/communities/abc/posts/p1' }), '/posts/p1');
+  assert.equal(r.getPushNotificationDestination({ url: '/communities' }), '/(tabs)/catalog?tab=Groups');
+  assert.equal(r.getPushNotificationDestination({ url: '/groups/abc' }), '/groups/abc');
+  assert.equal(r.getPushNotificationDestination({ url: '/explore?tab=groups' }), '/(tabs)/catalog?tab=Groups');
 });
 test('a partial alert lookup outage does not falsely report that an existing alert was deleted', async () => {
   const result = await r.resolveNotificationNavigation(

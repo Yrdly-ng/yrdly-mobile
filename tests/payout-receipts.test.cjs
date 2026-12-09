@@ -130,6 +130,8 @@ function mount(filename, { record = payout, error, signedIn = true, bankAccount 
               },
             },
           };
+        // Icons render as named host elements; their SVG paths do not matter here.
+        if (name.endsWith('/SvgIcons')) return new Proxy({}, { get: (_, key) => String(key) });
         if (name.startsWith('.')) return load(path.resolve(path.dirname(file), name) + '.ts');
         throw Error(`Unexpected dependency ${name}`);
       },

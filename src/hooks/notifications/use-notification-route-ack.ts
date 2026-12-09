@@ -55,9 +55,7 @@ export function useNotificationRouteAcknowledgement(targetLoaded: boolean) {
       const target = getNotificationTarget(notificationData);
       const expectedPath =
         targetUnavailable === '1' && target
-          ? target.table === 'community_posts' && pathname === '/communities'
-            ? '/communities'
-            : target.fallback
+          ? target.fallback
           : getPushNotificationDestination(notificationData).split('?')[0];
       const normalizePath = (value: string) =>
         value.split(/[?#]/)[0].replace(/\/\([^/]+\)/g, '') || '/';

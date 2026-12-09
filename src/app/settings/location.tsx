@@ -136,7 +136,7 @@ export default function LocationSettingsScreen() {
 
         <View style={s.searchContainer}>
           <GooglePlacesAutocomplete
-            placeholder="Search communities..."
+            placeholder="Search areas..."
             fetchDetails={true}
             onPress={(data, details = null) => {
               if (details?.geometry?.location) {
