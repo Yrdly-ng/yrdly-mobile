@@ -28,6 +28,7 @@ import { useAuth } from '../hooks/use-supabase-auth';
 import { StorageService,MobileFile } from '../lib/media/storage-service';
 import { ImageCarousel } from '../components/ImageCarousel';
 import { GooglePlacesAutocomplete } from '@/components/location/PlacesAutocomplete';
+import { AreaFallback } from '@/components/location/AreaFallback';
 import { useVideoEditor,discardEditedVideo } from '@/hooks/media/use-video-editor';
 import { logError } from '../lib/shared/error-logger';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -699,6 +700,18 @@ export default function CreateForSaleScreen() {
                   placeholderTextColor: theme.colors.MUTED,
                   value: location,
                   onChangeText: (text) => setLocation(text),
+                }}
+              />
+            <AreaFallback
+                state={postState}
+                lga={postLga}
+                onChange={(a) => {
+                  setPostState(a.state);
+                  setPostLga(a.lga);
+                  setPostWard('');
+                  setPostLat(null);
+                  setPostLng(null);
+                  setLocation([a.lga, a.state].filter(Boolean).join(', '));
                 }}
               />
             </View>

@@ -26,6 +26,7 @@ import { useAuth } from '../hooks/use-supabase-auth';
 import { StorageService,MobileFile } from '../lib/media/storage-service';
 import { DateTimePickerModal } from '../components/DateTimePickerModal';
 import { GooglePlacesAutocomplete } from '@/components/location/PlacesAutocomplete';
+import { AreaFallback } from '@/components/location/AreaFallback';
 import { useVideoEditor,discardEditedVideo } from '@/hooks/media/use-video-editor';
 import { resolveCoords } from '../lib/location/geocoding-service';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -756,6 +757,17 @@ export default function CreateEventScreen() {
                     textInputProps={{
                       placeholderTextColor: theme.colors.MUTED,
                       onChangeText: (text) => setVenue(text),
+                    }}
+                  />
+                <AreaFallback
+                    state={postState}
+                    lga={postLga}
+                    onChange={(a) => {
+                      setPostState(a.state);
+                      setPostLga(a.lga);
+                      setPostWard('');
+                      setPostLat(null);
+                      setPostLng(null);
                     }}
                   />
                 </View>

@@ -28,6 +28,7 @@ import { resolveCoords } from '../../lib/location/geocoding-service';
 import ImagePicker from 'react-native-image-crop-picker';
 import { OpeningHoursPicker } from '../../components/businesses/OpeningHoursPicker';
 import { GooglePlacesAutocomplete } from '@/components/location/PlacesAutocomplete';
+import { AreaFallback } from '@/components/location/AreaFallback';
 import { googleMeasurement } from '@/lib/telemetry/google-measurement';
 import { captureAppError, trackEvent } from '@/lib/telemetry';
 
@@ -559,6 +560,18 @@ export default function BusinessEditScreen() {
               textInputProps={{
                 placeholderTextColor: theme.colors.MUTED,
                 onChangeText: handleLocationTextChange,
+              }}
+            />
+          <AreaFallback
+              state={bizState}
+              lga={bizLga}
+              onChange={(a) => {
+                locationRequestRef.current += 1;
+                setBizState(a.state);
+                setBizLga(a.lga);
+                setBizWard('');
+                setBizLat(null);
+                setBizLng(null);
               }}
             />
           </View>
