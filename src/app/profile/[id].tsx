@@ -578,10 +578,13 @@ function OtherUserProfileContent() {
                         name="checkmark"
                         size={16}
                         color={theme.colors.TEXT_PRIMARY}
-                        style={{ marginRight: 6 }}
+                        style={{ marginRight: 4 }}
                       />
                     )}
                     <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
                       style={[
                         stylesheet.btnActionTxt,
                         { color: isFollowing ? theme.colors.TEXT_PRIMARY : '#000' },
@@ -606,10 +609,15 @@ function OtherUserProfileContent() {
                 accessibilityRole="button"
                 accessibilityLabel="Share profile"
               >
-                <View style={{ marginRight: 6 }}>
+                <View style={{ marginRight: 4 }}>
                   <ShareIcon size={16} color={theme.colors.TEXT_PRIMARY} />
                 </View>
-                <Text style={[stylesheet.btnActionTxt, { color: theme.colors.TEXT_PRIMARY }]}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  style={[stylesheet.btnActionTxt, { color: theme.colors.TEXT_PRIMARY }]}
+                >
                   Share
                 </Text>
               </TouchableOpacity>
@@ -632,9 +640,14 @@ function OtherUserProfileContent() {
                     name="chatbubble-outline"
                     size={16}
                     color={theme.colors.TEXT_PRIMARY}
-                    style={{ marginRight: 6 }}
+                    style={{ marginRight: 4 }}
                   />
-                  <Text style={[stylesheet.btnActionTxt, { color: theme.colors.TEXT_PRIMARY }]}>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                    style={[stylesheet.btnActionTxt, { color: theme.colors.TEXT_PRIMARY }]}
+                  >
                     Message
                   </Text>
                 </TouchableOpacity>
@@ -1036,18 +1049,19 @@ const _stylesheet = StyleSheet.create((theme) => ({
   statBtn: { alignItems: 'center' },
   statV: { fontSize: 18, fontFamily: 'Outfit-Bold', color: theme.colors.TEXT_PRIMARY },
   statL: { fontSize: 11, fontFamily: 'Inter-Regular', color: theme.colors.LABEL },
-  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  // One row of equal-width buttons that shrink to fit, so the row can never run past the screen edge.
+  actionRow: { flexDirection: 'row', gap: 8 },
   btnAction: {
-    flexGrow: 1,
-    flexBasis: '45%',
-    minWidth: 120,
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
+    paddingHorizontal: 8,
     borderRadius: 14,
   },
-  btnActionTxt: { fontSize: 14, fontFamily: 'Outfit-Bold' },
+  btnActionTxt: { fontSize: 13, fontFamily: 'Outfit-Bold', flexShrink: 1 },
   tabsWrap: {
     flexDirection: 'row',
     paddingHorizontal: 20,
