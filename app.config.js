@@ -291,6 +291,14 @@ module.exports = {
             enableMultiDex: true,
             enableMinifyInReleaseBuilds: optimizeAndroidRelease,
             enableShrinkResourcesInReleaseBuilds: optimizeAndroidRelease,
+            // R8 renamed the Java side of the native video toolkit, so its native code could
+            // not find it and every video edit failed ("Native media toolkit initialization
+            // failed"). Nitro modules are looked up by class name from C++, so keep them.
+            extraProguardRules: [
+              "-keep class com.margelo.nitro.** { *; }",
+              "-keep class com.mediatoolkit.** { *; }",
+              "-keepclassmembers class com.margelo.nitro.** { *; }",
+            ].join("\n"),
           },
           ios: {
             enableSceneSupport: true,

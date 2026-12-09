@@ -19,3 +19,9 @@ test("no other screen imports the toolkit directly", () => {
   const hits = execSync("grep -rln \"import('react-native-media-toolkit')\" src || true").toString().trim().split("\n").filter(Boolean);
   assert.deepEqual(hits.sort(), ["src/lib/media/media-toolkit.ts", "src/lib/media/native-video-editor.ts"]);
 });
+
+test("release shrinking keeps the native media toolkit classes", () => {
+  const cfg = readFileSync("app.config.js", "utf8");
+  assert.match(cfg, /-keep class com\.mediatoolkit\.\*\* \{ \*; \}/);
+  assert.match(cfg, /-keep class com\.margelo\.nitro\.\*\* \{ \*; \}/);
+});
