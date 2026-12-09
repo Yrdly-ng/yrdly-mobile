@@ -1,33 +1,32 @@
-import { getEventSchedule,getTicketValidationError } from '@/lib/events/create-event-validation';
-import { StyleSheet,useUnistyles } from 'react-native-unistyles';
-import React,{ useState } from 'react';
+import { getEventSchedule, getTicketValidationError } from '@/lib/events/create-event-validation';
+import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import React, { useState } from 'react';
 import {
-View,
-Text,
-TextInput,
-TouchableOpacity,
-ScrollView,
-Platform,
-ActivityIndicator,
-Alert,
-Switch,
-Dimensions,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  Platform,
+  ActivityIndicator,
+  Alert,
+  Switch,
+  Dimensions,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useToast } from '@/components/toast';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons,Feather } from '@expo/vector-icons';
+import { Ionicons, Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import ImagePicker from 'react-native-image-crop-picker';
 import * as Haptics from 'expo-haptics';
-import Animated,{ useAnimatedStyle,withTiming,useSharedValue } from 'react-native-reanimated';
 import { useAuth } from '../hooks/use-supabase-auth';
-import { StorageService,MobileFile } from '../lib/media/storage-service';
+import { StorageService, MobileFile } from '../lib/media/storage-service';
 import { DateTimePickerModal } from '../components/DateTimePickerModal';
 import { GooglePlacesAutocomplete } from '@/components/location/PlacesAutocomplete';
 import { AreaFallback } from '@/components/location/AreaFallback';
-import { useVideoEditor,discardEditedVideo } from '@/hooks/media/use-video-editor';
+import { useVideoEditor, discardEditedVideo } from '@/hooks/media/use-video-editor';
 import { resolveCoords } from '../lib/location/geocoding-service';
 import * as FileSystem from 'expo-file-system/legacy';
 import { formatPrice } from '../lib/shared/utils';
@@ -35,8 +34,9 @@ import { logError } from '../lib/shared/error-logger';
 import { ImageCarousel } from '../components/ImageCarousel';
 import { useCategories } from '../hooks/categories/use-categories';
 import { api } from '../lib/network/api';
+import { CreateHeader, PublishStrip, Section } from '@/components/create/CreateKit';
 
-const STEPS = ['Basic Info', 'Date & Time', 'Location', 'Tickets', 'Photos', 'Review'];
+const STEPS = ['Basics', 'When', 'Where', 'Tickets', 'Media', 'Review'];
 
 export default function CreateEventScreen() {
   const { theme } = useUnistyles();
@@ -94,12 +94,6 @@ export default function CreateEventScreen() {
   const [moderationStatus, setModerationStatus] = useState<'approved' | 'pending'>('approved');
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
 
-  const progress = useSharedValue(0.16);
-
-  React.useEffect(() => {
-    progress.value = withTiming((step + 1) / STEPS.length);
-  }, [step]);
-
   React.useEffect(() => {
     const state = profile?.home_state || profile?.location?.state;
     const lga = profile?.home_lga || profile?.location?.lga;
@@ -109,10 +103,6 @@ export default function CreateEventScreen() {
       setPostLga(lga);
     }
   }, [profile]);
-
-  const animatedProgressStyle = useAnimatedStyle(() => ({
-    width: `${progress.value * 100}%`,
-  }));
 
   const pickMedia = async (type: 'photo' | 'video') => {
     if (pickingMedia.current || isEditingVideo || publishing) return;
@@ -478,7 +468,14 @@ export default function CreateEventScreen() {
   if (published) {
     // The screen hands over to the new item straight away.
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.DARK }}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: theme.colors.DARK,
+        }}
+      >
         <ActivityIndicator color={theme.colors.ACTION} />
       </View>
     );
@@ -490,64 +487,54 @@ export default function CreateEventScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       {videoEditor}
-      <View style={stylesheet.header}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel={step > 0 ? 'Previous step' : 'Back'}
-          onPress={handleBack}
-          style={stylesheet.backBtn}
-        >
-          <Ionicons name="chevron-back" size={20} color={theme.colors.TEXT_PRIMARY} />
-        </TouchableOpacity>
-        <View style={stylesheet.headerTextContainer}>
-          <Text style={stylesheet.headerTitle}>Create an event</Text>
-          <Text style={stylesheet.headerSubtitle}>
-            Step {step + 1} of {STEPS.length} · {STEPS[step]}
-          </Text>
-        </View>
-      </View>
-
-      <View style={stylesheet.progressBarBg}>
-        <Animated.View style={[stylesheet.progressBarFill, animatedProgressStyle]} />
-      </View>
-      {publishing && uploadProgress > 0 && (
-        <View style={{ height: 3, backgroundColor: 'rgba(130,219,126,0.2)' }}>
-          <View
-            style={{
-              height: 3,
-              backgroundColor: theme.colors.G,
-              width: `${Math.round(uploadProgress * 100)}%`,
-            }}
-          />
-        </View>
-      )}
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ flexGrow: 0 }}
-        contentContainerStyle={stylesheet.stepTrack}
-      >
+      <CreateHeader
+        title="Host an event"
+        subtitle={`Step ${step + 1} of ${STEPS.length} · ${STEPS[step]}`}
+        onClose={handleBack}
+        closeIcon={step > 0 ? 'chevron-left' : 'x'}
+      />
+      <View style={stylesheet.stepTrack}>
         {STEPS.map((label, index) => (
           <TouchableOpacity
             key={label}
             accessibilityRole="button"
+            accessibilityLabel={`Go to ${label}`}
             accessibilityState={{ selected: index === step, disabled: index > step || publishing }}
             disabled={index > step || publishing}
             onPress={() => setStep(index)}
-            style={[stylesheet.stepPill, index === step && stylesheet.stepPillActive]}
+            hitSlop={{ top: 10, bottom: 6 }}
+            style={stylesheet.stepSeg}
           >
+            <View
+              style={[stylesheet.stepBar, index <= step && { backgroundColor: theme.colors.G }]}
+            />
             <Text
+              numberOfLines={1}
               style={[
                 stylesheet.stepPillText,
-                index === step && { color: theme.colors.TEXT_PRIMARY },
+                index === step && {
+                  color: theme.colors.TEXT_PRIMARY,
+                  fontFamily: 'Inter-SemiBold',
+                },
+                index < step && { color: theme.colors.ACTION },
               ]}
             >
-              {index < step ? '✓' : String(index + 1).padStart(2, '0')} · {label}
+              {label}
             </Text>
           </TouchableOpacity>
         ))}
-      </ScrollView>
+      </View>
+      {publishing && (
+        <PublishStrip
+          text={
+            uploadProgress > 0 && uploadProgress < 1
+              ? `Uploading media · ${Math.round(uploadProgress * 100)}%`
+              : 'Publishing your event…'
+          }
+          percent={uploadProgress > 0 ? uploadProgress * 100 : 8}
+        />
+      )}
+
       <ScrollView
         ref={formScroll}
         contentContainerStyle={stylesheet.scrollContent}
@@ -555,151 +542,169 @@ export default function CreateEventScreen() {
       >
         {step === 0 && (
           <View style={stylesheet.formGroup}>
-            <Text style={stylesheet.stepTitle}>Make it a good plan.</Text>
-            <Text style={stylesheet.stepDesc}>Give your event a clear name and category.</Text>
+            <Text style={stylesheet.stepTitle}>What are you hosting?</Text>
+            <Text style={stylesheet.stepDesc}>
+              A clear name and category help neighbours find it.
+            </Text>
 
-            <Text style={stylesheet.label}>Event Title</Text>
-            <TextInput
-              style={stylesheet.input}
-              placeholder="e.g. Block Party & BBQ"
-              placeholderTextColor={theme.colors.MUTED}
-              maxLength={200}
-              value={eventName}
-              onChangeText={setEventName}
-            />
-
-            <Text style={stylesheet.label}>Category</Text>
-            {categoriesLoading ? (
-              <ActivityIndicator
-                color={theme.colors.GOLD}
-                style={{ marginTop: 10, alignSelf: 'flex-start' }}
+            <Section title="Event name">
+              <TextInput
+                style={stylesheet.input}
+                placeholder="e.g. Block Party & BBQ"
+                placeholderTextColor={theme.colors.MUTED}
+                maxLength={200}
+                value={eventName}
+                onChangeText={setEventName}
               />
-            ) : (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={stylesheet.chipRow}
-              >
-                {categories.map((cat) => (
-                  <TouchableOpacity
-                    key={cat.id}
-                    style={[stylesheet.chip, eventCategory === cat.name && stylesheet.chipActive]}
-                    onPress={() => setEventCategory(cat.name)}
-                  >
-                    <Text
-                      style={[
-                        stylesheet.chipText,
-                        eventCategory === cat.name && stylesheet.chipTextActive,
-                      ]}
-                    >
-                      {cat.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            )}
+            </Section>
 
-            <Text style={stylesheet.label}>Description</Text>
-            <TextInput
-              style={[stylesheet.input, stylesheet.textArea]}
-              placeholder="Tell guests what to expect..."
-              placeholderTextColor={theme.colors.MUTED}
-              multiline
-              numberOfLines={4}
-              value={desc}
-              onChangeText={setDesc}
-            />
+            <Section title="Category">
+              {categoriesLoading ? (
+                <ActivityIndicator
+                  color={theme.colors.GOLD}
+                  style={{ marginTop: 10, alignSelf: 'flex-start' }}
+                />
+              ) : (
+                <View style={stylesheet.chipRow}>
+                  {categories.map((cat) => (
+                    <TouchableOpacity
+                      key={cat.id}
+                      style={[stylesheet.chip, eventCategory === cat.name && stylesheet.chipActive]}
+                      onPress={() => setEventCategory(cat.name)}
+                    >
+                      <Text
+                        style={[
+                          stylesheet.chipText,
+                          eventCategory === cat.name && stylesheet.chipTextActive,
+                        ]}
+                      >
+                        {cat.name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            </Section>
+
+            <Section title="Description" hint="What to expect, who it's for, anything to bring.">
+              <TextInput
+                style={[stylesheet.input, stylesheet.textArea]}
+                placeholder="Tell guests what to expect..."
+                placeholderTextColor={theme.colors.MUTED}
+                multiline
+                numberOfLines={4}
+                value={desc}
+                onChangeText={setDesc}
+              />
+            </Section>
           </View>
         )}
 
         {step === 1 && (
           <View style={stylesheet.formGroup}>
-            <Text style={stylesheet.stepTitle}>Set the date.</Text>
-            <Text style={stylesheet.stepDesc}>When is your event taking place?</Text>
+            <Text style={stylesheet.stepTitle}>When is it?</Text>
+            <Text style={stylesheet.stepDesc}>Pick the day, then when it starts and ends.</Text>
 
-            <Text style={stylesheet.label}>Event Date</Text>
-            <TouchableOpacity style={stylesheet.input} onPress={() => setShowDatePicker(true)}>
-              <Text style={{ color: theme.colors.TEXT_PRIMARY }}>
-                {eventDate.toLocaleDateString(undefined, {
-                  weekday: 'long',
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                })}
-              </Text>
-            </TouchableOpacity>
-            <DateTimePickerModal
-              visible={showDatePicker}
-              mode="date"
-              value={eventDate}
-              onConfirm={(d) => {
-                setEventDate(d);
-                setShowDatePicker(false);
-              }}
-              onCancel={() => setShowDatePicker(false)}
-            />
+            <Section title="Day">
+              <TouchableOpacity
+                style={stylesheet.pickField}
+                onPress={() => setShowDatePicker(true)}
+              >
+                <View style={stylesheet.pickIcon}>
+                  <Feather name="calendar" size={18} color={theme.colors.BLUE} />
+                </View>
+                <Text style={stylesheet.pickValue}>
+                  {eventDate.toLocaleDateString(undefined, {
+                    weekday: 'long',
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                  })}
+                </Text>
+              </TouchableOpacity>
+              <DateTimePickerModal
+                visible={showDatePicker}
+                mode="date"
+                value={eventDate}
+                onConfirm={(d) => {
+                  setEventDate(d);
+                  setShowDatePicker(false);
+                }}
+                onCancel={() => setShowDatePicker(false)}
+              />
+            </Section>
 
-            <Text style={stylesheet.label}>Start Time</Text>
-            <TouchableOpacity style={stylesheet.input} onPress={() => setShowStartTimePicker(true)}>
-              <Text style={{ color: theme.colors.TEXT_PRIMARY }}>
-                {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </Text>
-            </TouchableOpacity>
-            <DateTimePickerModal
-              visible={showStartTimePicker}
-              mode="time"
-              value={startTime}
-              onConfirm={(d) => {
-                setStartTime(d);
-                setShowStartTimePicker(false);
-              }}
-              onCancel={() => setShowStartTimePicker(false)}
-            />
+            <Section title="Time">
+              <View style={stylesheet.timeRow}>
+                <TouchableOpacity
+                  style={stylesheet.timeField}
+                  onPress={() => setShowStartTimePicker(true)}
+                >
+                  <Text style={stylesheet.timeLabel}>Starts</Text>
+                  <Text style={stylesheet.timeValue}>
+                    {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </Text>
+                </TouchableOpacity>
+                <Feather name="arrow-right" size={16} color={theme.colors.LABEL} />
+                <TouchableOpacity
+                  style={stylesheet.timeField}
+                  onPress={() => setShowEndTimePicker(true)}
+                >
+                  <Text style={stylesheet.timeLabel}>Ends</Text>
+                  <Text style={stylesheet.timeValue}>
+                    {endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              <DateTimePickerModal
+                visible={showStartTimePicker}
+                mode="time"
+                value={startTime}
+                onConfirm={(d) => {
+                  setStartTime(d);
+                  setShowStartTimePicker(false);
+                }}
+                onCancel={() => setShowStartTimePicker(false)}
+              />
 
-            <Text style={stylesheet.label}>End Time</Text>
-            <TouchableOpacity style={stylesheet.input} onPress={() => setShowEndTimePicker(true)}>
-              <Text style={{ color: theme.colors.TEXT_PRIMARY }}>
-                {endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </Text>
-            </TouchableOpacity>
-            <DateTimePickerModal
-              visible={showEndTimePicker}
-              mode="time"
-              value={endTime}
-              onConfirm={(d) => {
-                setEndTime(d);
-                setShowEndTimePicker(false);
-              }}
-              onCancel={() => setShowEndTimePicker(false)}
-            />
+              <DateTimePickerModal
+                visible={showEndTimePicker}
+                mode="time"
+                value={endTime}
+                onConfirm={(d) => {
+                  setEndTime(d);
+                  setShowEndTimePicker(false);
+                }}
+                onCancel={() => setShowEndTimePicker(false)}
+              />
+            </Section>
           </View>
         )}
 
         {step === 2 && (
           <View style={stylesheet.formGroup}>
-            <Text style={stylesheet.stepTitle}>Pick the meeting point.</Text>
-            <Text style={stylesheet.stepDesc}>Where can attendees find your event?</Text>
+            <Text style={stylesheet.stepTitle}>Where is it?</Text>
+            <Text style={stylesheet.stepDesc}>Search for the venue, or host it online.</Text>
 
-            <View style={stylesheet.switchRow}>
-              <Text
-                style={{
-                  fontFamily: 'Inter-Medium',
-                  color: theme.colors.TEXT_PRIMARY,
-                  fontSize: 15,
-                }}
-              >
-                Online Event
-              </Text>
-              <Switch
-                value={isOnline}
-                onValueChange={setIsOnline}
-                trackColor={{ false: theme.colors.SURFACE, true: theme.colors.G }}
-              />
-            </View>
+            <Section>
+              <View style={stylesheet.switchRow}>
+                <View style={stylesheet.pickIcon}>
+                  <Feather name="video" size={18} color={theme.colors.BLUE} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={stylesheet.pickValue}>Online event</Text>
+                  <Text style={stylesheet.timeLabel}>Guests join with a link</Text>
+                </View>
+                <Switch
+                  value={isOnline}
+                  onValueChange={setIsOnline}
+                  trackColor={{ false: theme.colors.SURFACE_ALT, true: theme.colors.G }}
+                />
+              </View>
+            </Section>
 
             {isOnline ? (
-              <>
-                <Text style={stylesheet.label}>Stream / Meeting Link</Text>
+              <Section title="Meeting link">
                 <TextInput
                   style={stylesheet.input}
                   placeholder="https://zoom.us/j/..."
@@ -707,10 +712,9 @@ export default function CreateEventScreen() {
                   value={onlineLink}
                   onChangeText={setOnlineLink}
                 />
-              </>
+              </Section>
             ) : (
-              <>
-                <Text style={stylesheet.label}>Venue Address</Text>
+              <Section title="Venue" hint="Search for a place, or pick the state and area.">
                 <View style={{ zIndex: 10 }}>
                   <GooglePlacesAutocomplete
                     placeholder="Search for a venue or location"
@@ -759,7 +763,7 @@ export default function CreateEventScreen() {
                       onChangeText: (text) => setVenue(text),
                     }}
                   />
-                <AreaFallback
+                  <AreaFallback
                     state={postState}
                     lga={postLga}
                     onChange={(a) => {
@@ -771,15 +775,15 @@ export default function CreateEventScreen() {
                     }}
                   />
                 </View>
-              </>
+              </Section>
             )}
           </View>
         )}
 
         {step === 3 && (
           <View style={stylesheet.formGroup}>
-            <Text style={stylesheet.stepTitle}>Make room for everyone.</Text>
-            <Text style={stylesheet.stepDesc}>Add the ticket tiers available for your event.</Text>
+            <Text style={stylesheet.stepTitle}>Tickets</Text>
+            <Text style={stylesheet.stepDesc}>Free or paid. Add tiers like Early Bird or VIP.</Text>
 
             {tiers.map((t, idx) => (
               <View key={t.id} style={stylesheet.tierCard}>
@@ -797,7 +801,7 @@ export default function CreateEventScreen() {
                       fontSize: 16,
                     }}
                   >
-                    Ticket Tier {idx + 1}
+                    Ticket {idx + 1}
                   </Text>
                   {tiers.length > 1 && (
                     <TouchableOpacity onPress={() => removeTier(t.id)} style={{ padding: 4 }}>
@@ -861,7 +865,7 @@ export default function CreateEventScreen() {
             >
               <Ionicons name="add" size={20} color={theme.colors.ACTION} />
               <Text style={{ fontFamily: 'Outfit-Bold', color: theme.colors.ACTION, fontSize: 14 }}>
-                Add Ticket Tier
+                Add another ticket type
               </Text>
             </TouchableOpacity>
           </View>
@@ -869,111 +873,145 @@ export default function CreateEventScreen() {
 
         {step === 4 && (
           <View style={stylesheet.formGroup}>
-            <Text style={stylesheet.stepTitle}>Set the scene.</Text>
+            <Text style={stylesheet.stepTitle}>Set the scene</Text>
             <Text style={stylesheet.stepDesc}>
-              Add eye-catching photos/videos for your event. At least one image is required.
+              Add at least one photo. Tap a photo to make it the cover.
             </Text>
 
-            <View style={stylesheet.photosGrid}>
-              {attachedFiles.map((f, i) => (
-                <TouchableOpacity
-                  key={i}
-                  onPress={() => setCoverIndex(i)}
-                  style={[
-                    stylesheet.photoBox,
-                    i === coverIndex && { borderWidth: 2, borderColor: theme.colors.G },
-                  ]}
-                >
-                  <Image source={{ uri: f.uri }} style={stylesheet.photoImg} />
-                  {f.type?.startsWith('video/') && !posting && (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel="Edit video"
-                      onPress={() => void editAttachedVideo(f)}
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        backgroundColor: 'rgba(0,0,0,0.3)',
-                      }}
-                    >
-                      <Ionicons name="play-circle" size={32} color={theme.colors.TEXT_PRIMARY} />
-                    </TouchableOpacity>
-                  )}
-                  {posting && (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        backgroundColor: 'rgba(0,0,0,0.5)',
-                        borderRadius: 12,
-                      }}
-                    >
-                      <ActivityIndicator size="small" color={theme.colors.TEXT_PRIMARY} />
-                    </View>
-                  )}
-                  {i === coverIndex && (
-                    <View style={stylesheet.coverBadge}>
-                      <Text style={stylesheet.coverBadgeText}>COVER</Text>
-                    </View>
-                  )}
-                  {!posting && (
-                    <TouchableOpacity
-                      style={stylesheet.removePhoto}
-                      onPress={() => {
-                        setAttachedFiles((f) => f.filter((_, idx) => idx !== i));
-                        void discardEditedVideo(f);
-                        if (coverIndex === i) setCoverIndex(0);
-                        else if (coverIndex > i) setCoverIndex((c) => c - 1);
-                      }}
-                    >
-                      <View
-                        style={{ backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 12, padding: 4 }}
-                      >
-                        <Feather name="x" size={14} color={theme.colors.TEXT_PRIMARY} />
-                      </View>
-                    </TouchableOpacity>
-                  )}
-                </TouchableOpacity>
-              ))}
-              {attachedFiles.length < 5 && (
-                <TouchableOpacity
-                  disabled={picking || isEditingVideo || publishing}
-                  style={stylesheet.addPhotoBox}
-                  onPress={pickImages}
-                >
-                  <Feather name="image" size={24} color={theme.colors.LABEL} />
-                  <Text
-                    style={{
-                      color: theme.colors.LABEL,
-                      fontSize: 12,
-                      marginTop: 4,
-                      fontFamily: 'Inter-Regular',
-                    }}
+            {attachedFiles.length === 0 ? (
+              <View style={stylesheet.hero}>
+                <View style={stylesheet.heroIcon}>
+                  <Feather name="image" size={26} color={theme.colors.BLUE} />
+                </View>
+                <Text style={stylesheet.heroTitle}>Add a cover photo</Text>
+                <Text style={stylesheet.heroDesc}>
+                  Events with a good photo get more people saying they'll come.
+                </Text>
+                <View style={stylesheet.heroRow}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    disabled={picking || isEditingVideo || publishing}
+                    style={stylesheet.heroPrimary}
+                    onPress={() => pickMedia('photo')}
                   >
-                    Add Media
-                  </Text>
-                </TouchableOpacity>
-              )}
-            </View>
+                    <Feather name="image" size={16} color="#fff" />
+                    <Text style={stylesheet.heroPrimaryText}>Add photos</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    disabled={picking || isEditingVideo || publishing}
+                    style={stylesheet.heroSecondary}
+                    onPress={() => pickMedia('video')}
+                  >
+                    <Feather name="video" size={16} color={theme.colors.TEXT_PRIMARY} />
+                    <Text style={stylesheet.heroSecondaryText}>Video</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <View style={stylesheet.photosGrid}>
+                {attachedFiles.map((f, i) => (
+                  <TouchableOpacity
+                    key={i}
+                    onPress={() => setCoverIndex(i)}
+                    style={[
+                      stylesheet.photoBox,
+                      i === coverIndex && { borderWidth: 2, borderColor: theme.colors.G },
+                    ]}
+                  >
+                    <Image source={{ uri: f.uri }} style={stylesheet.photoImg} />
+                    {f.type?.startsWith('video/') && !posting && (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel="Edit video"
+                        onPress={() => void editAttachedVideo(f)}
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          backgroundColor: 'rgba(0,0,0,0.3)',
+                        }}
+                      >
+                        <Ionicons name="play-circle" size={32} color={theme.colors.TEXT_PRIMARY} />
+                      </TouchableOpacity>
+                    )}
+                    {posting && (
+                      <View
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          backgroundColor: 'rgba(0,0,0,0.5)',
+                          borderRadius: 12,
+                        }}
+                      >
+                        <ActivityIndicator size="small" color={theme.colors.TEXT_PRIMARY} />
+                      </View>
+                    )}
+                    {i === coverIndex && (
+                      <View style={stylesheet.coverBadge}>
+                        <Text style={stylesheet.coverBadgeText}>COVER</Text>
+                      </View>
+                    )}
+                    {!posting && (
+                      <TouchableOpacity
+                        style={stylesheet.removePhoto}
+                        onPress={() => {
+                          setAttachedFiles((f) => f.filter((_, idx) => idx !== i));
+                          void discardEditedVideo(f);
+                          if (coverIndex === i) setCoverIndex(0);
+                          else if (coverIndex > i) setCoverIndex((c) => c - 1);
+                        }}
+                      >
+                        <View
+                          style={{
+                            backgroundColor: 'rgba(0,0,0,0.6)',
+                            borderRadius: 12,
+                            padding: 4,
+                          }}
+                        >
+                          <Feather name="x" size={14} color={theme.colors.TEXT_PRIMARY} />
+                        </View>
+                      </TouchableOpacity>
+                    )}
+                  </TouchableOpacity>
+                ))}
+                {attachedFiles.length < 5 && (
+                  <TouchableOpacity
+                    disabled={picking || isEditingVideo || publishing}
+                    style={stylesheet.addPhotoBox}
+                    onPress={pickImages}
+                  >
+                    <Feather name="plus" size={24} color={theme.colors.LABEL} />
+                    <Text
+                      style={{
+                        color: theme.colors.LABEL,
+                        fontSize: 12,
+                        marginTop: 4,
+                        fontFamily: 'Inter-Medium',
+                      }}
+                    >
+                      Add
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
           </View>
         )}
 
         {step === 5 && (
           <View style={stylesheet.formGroup}>
-            <Text style={stylesheet.stepTitle}>Ready to bring people together?</Text>
-            <Text style={stylesheet.stepDesc}>
-              Verify details before publishing live. Here's a preview of how it will look:
-            </Text>
+            <Text style={stylesheet.stepTitle}>Looks good?</Text>
+            <Text style={stylesheet.stepDesc}>This is how neighbours will see your event.</Text>
 
             <View
               style={{
@@ -1306,32 +1344,38 @@ export default function CreateEventScreen() {
         )}
       </ScrollView>
 
-      <View style={[stylesheet.footer, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+      <View style={[stylesheet.footer, { paddingBottom: Math.max(insets.bottom, 14) }]}>
         {currentError && (
           <Text accessibilityLiveRegion="polite" style={stylesheet.validationMessage}>
             {currentError}
           </Text>
         )}
-        <TouchableOpacity
-          style={[stylesheet.btnPrimary, !canNext && stylesheet.btnDisabled]}
-          disabled={!canNext || publishing || picking || isEditingVideo}
-          onPress={handleNext}
-        >
-          {publishing ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <ActivityIndicator size="small" color="#000" />
-              {uploadProgress > 0 && (
-                <Text style={[stylesheet.btnPrimaryText, { fontSize: 12 }]}>
-                  {Math.round(uploadProgress * 100)}%
-                </Text>
-              )}
-            </View>
-          ) : (
-            <Text style={stylesheet.btnPrimaryText}>
-              {step === STEPS.length - 1 ? 'Publish Event' : 'Continue'}
-            </Text>
+        <View style={stylesheet.footerRow}>
+          {step > 0 && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={stylesheet.btnSecondary}
+              disabled={publishing}
+              onPress={handleBack}
+            >
+              <Text style={stylesheet.btnSecondaryText}>Back</Text>
+            </TouchableOpacity>
           )}
-        </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={[stylesheet.btnPrimary, !canNext && stylesheet.btnDisabled]}
+            disabled={!canNext || publishing || picking || isEditingVideo}
+            onPress={handleNext}
+          >
+            {publishing ? (
+              <ActivityIndicator size="small" color="#06210F" />
+            ) : (
+              <Text style={[stylesheet.btnPrimaryText, !canNext && { color: theme.colors.LABEL }]}>
+                {step === STEPS.length - 1 ? 'Publish event' : 'Continue'}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
     </KeyboardAvoidingView>
   );
@@ -1345,68 +1389,40 @@ const _stylesheet = StyleSheet.create((theme) => ({
     fontSize: 13,
     marginBottom: 12,
   },
-  header: {
+  stepTrack: {
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 12,
+    gap: 6,
+    paddingHorizontal: 20,
+    paddingTop: 2,
+    paddingBottom: 12,
   },
-  backBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 18,
-    backgroundColor: theme.colors.SURFACE,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTextContainer: { flex: 1 },
-  headerTitle: { fontFamily: 'Outfit-Bold', fontSize: 20, color: theme.colors.TEXT_PRIMARY },
-  headerSubtitle: { fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.MUTED },
-  stepTrack: { paddingHorizontal: 20, paddingVertical: 16, gap: 8 },
-  stepPill: {
-    paddingHorizontal: 12,
-    minHeight: 44,
-    justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: theme.colors.SURFACE,
-  },
-  stepPillActive: {
-    backgroundColor: theme.colors.G + '18',
-    borderWidth: 1,
-    borderColor: theme.colors.G,
-  },
-  stepPillText: { fontFamily: 'Inter-Medium', fontSize: 12, color: theme.colors.MUTED },
-  progressBarBg: {
-    height: 3,
-    backgroundColor: theme.colors.GLASS_BORDER,
-    width: '100%',
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: theme.colors.G,
-  },
+  stepSeg: { flex: 1, gap: 6 },
+  stepBar: { height: 4, borderRadius: 2, backgroundColor: theme.colors.SURFACE_ALT },
+  stepPillText: { fontFamily: 'Inter-Medium', fontSize: 11, color: theme.colors.LABEL },
   scrollContent: {
-    padding: 20,
+    paddingHorizontal: 16,
+    paddingTop: 8,
     paddingBottom: 40,
   },
   stepTitle: {
     fontFamily: 'Outfit-Bold',
-    fontSize: 30,
-    lineHeight: 36,
+    fontSize: 24,
+    lineHeight: 30,
     color: theme.colors.TEXT_PRIMARY,
-    marginBottom: 4,
+    paddingHorizontal: 4,
   },
   stepDesc: {
     fontFamily: 'Inter-Regular',
     fontSize: 14,
     color: theme.colors.MUTED,
-    marginBottom: 20,
+    marginTop: -8,
+    marginBottom: 4,
+    paddingHorizontal: 4,
   },
-  formGroup: { gap: 12 },
+  formGroup: { gap: 14 },
   label: { fontFamily: 'Inter-Medium', fontSize: 13, color: theme.colors.LABEL, marginTop: 8 },
   input: {
-    backgroundColor: theme.colors.SURFACE,
+    backgroundColor: theme.colors.DARK,
     borderWidth: 1,
     borderColor: theme.colors.GLASS_BORDER,
     borderRadius: 16,
@@ -1423,16 +1439,17 @@ const _stylesheet = StyleSheet.create((theme) => ({
   },
   chipRow: {
     flexDirection: 'row',
-    marginBottom: 8,
+    flexWrap: 'wrap',
+    gap: 8,
   },
   chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: theme.colors.SURFACE,
+    paddingHorizontal: 14,
+    minHeight: 38,
+    justifyContent: 'center',
+    borderRadius: 19,
+    backgroundColor: theme.colors.DARK,
     borderWidth: 1,
     borderColor: theme.colors.GLASS_BORDER,
-    marginRight: 8,
   },
   chipActive: {
     backgroundColor: theme.colors.G + '20',
@@ -1444,8 +1461,102 @@ const _stylesheet = StyleSheet.create((theme) => ({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
+    gap: 12,
+    paddingVertical: 4,
   },
+  pickField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: theme.colors.DARK,
+    borderWidth: 1,
+    borderColor: theme.colors.GLASS_BORDER,
+    borderRadius: 16,
+    minHeight: 56,
+    paddingHorizontal: 12,
+  },
+  pickIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: theme.colors.BLUE + '1F',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickValue: {
+    flex: 1,
+    fontFamily: 'Inter-SemiBold',
+    fontSize: 15,
+    color: theme.colors.TEXT_PRIMARY,
+  },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  timeField: {
+    flex: 1,
+    backgroundColor: theme.colors.DARK,
+    borderWidth: 1,
+    borderColor: theme.colors.GLASS_BORDER,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  timeLabel: { fontFamily: 'Inter-Regular', fontSize: 12, color: theme.colors.MUTED },
+  timeValue: {
+    fontFamily: 'Outfit-Bold',
+    fontSize: 20,
+    color: theme.colors.TEXT_PRIMARY,
+    marginTop: 2,
+  },
+  hero: {
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 32,
+    paddingHorizontal: 20,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: theme.colors.BLUE + '66',
+    backgroundColor: theme.colors.BLUE + '0D',
+  },
+  heroIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    backgroundColor: theme.colors.BLUE + '24',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  heroTitle: { fontFamily: 'Outfit-Bold', fontSize: 18, color: theme.colors.TEXT_PRIMARY },
+  heroDesc: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 13,
+    color: theme.colors.MUTED,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  heroRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  heroPrimary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 46,
+    paddingHorizontal: 20,
+    borderRadius: 23,
+    backgroundColor: theme.colors.BLUE,
+  },
+  heroPrimaryText: { fontFamily: 'Outfit-Bold', fontSize: 15, color: '#fff' },
+  heroSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 46,
+    paddingHorizontal: 18,
+    borderRadius: 23,
+    backgroundColor: theme.colors.SURFACE,
+    borderWidth: 1,
+    borderColor: theme.colors.GLASS_BORDER,
+  },
+  heroSecondaryText: { fontFamily: 'Outfit-Bold', fontSize: 15, color: theme.colors.TEXT_PRIMARY },
   tierCard: {
     backgroundColor: theme.colors.SURFACE,
     borderWidth: 1,
@@ -1565,21 +1676,32 @@ const _stylesheet = StyleSheet.create((theme) => ({
     color: theme.colors.MUTED,
   },
   footer: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: theme.colors.GLASS_BORDER,
     backgroundColor: theme.colors.DARK,
   },
+  footerRow: { flexDirection: 'row', gap: 10 },
   btnPrimary: {
+    flex: 1,
     backgroundColor: theme.colors.G,
-    paddingVertical: 14,
-    borderRadius: 14,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  btnDisabled: { opacity: 0.4 },
-  btnPrimaryText: { fontFamily: 'Outfit-Bold', fontSize: 16, color: '#000' },
+  btnSecondary: {
+    height: 52,
+    paddingHorizontal: 22,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.SURFACE,
+  },
+  btnSecondaryText: { fontFamily: 'Outfit-Bold', fontSize: 15, color: theme.colors.TEXT_PRIMARY },
+  btnDisabled: { backgroundColor: theme.colors.SURFACE },
+  btnPrimaryText: { fontFamily: 'Outfit-Bold', fontSize: 16, color: '#06210F' },
   successContainer: {
     flex: 1,
     justifyContent: 'center',

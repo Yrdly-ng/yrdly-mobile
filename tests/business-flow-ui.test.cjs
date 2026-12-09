@@ -204,6 +204,7 @@ function mount(file, options = {}) {
       BookingReceiptButton: 'Receipt',
     },
     '/components/location/PlacesAutocomplete': { GooglePlacesAutocomplete: 'Places' },
+    '/components/location/AreaFallback': { AreaFallback: 'AreaFallback' },
     '/lib/telemetry': { captureAppError: noop, trackEvent: noop },
     '/lib/telemetry/google-measurement': { googleMeasurement: { conversion: async (...args) => { calls.push({method:'googleConversion', args}); return true; } } },
   };

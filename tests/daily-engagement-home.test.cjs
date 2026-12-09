@@ -17,5 +17,5 @@ test('challenge detail and composer prevent repeat participation',()=>{
  assert.match(detail,/own_submission\?:OwnSubmission\|null/);
  assert.match(detail,/You’ve already joined this challenge/);
  assert.match(composer,/challengeAlreadySubmitted/);
- assert.match(composer,/router\.replace\(\{pathname:'\/daily-challenge-detail'/);
+ assert.match(composer,/router\.replace\(\{\s*pathname:\s*'\/daily-challenge-detail'/);
 });

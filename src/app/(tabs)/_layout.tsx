@@ -1,20 +1,12 @@
-import { StyleSheet,useUnistyles,UnistylesRuntime } from 'react-native-unistyles';
+import { StyleSheet,useUnistyles } from 'react-native-unistyles';
 import { Tabs,useRouter } from 'expo-router';
-import { View,Platform,Text,TouchableOpacity,Alert,AppState } from 'react-native';
+import { View,Text,AppState } from 'react-native';
 import { useAppTheme } from '../../context/ThemeContext';
 import { HomeIcon,ExploreIcon,MessagesIcon,ProfileIcon } from '../../components/SvgIcons';
 import { useEffect,useRef,useState } from 'react';
-import { BlurView } from 'expo-blur';
 import { FloatingTabBar } from '../../components/navigation/FloatingTabBar';
-import { PencilSimple,Storefront,CalendarBlank,WarningCircle,X } from 'phosphor-react-native';
-import Animated,{
-useSharedValue,
-useAnimatedStyle,
-withSpring,FadeIn,
-FadeOut,
-SlideInDown,
-SlideOutDown
-} from 'react-native-reanimated';
+import { CreateSheet } from '../../components/create/CreateSheet';
+import Animated,{ useSharedValue,useAnimatedStyle,withSpring } from 'react-native-reanimated';
 import { supabase } from '../../lib/supabase/supabase';
 import { useAuth } from '../../hooks/use-supabase-auth';
 import { useToast } from '../../components/toast';
@@ -36,130 +28,6 @@ function TabIconWrapper({ focused, children }: { focused: boolean; children: Rea
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   return <Animated.View style={style}>{children}</Animated.View>;
-}
-
-function CreateMenuOverlay({
-  visible,
-  onClose,
-  onSelect,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  onSelect: (route: string) => void;
-}) {
-  const { theme } = useUnistyles();
-  const styles = sStylesheet;
-  const { profile } = useAuth();
-
-  if (!visible) return null;
-
-  const OPTIONS = [
-    {
-      id: 'post',
-      title: 'Create Post',
-      desc: 'Share thoughts or photos',
-      icon: PencilSimple,
-      route: '/create-post',
-    },
-    {
-      id: 'listing',
-      title: 'Create Listing',
-      desc: 'Sell or give away items',
-      icon: Storefront,
-      route: '/create-for-sale',
-    },
-    {
-      id: 'event',
-      title: 'Create Event',
-      desc: 'Host a gathering or party',
-      icon: CalendarBlank,
-      route: '/create-event',
-    },
-    {
-      id: 'alert',
-      title: 'Publish Alert',
-      desc: 'Notify neighbors of danger',
-      icon: WarningCircle,
-      route: '/create-alert',
-    },
-  ];
-
-  const handleSelect = (route: string) => {
-    if (!profile?.phone_verified && (route === '/create-for-sale' || route === '/create-event')) {
-      Alert.alert(
-        'Verification Required',
-        'You must verify your phone number to post events or listings.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Verify Now',
-            onPress: () => {
-              onClose();
-              onSelect('/verify-phone');
-            },
-          },
-        ]
-      );
-      return;
-    }
-    onSelect(route);
-  };
-
-  return (
-    <Animated.View
-      entering={FadeIn.duration(200)}
-      exiting={FadeOut.duration(200)}
-      style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
-    >
-      <BlurView
-        intensity={80}
-        tint={UnistylesRuntime.themeName === 'dark' ? 'dark' : 'light'}
-        style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
-      >
-        <View
-          style={{
-            flex: 1,
-            backgroundColor:
-              UnistylesRuntime.themeName === 'dark' ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.7)',
-          }}
-        />
-        <TouchableOpacity
-          style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
-          activeOpacity={1}
-          onPress={onClose}
-        />
-      </BlurView>
-      <Animated.View
-        entering={SlideInDown.duration(300).springify()}
-        exiting={SlideOutDown.duration(200)}
-        style={styles.overlayContent}
-      >
-        <View style={styles.optionsContainer}>
-          {OPTIONS.map((opt, idx) => {
-            return (
-              <TouchableOpacity
-                key={opt.id}
-                activeOpacity={0.8}
-                style={styles.optionBtn}
-                onPress={() => handleSelect(opt.route)}
-              >
-                <View style={styles.optionIconWrap}>
-                  <opt.icon size={24} color={theme.colors.ACTION} weight="regular" />
-                </View>
-                <View style={styles.optionTextWrap}>
-                  <Text style={styles.optionTitle}>{opt.title}</Text>
-                  <Text style={styles.optionDesc}>{opt.desc}</Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        <TouchableOpacity style={styles.closeBtn} activeOpacity={0.8} onPress={onClose}>
-          <X size={24} color={theme.colors.TEXT_PRIMARY} weight="bold" />
-        </TouchableOpacity>
-      </Animated.View>
-    </Animated.View>
-  );
 }
 
 export default function TabLayout() {
@@ -420,7 +288,7 @@ export default function TabLayout() {
         />
       </Tabs>
 
-      <CreateMenuOverlay
+      <CreateSheet
         visible={showCreateMenu}
         onClose={() => setShowCreateMenu(false)}
         onSelect={(route) => {
@@ -452,61 +320,5 @@ const sStylesheet = StyleSheet.create((theme) => ({
     fontSize: 9,
     fontFamily: 'Outfit-ExtraBold',
   },
-  overlayContent: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 20,
-    paddingBottom: Platform.OS === 'ios' ? 50 : 30,
-    alignItems: 'center',
-    backgroundColor: 'transparent',
-  },
-  optionsContainer: {
-    width: '100%',
-    marginBottom: 24,
-  },
-  optionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.SURFACE_ALT,
-    borderWidth: 1,
-    borderColor: theme.colors.GLASS_BORDER,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 8,
-    gap: 16,
-  },
-  optionIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: theme.colors.LIME_TINT,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  optionTextWrap: {
-    flex: 1,
-  },
-  optionTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 16,
-    color: theme.colors.TEXT_PRIMARY,
-    marginBottom: 2,
-  },
-  optionDesc: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    color: theme.colors.MUTED,
-  },
-  closeBtn: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: theme.colors.SURFACE_ALT,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: theme.colors.GLASS_BORDER,
-  },
+
 }));

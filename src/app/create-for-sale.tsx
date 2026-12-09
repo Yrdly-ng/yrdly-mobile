@@ -1,35 +1,42 @@
 import { captureAppError } from '@/lib/telemetry';
-import { useImageEditor,discardEditedImage } from '@/hooks/media/use-image-editor';
-import { isPaidPrice,MINIMUM_PRICE_MESSAGE } from '@/lib/marketplace/price-policy';
-import { StyleSheet,useUnistyles } from 'react-native-unistyles';
-import React,{ useState } from 'react';
+import { useImageEditor, discardEditedImage } from '@/hooks/media/use-image-editor';
+import { isPaidPrice, MINIMUM_PRICE_MESSAGE } from '@/lib/marketplace/price-policy';
+import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import React, { useState } from 'react';
 import {
-View,
-Text,
-TextInput,
-TouchableOpacity,
-ScrollView,
-Platform,
-Dimensions,
-ActivityIndicator,
-Alert,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  Platform,
+  Dimensions,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useToast } from '@/components/toast';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons,Feather } from '@expo/vector-icons';
+import { Ionicons, Feather } from '@expo/vector-icons';
 import { resolveCoords } from '../lib/location/geocoding-service';
 import { Image } from 'expo-image';
 import ImagePicker from 'react-native-image-crop-picker';
 import * as Haptics from 'expo-haptics';
-import Animated,{ useAnimatedStyle,withTiming,useSharedValue } from 'react-native-reanimated';
 import { useAuth } from '../hooks/use-supabase-auth';
-import { StorageService,MobileFile } from '../lib/media/storage-service';
+import {
+  ChoiceCard,
+  CreateFooter,
+  CreateHeader,
+  PublishStrip,
+  Section,
+  StepProgress,
+} from '@/components/create/CreateKit';
+import { StorageService, MobileFile } from '../lib/media/storage-service';
 import { ImageCarousel } from '../components/ImageCarousel';
 import { GooglePlacesAutocomplete } from '@/components/location/PlacesAutocomplete';
 import { AreaFallback } from '@/components/location/AreaFallback';
-import { useVideoEditor,discardEditedVideo } from '@/hooks/media/use-video-editor';
+import { useVideoEditor, discardEditedVideo } from '@/hooks/media/use-video-editor';
 import { logError } from '../lib/shared/error-logger';
 import * as FileSystem from 'expo-file-system/legacy';
 import { formatPrice } from '../lib/shared/utils';
@@ -79,12 +86,6 @@ export default function CreateForSaleScreen() {
   const [postLat, setPostLat] = useState<number | null>(null);
   const [postLng, setPostLng] = useState<number | null>(null);
 
-  const progress = useSharedValue(0.25);
-
-  React.useEffect(() => {
-    progress.value = withTiming((step + 1) / STEPS.length);
-  }, [step]);
-
   // Set default location from user profile (home_* fields first, legacy fallback)
   React.useEffect(() => {
     const state = profile?.home_state || profile?.location?.state;
@@ -97,12 +98,6 @@ export default function CreateForSaleScreen() {
       setPostWard(ward || '');
     }
   }, [profile]);
-
-  const animatedProgressStyle = useAnimatedStyle(() => {
-    return {
-      width: `${progress.value * 100}%`,
-    };
-  });
 
   const pickMedia = async (type: 'photo' | 'video') => {
     if (pickingMedia.current || isEditingVideo || isEditingImage || listing) return;
@@ -193,8 +188,15 @@ export default function CreateForSaleScreen() {
       const message = error instanceof Error ? error.message : '';
       if (code === 'E_NO_LIBRARY_PERMISSION') {
         // Expected user choice: guide them instead of reporting an error.
-        Alert.alert('Photo access needed', 'Allow photo library access in your device settings to attach media.');
-      } else if (code !== 'E_PICKER_CANCELLED' && message !== 'User cancelled image selection' && message !== 'User cancelled') {
+        Alert.alert(
+          'Photo access needed',
+          'Allow photo library access in your device settings to attach media.'
+        );
+      } else if (
+        code !== 'E_PICKER_CANCELLED' &&
+        message !== 'User cancelled image selection' &&
+        message !== 'User cancelled'
+      ) {
         captureAppError(error, 'media.picker');
         Alert.alert('Media unavailable', 'Could not open the selected media. Please try again.');
       }
@@ -400,7 +402,14 @@ export default function CreateForSaleScreen() {
   if (listed) {
     // The screen hands over to the new item straight away.
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.DARK }}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: theme.colors.DARK,
+        }}
+      >
         <ActivityIndicator color={theme.colors.ACTION} />
       </View>
     );
@@ -413,31 +422,22 @@ export default function CreateForSaleScreen() {
     >
       {videoEditor}
       {imageEditor}
-      <View style={stylesheet.header}>
-        <TouchableOpacity onPress={handleBack} style={stylesheet.backBtn}>
-          <Ionicons name="chevron-back" size={20} color={theme.colors.TEXT_PRIMARY} />
-        </TouchableOpacity>
-        <View style={stylesheet.headerTextContainer}>
-          <Text style={stylesheet.headerTitle}>Item for Sale</Text>
-          <Text style={stylesheet.headerSubtitle}>
-            Step {step + 1} of {STEPS.length} · {STEPS[step]}
-          </Text>
-        </View>
-      </View>
-
-      <View style={stylesheet.progressBarBg}>
-        <Animated.View style={[stylesheet.progressBarFill, animatedProgressStyle]} />
-      </View>
-      {listing && uploadProgress > 0 && (
-        <View style={{ height: 3, backgroundColor: 'rgba(130,219,126,0.2)' }}>
-          <View
-            style={{
-              height: 3,
-              backgroundColor: theme.colors.G,
-              width: `${Math.round(uploadProgress * 100)}%`,
-            }}
-          />
-        </View>
+      <CreateHeader
+        title={listingType === 'Giveaway' ? 'Give something away' : 'Sell an item'}
+        subtitle={`Step ${step + 1} of ${STEPS.length}`}
+        closeIcon={step === 0 ? 'x' : 'chevron-left'}
+        onClose={handleBack}
+      />
+      <StepProgress steps={STEPS} current={step} />
+      {listing && (
+        <PublishStrip
+          text={
+            uploadProgress > 0 && uploadProgress < 1
+              ? `Uploading photos · ${Math.round(uploadProgress * 100)}%`
+              : 'Publishing your listing…'
+          }
+          percent={uploadProgress > 0 ? Math.round(uploadProgress * 100) : 4}
+        />
       )}
 
       <ScrollView
@@ -446,283 +446,304 @@ export default function CreateForSaleScreen() {
       >
         {step === 0 && (
           <View>
-            <Text style={stylesheet.stepTitle}>Add Media</Text>
+            <Text style={stylesheet.stepTitle}>Show it off</Text>
             <Text style={stylesheet.stepDesc}>
-              First item becomes your listing cover. At least one image is required.
+              Add at least one photo. Tap a photo to make it the cover.
             </Text>
-            <View style={stylesheet.photosGrid}>
-              {attachedFiles.map((file, i) => (
+            {attachedFiles.length === 0 ? (
+              <View style={stylesheet.hero}>
+                <View style={stylesheet.heroIcon}>
+                  <Feather name="camera" size={28} color={theme.colors.GOLD} />
+                </View>
+                <Text style={stylesheet.heroTitle}>Add photos of your item</Text>
+                <Text style={stylesheet.heroText}>
+                  Bright, clear photos from a few angles get more replies.
+                </Text>
+                <View style={stylesheet.heroBtns}>
+                  <TouchableOpacity
+                    style={stylesheet.heroBtnPrimary}
+                    disabled={picking || isEditingVideo || isEditingImage}
+                    onPress={() => void pickMedia('photo')}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="images" size={18} color="#1A1200" />
+                    <Text style={stylesheet.heroBtnPrimaryText}>Add photos</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={stylesheet.heroBtn}
+                    disabled={picking || isEditingVideo || isEditingImage}
+                    onPress={() => void pickMedia('video')}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="videocam" size={18} color={theme.colors.TEXT_PRIMARY} />
+                    <Text style={stylesheet.heroBtnText}>Video</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <View style={stylesheet.photosGrid}>
+                {attachedFiles.map((file, i) => (
+                  <TouchableOpacity
+                    key={i}
+                    onPress={() => setCoverIndex(i)}
+                    style={[
+                      stylesheet.photoBox,
+                      i === coverIndex && { borderWidth: 2, borderColor: theme.colors.G },
+                    ]}
+                  >
+                    <Image source={{ uri: file.uri }} style={stylesheet.photoImg} />
+                    {file.type?.startsWith('video/') && !listing && (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel="Edit video"
+                        onPress={() => void editAttachedVideo(file)}
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          backgroundColor: 'rgba(0,0,0,0.3)',
+                        }}
+                      >
+                        <Ionicons name="play-circle" size={32} color={theme.colors.TEXT_PRIMARY} />
+                      </TouchableOpacity>
+                    )}
+                    {listing && (
+                      <View
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          backgroundColor: 'rgba(0,0,0,0.5)',
+                          borderRadius: 12,
+                        }}
+                      >
+                        <ActivityIndicator size="small" color={theme.colors.TEXT_PRIMARY} />
+                      </View>
+                    )}
+                    {i === coverIndex && (
+                      <View style={stylesheet.coverBadge}>
+                        <Text style={stylesheet.coverBadgeText}>COVER</Text>
+                      </View>
+                    )}
+                    {!listing && (
+                      <TouchableOpacity
+                        style={stylesheet.removePhoto}
+                        onPress={() => {
+                          setAttachedFiles((f) => f.filter((_, idx) => idx !== i));
+                          void discardEditedVideo(file);
+                          if (coverIndex === i) setCoverIndex(0);
+                          else if (coverIndex > i) setCoverIndex((c) => c - 1);
+                        }}
+                      >
+                        <Ionicons name="close-circle" size={18} color={theme.colors.TEXT_PRIMARY} />
+                      </TouchableOpacity>
+                    )}
+                  </TouchableOpacity>
+                ))}
                 <TouchableOpacity
-                  key={i}
-                  onPress={() => setCoverIndex(i)}
-                  style={[
-                    stylesheet.photoBox,
-                    i === coverIndex && { borderWidth: 2, borderColor: theme.colors.G },
-                  ]}
+                  disabled={picking || isEditingVideo || isEditingImage || listing}
+                  style={stylesheet.addPhotoBox}
+                  onPress={pickImages}
                 >
-                  <Image source={{ uri: file.uri }} style={stylesheet.photoImg} />
-                  {file.type?.startsWith('video/') && !listing && (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel="Edit video"
-                      onPress={() => void editAttachedVideo(file)}
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        backgroundColor: 'rgba(0,0,0,0.3)',
-                      }}
-                    >
-                      <Ionicons name="play-circle" size={32} color={theme.colors.TEXT_PRIMARY} />
-                    </TouchableOpacity>
-                  )}
-                  {listing && (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        backgroundColor: 'rgba(0,0,0,0.5)',
-                        borderRadius: 12,
-                      }}
-                    >
-                      <ActivityIndicator size="small" color={theme.colors.TEXT_PRIMARY} />
-                    </View>
-                  )}
-                  {i === coverIndex && (
-                    <View style={stylesheet.coverBadge}>
-                      <Text style={stylesheet.coverBadgeText}>COVER</Text>
-                    </View>
-                  )}
-                  {!listing && (
-                    <TouchableOpacity
-                      style={stylesheet.removePhoto}
-                      onPress={() => {
-                        setAttachedFiles((f) => f.filter((_, idx) => idx !== i));
-                        void discardEditedVideo(file);
-                        if (coverIndex === i) setCoverIndex(0);
-                        else if (coverIndex > i) setCoverIndex((c) => c - 1);
-                      }}
-                    >
-                      <Ionicons name="close-circle" size={18} color={theme.colors.TEXT_PRIMARY} />
-                    </TouchableOpacity>
-                  )}
+                  <Feather name="plus" size={24} color={theme.colors.LABEL} />
+                  <Text style={stylesheet.addPhotoText}>Add</Text>
                 </TouchableOpacity>
-              ))}
-              <TouchableOpacity
-                disabled={picking || isEditingVideo || isEditingImage || listing}
-                style={stylesheet.addPhotoBox}
-                onPress={pickImages}
-              >
-                <Feather name="camera" size={24} color={theme.colors.LABEL} />
-              </TouchableOpacity>
-            </View>
+              </View>
+            )}
           </View>
         )}
 
         {step === 1 && (
-          <View style={stylesheet.formGroup}>
-            <Text style={stylesheet.label}>Listing Type</Text>
-            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
-              <TouchableOpacity
-                style={[
-                  stylesheet.chip,
-                  listingType === 'For Sale' && stylesheet.chipActive,
-                  { flex: 1, alignItems: 'center' },
-                ]}
-                onPress={() => setListingType('For Sale')}
-              >
-                <Text
-                  style={[
-                    stylesheet.chipText,
-                    listingType === 'For Sale' && stylesheet.chipTextActive,
-                  ]}
-                >
-                  Selling
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  stylesheet.chip,
-                  listingType === 'Giveaway' && stylesheet.chipActive,
-                  { flex: 1, alignItems: 'center' },
-                ]}
-                onPress={() => {
-                  setListingType('Giveaway');
-                  setPrice('');
-                }}
-              >
-                <Text
-                  style={[
-                    stylesheet.chipText,
-                    listingType === 'Giveaway' && stylesheet.chipTextActive,
-                  ]}
-                >
-                  Giveaway
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <Text style={stylesheet.label}>Title</Text>
-            <TextInput
-              style={stylesheet.input}
-              placeholder="e.g. Nike Air Max 90, Blue"
-              placeholderTextColor={theme.colors.MUTED}
-              value={title}
-              onChangeText={setTitle}
-            />
-
-            {listingType === 'For Sale' && (
-              <>
-                <Text style={stylesheet.label}>Price (₦)</Text>
-                <TextInput
-                  style={[stylesheet.input, { fontFamily: 'Outfit-Bold', fontSize: 18 }]}
-                  placeholder="Minimum ₦1,200"
-                  placeholderTextColor={theme.colors.MUTED}
-                  keyboardType="numeric"
-                  value={price ? Number(price).toLocaleString('en-US') : ''}
-                  onChangeText={(t) => setPrice(t.replace(/[^0-9]/g, ''))}
+          <View style={{ gap: 14 }}>
+            <Section title="Selling or giving away?">
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <ChoiceCard
+                  label="Selling"
+                  desc="Set a price"
+                  icon="pricetag"
+                  tint={theme.colors.GOLD}
+                  selected={listingType === 'For Sale'}
+                  onPress={() => setListingType('For Sale')}
                 />
-              </>
-            )}
-
-            <Text style={stylesheet.label}>Category</Text>
-            {categoriesLoading ? (
-              <ActivityIndicator
-                color={theme.colors.GOLD}
-                style={{ marginTop: 10, alignSelf: 'flex-start' }}
+                <ChoiceCard
+                  label="Giveaway"
+                  desc="Free to a neighbour"
+                  icon="gift"
+                  tint={theme.colors.ACTION}
+                  selected={listingType === 'Giveaway'}
+                  onPress={() => {
+                    setListingType('Giveaway');
+                    setPrice('');
+                  }}
+                />
+              </View>
+            </Section>
+            <Section title="The basics">
+              <Text style={stylesheet.label}>Title</Text>
+              <TextInput
+                style={stylesheet.input}
+                placeholder="e.g. Nike Air Max 90, Blue"
+                placeholderTextColor={theme.colors.MUTED}
+                value={title}
+                onChangeText={setTitle}
               />
-            ) : (
-              <View style={stylesheet.chipGrid}>
-                {categories.map((cat) => (
+
+              {listingType === 'For Sale' && (
+                <>
+                  <Text style={stylesheet.label}>Price (₦)</Text>
+                  <TextInput
+                    style={[stylesheet.input, { fontFamily: 'Outfit-Bold', fontSize: 18 }]}
+                    placeholder="Minimum ₦1,200"
+                    placeholderTextColor={theme.colors.MUTED}
+                    keyboardType="numeric"
+                    value={price ? Number(price).toLocaleString('en-US') : ''}
+                    onChangeText={(t) => setPrice(t.replace(/[^0-9]/g, ''))}
+                  />
+                </>
+              )}
+            </Section>
+            <Section title="Category">
+              {categoriesLoading ? (
+                <ActivityIndicator
+                  color={theme.colors.GOLD}
+                  style={{ marginTop: 10, alignSelf: 'flex-start' }}
+                />
+              ) : (
+                <View style={stylesheet.chipGrid}>
+                  {categories.map((cat) => (
+                    <TouchableOpacity
+                      key={cat.id}
+                      style={[stylesheet.chip, category === cat.name && stylesheet.chipActive]}
+                      onPress={() => setCategory(cat.name)}
+                    >
+                      <Text
+                        style={[
+                          stylesheet.chipText,
+                          category === cat.name && stylesheet.chipTextActive,
+                        ]}
+                      >
+                        {cat.name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            </Section>
+            <Section title="Condition">
+              <View style={stylesheet.conditionList}>
+                {CONDITIONS.map((cond) => (
                   <TouchableOpacity
-                    key={cat.id}
-                    style={[stylesheet.chip, category === cat.name && stylesheet.chipActive]}
-                    onPress={() => setCategory(cat.name)}
+                    key={cond}
+                    style={[
+                      stylesheet.conditionRow,
+                      condition === cond && stylesheet.conditionRowActive,
+                    ]}
+                    onPress={() => setCondition(cond)}
                   >
-                    <Text
+                    <View
                       style={[
-                        stylesheet.chipText,
-                        category === cat.name && stylesheet.chipTextActive,
+                        stylesheet.radioCircle,
+                        condition === cond && stylesheet.radioCircleActive,
                       ]}
                     >
-                      {cat.name}
+                      {condition === cond && <View style={stylesheet.radioDot} />}
+                    </View>
+                    <Text
+                      style={[
+                        stylesheet.conditionText,
+                        condition === cond && stylesheet.conditionTextActive,
+                      ]}
+                    >
+                      {cond}
                     </Text>
                   </TouchableOpacity>
                 ))}
               </View>
-            )}
-
-            <Text style={stylesheet.label}>Condition</Text>
-            <View style={stylesheet.conditionList}>
-              {CONDITIONS.map((cond) => (
-                <TouchableOpacity
-                  key={cond}
-                  style={[
-                    stylesheet.conditionRow,
-                    condition === cond && stylesheet.conditionRowActive,
-                  ]}
-                  onPress={() => setCondition(cond)}
-                >
-                  <View
-                    style={[
-                      stylesheet.radioCircle,
-                      condition === cond && stylesheet.radioCircleActive,
-                    ]}
-                  >
-                    {condition === cond && <View style={stylesheet.radioDot} />}
-                  </View>
-                  <Text
-                    style={[
-                      stylesheet.conditionText,
-                      condition === cond && stylesheet.conditionTextActive,
-                    ]}
-                  >
-                    {cond}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={stylesheet.label}>Location</Text>
-            <View style={{ zIndex: 10 }}>
-              <GooglePlacesAutocomplete
-                placeholder="Search for a location"
-                fetchDetails={true}
-                onPress={(data, details = null) => {
-                  setLocation(data.description);
-                  if (details?.geometry?.location) {
-                    const lat = details.geometry.location.lat;
-                    const lng = details.geometry.location.lng;
-                    setPostLat(lat);
-                    setPostLng(lng);
-                    resolveCoords(lat, lng).then((match) => {
-                      if (match) {
-                        setPostState(match.state);
-                        setPostLga(match.lga);
-                        setPostWard(match.ward);
-                      }
-                    });
-                  }
-                }}
-                query={{
-                  language: 'en',
-                  components: 'country:ng',
-                }}
-                styles={{
-                  textInput: stylesheet.input,
-                  listView: {
-                    backgroundColor: theme.colors.SURFACE,
-                    borderRadius: 12,
-                    marginTop: 8,
-                    borderWidth: 1,
-                    borderColor: theme.colors.GLASS_BORDER,
-                  },
-                  row: {
-                    backgroundColor: theme.colors.SURFACE,
-                    padding: 13,
-                    height: 44,
-                    flexDirection: 'row',
-                  },
-                  description: {
-                    color: theme.colors.TEXT_PRIMARY,
-                  },
-                }}
-                textInputProps={{
-                  placeholderTextColor: theme.colors.MUTED,
-                  value: location,
-                  onChangeText: (text) => setLocation(text),
-                }}
-              />
-            <AreaFallback
-                state={postState}
-                lga={postLga}
-                onChange={(a) => {
-                  setPostState(a.state);
-                  setPostLga(a.lga);
-                  setPostWard('');
-                  setPostLat(null);
-                  setPostLng(null);
-                  setLocation([a.lga, a.state].filter(Boolean).join(', '));
-                }}
-              />
-            </View>
+            </Section>
+            <Section
+              title="Pickup area"
+              hint="Neighbours nearby see your listing first."
+              style={{ zIndex: 10 }}
+            >
+              <View style={{ zIndex: 10 }}>
+                <GooglePlacesAutocomplete
+                  placeholder="Search for a location"
+                  fetchDetails={true}
+                  onPress={(data, details = null) => {
+                    setLocation(data.description);
+                    if (details?.geometry?.location) {
+                      const lat = details.geometry.location.lat;
+                      const lng = details.geometry.location.lng;
+                      setPostLat(lat);
+                      setPostLng(lng);
+                      resolveCoords(lat, lng).then((match) => {
+                        if (match) {
+                          setPostState(match.state);
+                          setPostLga(match.lga);
+                          setPostWard(match.ward);
+                        }
+                      });
+                    }
+                  }}
+                  query={{
+                    language: 'en',
+                    components: 'country:ng',
+                  }}
+                  styles={{
+                    textInput: stylesheet.input,
+                    listView: {
+                      backgroundColor: theme.colors.SURFACE,
+                      borderRadius: 12,
+                      marginTop: 8,
+                      borderWidth: 1,
+                      borderColor: theme.colors.GLASS_BORDER,
+                    },
+                    row: {
+                      backgroundColor: theme.colors.SURFACE,
+                      padding: 13,
+                      height: 44,
+                      flexDirection: 'row',
+                    },
+                    description: {
+                      color: theme.colors.TEXT_PRIMARY,
+                    },
+                  }}
+                  textInputProps={{
+                    placeholderTextColor: theme.colors.MUTED,
+                    value: location,
+                    onChangeText: (text) => setLocation(text),
+                  }}
+                />
+                <AreaFallback
+                  state={postState}
+                  lga={postLga}
+                  onChange={(a) => {
+                    setPostState(a.state);
+                    setPostLga(a.lga);
+                    setPostWard('');
+                    setPostLat(null);
+                    setPostLng(null);
+                    setLocation([a.lga, a.state].filter(Boolean).join(', '));
+                  }}
+                />
+              </View>
+            </Section>
           </View>
         )}
 
         {step === 2 && (
           <View style={stylesheet.formGroup}>
-            <Text style={stylesheet.stepTitle}>Description</Text>
+            <Text style={stylesheet.stepTitle}>Tell buyers about it</Text>
             <Text style={stylesheet.stepDesc}>
-              Describe condition, size, features, and pickup info.
+              A good description answers questions before they're asked.
             </Text>
 
             <TextInput
@@ -735,6 +756,19 @@ export default function CreateForSaleScreen() {
               value={desc}
               onChangeText={setDesc}
             />
+            <Section title="Worth mentioning">
+              {[
+                ['resize-outline', 'Size, brand, model or age'],
+                ['bandage-outline', 'Any marks, faults or missing parts'],
+                ['time-outline', 'When and where it can be picked up'],
+                ['swap-horizontal-outline', 'Whether the price is negotiable'],
+              ].map(([icon, tip]) => (
+                <View key={tip} style={stylesheet.tipRow}>
+                  <Ionicons name={icon as any} size={18} color={theme.colors.GOLD} />
+                  <Text style={stylesheet.tipText}>{tip}</Text>
+                </View>
+              ))}
+            </Section>
           </View>
         )}
 
@@ -944,28 +978,21 @@ export default function CreateForSaleScreen() {
         )}
       </ScrollView>
 
-      <View style={[stylesheet.footer, { paddingBottom: Math.max(insets.bottom, 20) }]}>
-        <TouchableOpacity
-          style={[stylesheet.btnPrimary, !canNext && stylesheet.btnDisabled]}
-          disabled={!canNext || listing || picking || isEditingVideo || isEditingImage}
-          onPress={handleNext}
-        >
-          {listing ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <ActivityIndicator size="small" color="#000" />
-              {uploadProgress > 0 && (
-                <Text style={[stylesheet.btnPrimaryText, { fontSize: 12 }]}>
-                  {Math.round(uploadProgress * 100)}%
-                </Text>
-              )}
-            </View>
-          ) : (
-            <Text style={stylesheet.btnPrimaryText}>
-              {step === STEPS.length - 1 ? 'Publish Listing' : 'Continue'}
-            </Text>
-          )}
-        </TouchableOpacity>
-      </View>
+      <CreateFooter
+        primary={
+          step === STEPS.length - 1
+            ? listingType === 'Giveaway'
+              ? 'Publish giveaway'
+              : 'Publish listing'
+            : 'Continue'
+        }
+        onPrimary={handleNext}
+        disabled={!canNext || picking || isEditingVideo || isEditingImage}
+        loading={listing}
+        secondary={step > 0 && !listing ? 'Back' : undefined}
+        onSecondary={handleBack}
+        bottomInset={insets.bottom}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -1062,6 +1089,64 @@ const _stylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
   },
   formGroup: { gap: 12 },
+  hero: {
+    alignItems: 'center',
+    paddingVertical: 36,
+    paddingHorizontal: 24,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(245,158,11,0.4)',
+    backgroundColor: 'rgba(245,158,11,0.06)',
+    gap: 8,
+  },
+  heroIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(245,158,11,0.16)',
+    marginBottom: 6,
+  },
+  heroTitle: { fontFamily: 'Outfit-Bold', fontSize: 18, color: theme.colors.TEXT_PRIMARY },
+  heroText: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 13,
+    color: theme.colors.MUTED,
+    textAlign: 'center',
+  },
+  heroBtns: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  heroBtnPrimary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: theme.colors.GOLD,
+  },
+  heroBtnPrimaryText: { fontFamily: 'Outfit-Bold', fontSize: 15, color: '#1A1200' },
+  heroBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 18,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: theme.colors.SURFACE,
+    borderWidth: 1,
+    borderColor: theme.colors.GLASS_BORDER,
+  },
+  heroBtnText: { fontFamily: 'Outfit-Bold', fontSize: 15, color: theme.colors.TEXT_PRIMARY },
+  addPhotoText: {
+    fontFamily: 'Inter-Medium',
+    fontSize: 12,
+    color: theme.colors.LABEL,
+    marginTop: 4,
+  },
+  tipRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tipText: { flex: 1, fontFamily: 'Inter-Regular', fontSize: 13, color: theme.colors.MUTED },
   label: {
     fontFamily: 'Inter-SemiBold',
     fontSize: 12,

@@ -83,6 +83,7 @@ function mount({ post = async () => ({ success: true, moderationStatus: 'approve
     },
     '../components/DateTimePickerModal': { DateTimePickerModal: 'DatePicker' },
     '@/components/location/PlacesAutocomplete': { GooglePlacesAutocomplete: 'Places' },
+    '@/components/location/AreaFallback': { AreaFallback: 'AreaFallback' },
     '@/hooks/media/use-video-editor': {
       useVideoEditor: () => ({ isEditingVideo: false }),
       discardEditedVideo: noop,
@@ -95,6 +96,11 @@ function mount({ post = async () => ({ success: true, moderationStatus: 'approve
     '../components/ImageCarousel': { ImageCarousel: 'Carousel' },
     '../hooks/categories/use-categories': {
       useCategories: () => ({ categories: [{ id: 'music', name: 'Music' }], loading: false }),
+    },
+    '@/components/create/CreateKit': {
+      CreateHeader: () => null,
+      PublishStrip: () => null,
+      Section: ({ children }) => jsx('View', { children }),
     },
     '../lib/network/api': {
       api: {
@@ -129,6 +135,7 @@ function mount({ post = async () => ({ success: true, moderationStatus: 'approve
   function walk(node) {
     if (Array.isArray(node)) return node.flatMap(walk);
     if (!node || typeof node !== 'object') return [];
+    if (typeof node.type === 'function') return walk(node.type(node.props));
     return [node, ...walk(node.props?.children)];
   }
   const nodes = () => {
@@ -176,11 +183,7 @@ function mount({ post = async () => ({ success: true, moderationStatus: 'approve
     },
     async review() {
       await form.next();
-      button('Add Media').onPress();
-      await alerts
-        .at(-1)[2]
-        .find((action) => action.text === 'Photo')
-        .onPress();
+      await button('Add photos').onPress();
       await form.next();
     },
     text: () =>
@@ -228,7 +231,7 @@ test('final publish revalidates changed date and capacity before media upload', 
     await form.review();
     if (invalid === 'date') dates[2].onConfirm(new Date(2030, 0, 2, 9));
     else capacity.onChangeText('');
-    await form.button('Publish Event').onPress();
+    await form.button('Publish event').onPress();
     assert.equal(form.requests.length, 0, invalid);
     assert.equal(form.uploads.length, 0, invalid);
     assert.match(form.alerts.at(-1)[1], /end time|whole number/i);
@@ -246,7 +249,7 @@ test('valid free and paid submissions preserve normalized payload and success', 
         .find((node) => node.type === 'Switch')
         .props.onValueChange(false);
     await form.review();
-    await form.button('Publish Event').onPress();
+    await form.button('Publish event').onPress();
     assert.equal(form.requests.length, 1);
     const [endpoint, body] = form.requests[0];
     assert.equal(endpoint, '/api/events/create');
@@ -276,7 +279,7 @@ test('payout API error code offers direct payout settings action', async () => {
     .find((node) => node.type === 'Switch')
     .props.onValueChange(false);
   await form.review();
-  await form.button('Publish Event').onPress();
+  await form.button('Publish event').onPress();
   assert.equal(form.alerts.at(-1)[0], 'Payout Account Required');
   form.alerts
     .at(-1)[2]

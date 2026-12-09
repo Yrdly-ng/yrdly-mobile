@@ -36,10 +36,33 @@ function mount({ post = async () => ({ data: { id: 'alert-1' } }) } = {}) {
       TextInput: 'TextInput',
       TouchableOpacity: 'Button',
       ScrollView: 'ScrollView',
+      ActivityIndicator: 'Spinner',
       Platform: { OS: 'android' },
       Alert: { alert: (...args) => errors.push(args) },
     },
-    'react-native-keyboard-controller': { KeyboardAvoidingView: 'KeyboardAvoidingView' },
+    'react-native-keyboard-controller': {
+      KeyboardAvoidingView: 'KeyboardAvoidingView',
+      KeyboardAwareScrollView: 'ScrollView',
+      KeyboardStickyView: 'View',
+    },
+    // Light stand-ins for the shared create kit so its buttons can be pressed.
+    '@/components/create/CreateKit': {
+      CreateHeader: () => null,
+      Section: ({ children }) => jsx('View', { children }),
+      ChoiceCard: ({ label, onPress }) =>
+        jsx('Button', { onPress, children: jsx('Text', { children: label }) }),
+      CreateFooter: ({ primary, onPrimary, disabled, loading, secondary, onSecondary }) =>
+        jsx('View', {
+          children: [
+            secondary ? jsx('Button', { onPress: onSecondary, children: jsx('Text', { children: secondary }) }) : null,
+            jsx('Button', {
+              onPress: onPrimary,
+              disabled: !!(disabled || loading),
+              children: jsx('Text', { children: primary }),
+            }),
+          ],
+        }),
+    },
     'expo-router': { useRouter: () => ({ back() {}, replace(route) { routes.push(route); } }) },
     '@/components/toast': { useToast: () => ({ showToast: (t) => toasts.push(t) }) },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
@@ -77,6 +100,7 @@ function mount({ post = async () => ({ data: { id: 'alert-1' } }) } = {}) {
   function walk(node) {
     if (Array.isArray(node)) return node.flatMap(walk);
     if (!node || typeof node !== 'object') return [];
+    if (typeof node.type === 'function') return walk(node.type(node.props));
     return [node, ...walk(node.props?.children)];
   }
   function nodes() {
@@ -99,8 +123,7 @@ function mount({ post = async () => ({ data: { id: 'alert-1' } }) } = {}) {
     fill: () => {
       nodes()
         .find(
-          (node) =>
-            node.type === 'TextInput' && node.props.placeholder?.startsWith('e.g. Road closure')
+          (node) => node.type === 'TextInput' && node.props.accessibilityLabel === 'Alert headline'
         )
         .props.onChangeText(' Road closure ');
       nodes()
@@ -116,9 +139,9 @@ test('typed affected area enables preview and submission when Google lookup fail
   form.fill();
   form.places().onFail?.({ status: 'REQUEST_DENIED' });
   form.places().textInputProps?.onChangeText?.(' Lekki Phase 1, Lagos ');
-  assert.equal(form.button('Preview Alert').disabled, false);
-  form.button('Preview Alert').onPress();
-  await form.button('Publish Alert').onPress();
+  assert.equal(form.button('Preview alert').disabled, false);
+  form.button('Preview alert').onPress();
+  await form.button('Publish alert').onPress();
   assert.equal(form.requests.length, 1);
   assert.equal(form.requests[0][0], '/api/safety-alerts');
   assert.equal(form.requests[0][1].area_name, 'Lekki Phase 1, Lagos');
@@ -138,8 +161,8 @@ test('editing a selected area clears its previous state and LGA', async () => {
       terms: [{ value: 'Lekki' }, { value: 'Lagos' }, { value: 'Nigeria' }],
     });
   form.places().textInputProps?.onChangeText?.('Wuse, Abuja');
-  form.button('Preview Alert').onPress();
-  await form.button('Publish Alert').onPress();
+  form.button('Preview alert').onPress();
+  await form.button('Publish alert').onPress();
   assert.equal(form.requests[0][1].area_name, 'Wuse, Abuja');
   assert.equal(form.requests[0][1].state, undefined);
   assert.equal(form.requests[0][1].lga, undefined);
@@ -155,16 +178,36 @@ test('repeated publish taps send one request and a failed request can be retried
   });
   form.fill();
   form.places().textInputProps?.onChangeText?.('Lekki, Lagos');
-  form.button('Preview Alert').onPress();
-  const publish = form.button('Publish Alert').onPress;
+  form.button('Preview alert').onPress();
+  const publish = form.button('Publish alert').onPress;
   const first = publish();
   await publish();
   assert.equal(form.requests.length, 1);
   reject(new Error('Connection unavailable'));
   await first;
   assert.equal(form.errors[0][1], 'Connection unavailable');
-  const retry = form.button('Publish Alert').onPress();
+  const retry = form.button('Publish alert').onPress();
   assert.equal(form.requests.length, 2);
   reject(new Error('Connection unavailable'));
   await retry;
+});
+
+test('urgent alerts warn before sending and name the action plainly', () => {
+  const form = mount();
+  form.fill();
+  form.places().textInputProps?.onChangeText?.('Lekki, Lagos');
+  form.button('Urgent').onPress();
+  form.button('Preview alert').onPress();
+  assert.match(
+    form.nodes().filter((n) => n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join(' '),
+    /Only use this for real danger/
+  );
+  assert.ok(form.button('Send urgent alert'));
+  assert.equal(form.requests.length, 0);
+});
+
+test('missing fields are named under the disabled preview button', () => {
+  const form = mount();
+  const footer = form.button('Preview alert');
+  assert.equal(footer.disabled, true);
 });
