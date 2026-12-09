@@ -11,6 +11,7 @@ import { StyleSheet, useUnistyles, UnistylesRuntime } from 'react-native-unistyl
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import Animated, {
+  Easing,
   FadeIn,
   FadeInDown,
   FadeOut,
@@ -115,7 +116,8 @@ export function CreateSheet({ visible, onClose, onSelect }: Props) {
       </BlurView>
 
       <Animated.View
-        entering={SlideInDown.springify().damping(18).stiffness(180)}
+        // A plain ease-out slide: a spring overshoots and the sheet visibly bounces.
+        entering={SlideInDown.duration(280).easing(Easing.out(Easing.cubic))}
         exiting={SlideOutDown.duration(180)}
         style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}
       >
