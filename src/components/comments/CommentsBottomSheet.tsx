@@ -16,6 +16,7 @@ import {
   BottomSheetBackdrop,
   BottomSheetFooter,
 } from '@gorhom/bottom-sheet';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase/supabase';
 import { useAuth } from '../../hooks/use-supabase-auth';
@@ -105,11 +106,14 @@ export const CommentsBottomSheet = forwardRef<CommentsBottomSheetRef, CommentsBo
       return raw ? StorageService.getOptimizedImageUrl(raw, 100) || raw : '';
     }, [profile?.avatar_url, user?.user_metadata?.avatar_url]);
 
-    const handleReply = useCallback((item: CommentType) => {
-      setEditing(null);
-      setReplyingTo({ id: thread.rootIdOf(item), name: item.user?.name || item.author_name });
-      setTimeout(() => inputRef.current?.focus(), 100);
-    }, [thread]);
+    const handleReply = useCallback(
+      (item: CommentType) => {
+        setEditing(null);
+        setReplyingTo({ id: thread.rootIdOf(item), name: item.user?.name || item.author_name });
+        setTimeout(() => inputRef.current?.focus(), 100);
+      },
+      [thread]
+    );
 
     const handleEdit = useCallback((item: CommentType) => {
       setReplyingTo(null);
@@ -163,20 +167,24 @@ export const CommentsBottomSheet = forwardRef<CommentsBottomSheetRef, CommentsBo
     const renderFooter = useCallback(
       (props: any) => (
         <BottomSheetFooter {...props} bottomInset={0}>
-          <View style={{ overflow: 'hidden' }}>
-            <NavigationSurface style={StyleSheet.absoluteFill} />
-            <CommentInput
-              ref={inputRef}
-              userAvatarSource={userAvatarSource}
-              userInitial={(viewer?.name || '?').charAt(0).toUpperCase()}
-              replyingTo={replyingTo}
-              onClearReply={() => setReplyingTo(null)}
-              editing={editing ? { id: editing.id, text: editing.text } : null}
-              onClearEdit={() => setEditing(null)}
-              onSubmit={handleSubmit}
-              InputComponent={BottomSheetTextInput}
-            />
-          </View>
+          {/* The sheet ends at the screen bottom, which the keyboard covers on edge-to-edge Android
+              (adjustResize no longer shrinks the window). The footer rides on the keyboard instead. */}
+          <KeyboardStickyView offset={{ closed: 0, opened: 0 }}>
+            <View style={{ overflow: 'hidden' }}>
+              <NavigationSurface style={StyleSheet.absoluteFill} />
+              <CommentInput
+                ref={inputRef}
+                userAvatarSource={userAvatarSource}
+                userInitial={(viewer?.name || '?').charAt(0).toUpperCase()}
+                replyingTo={replyingTo}
+                onClearReply={() => setReplyingTo(null)}
+                editing={editing ? { id: editing.id, text: editing.text } : null}
+                onClearEdit={() => setEditing(null)}
+                onSubmit={handleSubmit}
+                InputComponent={BottomSheetTextInput}
+              />
+            </View>
+          </KeyboardStickyView>
         </BottomSheetFooter>
       ),
       [userAvatarSource, viewer?.name, replyingTo, editing, handleSubmit]
@@ -199,7 +207,9 @@ export const CommentsBottomSheet = forwardRef<CommentsBottomSheetRef, CommentsBo
         android_keyboardInputMode="adjustResize"
       >
         <View style={stylesheet.header}>
-          <Text style={[stylesheet.headerTitle, { color: theme.colors.TEXT_PRIMARY }]}>Comments</Text>
+          <Text style={[stylesheet.headerTitle, { color: theme.colors.TEXT_PRIMARY }]}>
+            Comments
+          </Text>
         </View>
 
         {showSkeleton ? (

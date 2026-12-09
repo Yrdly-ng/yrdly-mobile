@@ -29,3 +29,8 @@ test("database migration rejects normalized duplicates and caps comment bursts",
   assert.match(migration, /SECURITY DEFINER/);
   assert.match(migration, /SET search_path = pg_catalog, public/);
 });
+
+test("comment input rides on the keyboard so it is never covered", () => {
+  const src = require("node:fs").readFileSync("src/components/comments/CommentsBottomSheet.tsx", "utf8");
+  require("node:assert/strict").match(src, /KeyboardStickyView/);
+});
