@@ -1,4 +1,5 @@
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { hasPostMedia } from '../../lib/media/media-urls';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -44,8 +45,8 @@ function timeAgo(dateString: string): string {
   }
 }
 
-function isMediaPost(p: Post): boolean {
-  return !!p.image_url || !!p.image_urls?.length || !!p.video_urls?.length;
+function isMediaPost(p: Post | null | undefined): boolean {
+  return hasPostMedia(p as Parameters<typeof hasPostMedia>[0]);
 }
 
 interface UserProfile {

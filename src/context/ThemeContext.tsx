@@ -15,10 +15,12 @@ interface ThemeContextType {
 export const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Subscribe to Unistyles so the context updates whenever the theme switches.
-  useUnistyles();
+  // Unistyles only re-renders a hook for values it reads, so read themeName through `rt`:
+  // calling useUnistyles() without reading anything never re-rendered on a theme switch,
+  // which left every useAppTheme() consumer (the tab bar among them) on the old theme.
+  const { rt } = useUnistyles();
 
-  const activeTheme: ActiveTheme = UnistylesRuntime.themeName === 'light' ? 'light' : 'dark';
+  const activeTheme: ActiveTheme = rt.themeName === 'light' ? 'light' : 'dark';
   const isDarkMode = activeTheme === 'dark';
 
   const toggleTheme = async () => {
