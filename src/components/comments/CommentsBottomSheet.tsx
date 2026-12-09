@@ -7,6 +7,8 @@ import React, {
   useImperativeHandle,
   useRef,
   useMemo,
+  useLayoutEffect,
+  useSyncExternalStore,
 } from 'react';
 import { StyleSheet, View, Text } from 'react-native';
 import {
@@ -164,6 +166,25 @@ export const CommentsBottomSheet = forwardRef<CommentsBottomSheetRef, CommentsBo
       [user?.id, post?.user_id, thread, handleReply, handleEdit, handlePressProfile]
     );
 
+    // Gorhom renders footerComponent as <FooterComponent />, so a new function is a new
+    // component type: React unmounts the composer, the keyboard closes and the draft is lost.
+    // `thread` changes on every update (new comments, likes, loading), so the footer must keep
+    // one identity and read its changing props from a small store instead.
+    const [footerStore] = useState(() => createFooterStore());
+    const footerProps: ComposerProps = {
+      inputRef,
+      userAvatarSource,
+      userInitial: (viewer?.name || '?').charAt(0).toUpperCase(),
+      replyingTo,
+      onClearReply: () => setReplyingTo(null),
+      editing: editing ? { id: editing.id, text: editing.text } : null,
+      onClearEdit: () => setEditing(null),
+      onSubmit: handleSubmit,
+    };
+    useLayoutEffect(() => {
+      footerStore.set(footerProps);
+    });
+
     const renderFooter = useCallback(
       (props: any) => (
         <BottomSheetFooter {...props} bottomInset={0}>
@@ -172,22 +193,12 @@ export const CommentsBottomSheet = forwardRef<CommentsBottomSheetRef, CommentsBo
           <KeyboardStickyView offset={{ closed: 0, opened: 0 }}>
             <View style={{ overflow: 'hidden' }}>
               <NavigationSurface style={StyleSheet.absoluteFill} />
-              <CommentInput
-                ref={inputRef}
-                userAvatarSource={userAvatarSource}
-                userInitial={(viewer?.name || '?').charAt(0).toUpperCase()}
-                replyingTo={replyingTo}
-                onClearReply={() => setReplyingTo(null)}
-                editing={editing ? { id: editing.id, text: editing.text } : null}
-                onClearEdit={() => setEditing(null)}
-                onSubmit={handleSubmit}
-                InputComponent={BottomSheetTextInput}
-              />
+              <CommentComposer store={footerStore} />
             </View>
           </KeyboardStickyView>
         </BottomSheetFooter>
       ),
-      [userAvatarSource, viewer?.name, replyingTo, editing, handleSubmit]
+      [footerStore]
     );
 
     const showSkeleton = !post || (thread.loading && thread.tree.length === 0);
@@ -241,6 +252,43 @@ export const CommentsBottomSheet = forwardRef<CommentsBottomSheetRef, CommentsBo
   }
 );
 CommentsBottomSheet.displayName = 'CommentsBottomSheet';
+
+type ComposerProps = {
+  inputRef: React.RefObject<CommentInputRef | null>;
+  userAvatarSource: string;
+  userInitial: string;
+  replyingTo: { id: string; name: string } | null;
+  onClearReply: () => void;
+  editing: { id: string; text: string } | null;
+  onClearEdit: () => void;
+  onSubmit: (text: string, parentId?: string) => Promise<void> | void;
+};
+
+function createFooterStore() {
+  let current: ComposerProps | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => current,
+    set: (next: ComposerProps) => {
+      current = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+/** Stays mounted while the sheet re-renders, so typing and the keyboard are never interrupted. */
+function CommentComposer({ store }: { store: ReturnType<typeof createFooterStore> }) {
+  const props = useSyncExternalStore(store.subscribe, store.get, store.get);
+  if (!props) return null;
+  const { inputRef, ...rest } = props;
+  return <CommentInput ref={inputRef} {...rest} InputComponent={BottomSheetTextInput} />;
+}
 
 const _stylesheet = UnistylesStyleSheet.create((theme) => ({
   header: {

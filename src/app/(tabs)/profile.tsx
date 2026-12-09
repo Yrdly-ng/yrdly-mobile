@@ -1,4 +1,5 @@
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { hasPostMedia } from '../../lib/media/media-urls';
 import { useTabBarClearance } from '../../components/navigation/FloatingTabBar';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
@@ -53,7 +54,7 @@ function timeAgo(dateString: string): string {
 }
 
 function isMediaPost(p: Post | null | undefined): boolean {
-  return !!p && (!!p.image_url || !!p.image_urls?.length || !!p.video_urls?.length);
+  return hasPostMedia(p as Parameters<typeof hasPostMedia>[0]);
 }
 
 function PressableCard({ style, onPress, children, activeOpacity = 0.85, ...props }: any) {
